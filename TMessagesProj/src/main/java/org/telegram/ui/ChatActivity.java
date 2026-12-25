@@ -7100,7 +7100,7 @@ public class ChatActivity extends BaseFragment implements
                 checkScrollForLoad(true);
                 if (firstVisibleItem != RecyclerView.NO_POSITION) {
                     int totalItemCount = chatAdapter.getItemCount();
-                    if (firstVisibleItem == 0 && forwardEndReached[0]) {
+                    if (forwardEndReached[0] && firstVisibleItem <= getSponsoredMessagesCount()) { // Cryptogram: only an ad may be below
                         if (dy >= 0) {
                             canShowPagedownButton = false;
                             updatePagedownButtonVisibility(true);
@@ -16496,9 +16496,10 @@ public class ChatActivity extends BaseFragment implements
 
     private void moveScrollToLastMessage(boolean skipSponsored) {
         if (chatListView != null && !messages.isEmpty() && !pinchToZoomHelper.isInOverlayMode()) {
-            int position = 0;
-            if (skipSponsored) {
-                position += getSponsoredMessagesCount();
+            // Cryptogram: always the last real post, the ad stays below it
+            int position = getSponsoredMessagesCount();
+            if (position >= messages.size()) {
+                position = 0;
             }
             chatLayoutManager.scrollToPositionWithOffset(position, 0);
             chatListView.stopScroll();
@@ -23409,6 +23410,15 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.didLoadSendAsPeers) {
             loadSendAsPeers(true);
         } else if (id == NotificationCenter.didLoadSponsoredMessages) {
+            if (chatLayoutManager != null && chatLayoutManager.hasPendingScrollPosition()) {
+                // Cryptogram: the list is about to go to a post by its number, an ad added now would take that number
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!isFinished && chatListView != null) {
+                        addSponsoredMessages(true);
+                    }
+                }, 100);
+                return;
+            }
             addSponsoredMessages(true);
         } else if (id == NotificationCenter.closeChats) {
             if (args != null && args.length > 0) {
