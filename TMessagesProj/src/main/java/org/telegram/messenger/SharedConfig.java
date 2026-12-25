@@ -234,7 +234,7 @@ public class SharedConfig {
     public static int badPasscodeTries;
     public static byte[] passcodeSalt = new byte[0];
     public static boolean appLocked;
-    public static int autoLockIn = 60 * 60;
+    public static int autoLockIn = org.cryptogram.Extras.AUTO_LOCK;
 
     public static boolean saveIncomingPhotos;
     public static boolean allowScreenCapture;
@@ -525,7 +525,7 @@ public class SharedConfig {
             passcodeRetryInMs = preferences.getLong("passcodeRetryInMs", 0);
             lastUptimeMillis = preferences.getLong("lastUptimeMillis", 0);
             badPasscodeTries = preferences.getInt("badPasscodeTries", 0);
-            autoLockIn = preferences.getInt("autoLockIn", 60 * 60);
+            autoLockIn = org.cryptogram.Extras.autoLock(preferences);
             lastPauseTime = preferences.getInt("lastPauseTime", 0);
             useFingerprintLock = preferences.getBoolean("useFingerprint", true);
             walletUseFingerprintLock = preferences.getBoolean("walletUseFingerprintLock", true);
@@ -875,7 +875,7 @@ public class SharedConfig {
         passcodeHash = "";
         passcodeSalt = new byte[0];
         org.cryptogram.Duress.clear();
-        autoLockIn = 60 * 60;
+        autoLockIn = org.cryptogram.Extras.AUTO_LOCK;
         lastPauseTime = 0;
         useFingerprintLock = true;
         walletUseFingerprintLock = true;

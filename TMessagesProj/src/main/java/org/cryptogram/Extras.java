@@ -96,6 +96,22 @@ public final class Extras {
         prefs().edit().putBoolean("simple_look", value).apply();
     }
 
+    /** With a passcode the app locks itself after five minutes, not after an hour as in Telegram. */
+    public static final int AUTO_LOCK = 5 * 60;
+
+    /** Telegram's hour was saved without asking anyone, so it is replaced once; what the user chooses later stays. */
+    public static int autoLock(SharedPreferences config) {
+        int value = config.getInt("autoLockIn", AUTO_LOCK);
+        if (!prefs().getBoolean("auto_lock_replaced", false)) {
+            if (value == 60 * 60) {
+                value = AUTO_LOCK;
+                config.edit().putInt("autoLockIn", value).commit();
+            }
+            prefs().edit().putBoolean("auto_lock_replaced", true).apply();
+        }
+        return value;
+    }
+
     /** Reactions are never encrypted, so in chats with the lock they are off unless the user has allowed them. */
     public static boolean lockedReactions() {
         return prefs().getBoolean("locked_reactions", false);
