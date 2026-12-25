@@ -131,6 +131,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     @Keep
     private int passcodeRow;
     private int cryptogramRow;
+    private int memoRow;
     private int anonymousStarsRow;
     private int confirmLinksRow;
     private int showStoriesRow;
@@ -525,6 +526,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 parentLayout.rebuildAllFragmentViews(false, false);
             } else if (position == cryptogramRow) {
                 presentFragment(new org.cryptogram.BackupActivity());
+            } else if (position == memoRow) {
+                presentFragment(new org.cryptogram.Memo());
             } else if (position == passcodeRow) {
                 presentFragment(PasscodeActivity.determineOpenFragment());
             } else if (position == secretWebpageRow) {
@@ -750,6 +753,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         autoDeleteMesages = rowCount++;
         passcodeRow = rowCount++;
         cryptogramRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         if (getMessagesController().config.settingsDisplayPasskeys.get() && Build.VERSION.SDK_INT >= 28 && BuildVars.SUPPORTS_PASSKEYS) {
             passkeysRow = rowCount++;
         }
@@ -1061,7 +1065,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == simpleLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == simpleLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1411,6 +1415,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == cryptogramRow) {
                         textCell2.setTextAndValueAndIcon("Копия и очистка", "", true, R.drawable.msg2_data, true);
+                    } else if (position == memoRow) {
+                        textCell2.setTextAndValueAndIcon("Что видно снаружи", "", true, R.drawable.msg_info, true);
                     } else if (position == passcodeRow) {
                         int icon;
                         if (SharedConfig.passcodeHash.length() != 0) {
@@ -1452,7 +1458,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;
-            } else if (position == autoDeleteMesages || position == sessionsRow || position == emailLoginRow || position == passwordRow || position == passkeysRow || position == passcodeRow || position == cryptogramRow || position == blockedRow) {
+            } else if (position == autoDeleteMesages || position == sessionsRow || position == emailLoginRow || position == passwordRow || position == passkeysRow || position == passcodeRow || position == cryptogramRow || position == memoRow || position == blockedRow) {
                 return 5;
             }
             return 0;
