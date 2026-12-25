@@ -103,7 +103,7 @@ public final class Extras {
         return cyberChosen() && !Duress.isActive();
     }
 
-    /** Also true with the spare passcode: only for what must look the same in both modes. */
+    /** Also true with the spare passcode. */
     public static boolean cyberChosen() {
         Boolean value = cyberLook;
         if (value == null) {

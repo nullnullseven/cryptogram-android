@@ -1483,17 +1483,15 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         boolean saturateColors = false;
         backgroundDrawable = null;
         backgroundFrameLayoutColor = 0;
-        if (org.cryptogram.Extras.cyberChosen()) {
-            // the same plain colour with both passcodes, so that the lock screen does not tell them apart
-            backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xff517c9e);
-        } else if (Theme.getCachedWallpaper() instanceof MotionBackgroundDrawable) {
-            saturateColors = !Theme.isCurrentThemeDark();
-            backgroundDrawable = Theme.getCachedWallpaper();
+        final Theme.LockLook look = Theme.lockLook();
+        if (look.wallpaper instanceof MotionBackgroundDrawable) {
+            saturateColors = !look.dark;
+            backgroundDrawable = look.wallpaper;
             backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);
-        } else if (Theme.isCustomTheme() && !"CJz3BZ6YGEYBAAAABboWp6SAv04".equals(Theme.getSelectedBackgroundSlug()) && !"qeZWES8rGVIEAAAARfWlK1lnfiI".equals(Theme.getSelectedBackgroundSlug())) {
+        } else if (look.custom && !"CJz3BZ6YGEYBAAAABboWp6SAv04".equals(look.slug) && !"qeZWES8rGVIEAAAARfWlK1lnfiI".equals(look.slug)) {
             backgroundDrawable = Theme.getCurrentGradientWallpaper();
             if (backgroundDrawable == null) {
-                backgroundDrawable = Theme.getCachedWallpaper();
+                backgroundDrawable = look.wallpaper;
             }
             if (backgroundDrawable instanceof BackgroundGradientDrawable) {
                 backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x22000000);
@@ -1501,11 +1499,11 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);
             }
         } else {
-            String selectedBackgroundSlug = Theme.getSelectedBackgroundSlug();
-            if (Theme.DEFAULT_BACKGROUND_SLUG.equals(selectedBackgroundSlug) || Theme.isPatternWallpaper()) {
+            String selectedBackgroundSlug = look.slug;
+            if (Theme.DEFAULT_BACKGROUND_SLUG.equals(selectedBackgroundSlug) || look.pattern) {
                 backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xff517c9e);
             } else {
-                backgroundDrawable = Theme.getCachedWallpaper();
+                backgroundDrawable = look.wallpaper;
                 if (backgroundDrawable instanceof BackgroundGradientDrawable) {
                     backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0x22000000);
                 } else if (backgroundDrawable != null) {
@@ -1901,7 +1899,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             }
 
             ColorMatrix colorMatrix = new ColorMatrix();
-            if (Theme.isCurrentThemeDark()) {
+            if (Theme.isChosenThemeDark()) {
                 AndroidUtilities.adjustBrightnessColorMatrix(colorMatrix, +.15f);
             } else {
                 colorMatrix.setSaturation(1.25f);

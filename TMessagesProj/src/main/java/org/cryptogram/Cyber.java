@@ -7,14 +7,14 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeColors;
 
 /**
- * The look "Cryptogram": Telegram's own night theme in calm violet and sea-green colours.
+ * The look "Cryptogram": Telegram's own night theme in calm violet and green colours.
  * It lies over the chosen theme: neither the choice of the user nor Telegram's servers know about it, and with the
  * spare passcode the chosen theme is back.
  */
 public final class Cyber {
 
     /** Every colour lies between the dark ground and one of these; nothing is black or white, so the eyes do not get tired. */
-    private static final int GROUND = 0x0d0c18, SURFACE = 0xb9a8ff, TEXT = 0xd8d6e6, SEA = 0x86d6c8, VIOLET = 0xd3b2e6;
+    private static final int GROUND = 0x0d0c18, SURFACE = 0xb9a8ff, TEXT = 0xd8d6e6, GREEN = 0x62e3a2, GREEN_GROUND = 0x1b7a4f, VIOLET = 0xd3b2e6;
     private static final int OUT = 0xff46365f, OUT_1 = 0xff51365f, OUT_2 = 0xff3f3a68, OUT_3 = 0xff3a3a62;
     private static final int WALL = 0xff14121f, WALL_1 = 0xff1d1730, WALL_2 = 0xff13212b, WALL_3 = 0xff241829;
 
@@ -92,6 +92,9 @@ public final class Cyber {
                 || name.contains("Shadow") || name.startsWith("statisticChartLine") || name.startsWith("color_") || name.startsWith("premium")) {
             return color;
         }
+        if (name.equals("switchTrackChecked")) {
+            return 0xff36a873;
+        }
         if (name.equals("chat_inBubble")) {
             return 0xff2a2742; // has to stand out against the wallpaper
         }
@@ -115,10 +118,14 @@ public final class Cyber {
         // people keep their different colours
         if (isBlue(color) && !name.startsWith("avatar_background") && !name.startsWith("avatar_nameInMessage")) {
             boolean out = name.startsWith("chat_out") || name.equals("chat_messageLinkOut");
+            int to = out ? VIOLET : GREEN;
             if (light < 0.5f) {
-                return alpha | mix(GROUND, out ? VIOLET : SEA, light * 0.7f);
+                return alpha | mix(GROUND, to, light * 0.7f);
             }
-            return alpha | mix(GROUND, out ? VIOLET : SEA, name.equals("switchTrackChecked") ? 0.66f : isGround(name) ? 0.5f : Math.min(1, light + 0.05f));
+            if (isGround(name)) {
+                return alpha | (out ? mix(GROUND, VIOLET, 0.5f) : GREEN_GROUND);
+            }
+            return alpha | mix(GROUND, to, Math.min(1, light + 0.05f));
         }
         return alpha | mix(color & 0xffffff, GROUND, 0.14f);
     }

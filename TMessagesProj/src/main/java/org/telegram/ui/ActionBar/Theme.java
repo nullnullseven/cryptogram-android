@@ -9079,6 +9079,51 @@ public class Theme {
         return changed;
     }
 
+    /**
+     * Cryptogram: what the lock screen is drawn from. Always the chosen theme of Telegram, never the colours of Cryptogram
+     * over it: before the passcode is entered nobody should see which mode is going to open.
+     */
+    public static final class LockLook {
+        public Drawable wallpaper;
+        public boolean dark, custom, pattern;
+        public String slug;
+    }
+
+    public static boolean isChosenThemeDark() {
+        return currentTheme.isDark();
+    }
+
+    public static LockLook lockLook() {
+        final LockLook look = new LockLook();
+        look.dark = isChosenThemeDark();
+        if (!org.cryptogram.Cyber.on()) {
+            look.wallpaper = getCachedWallpaper();
+            look.custom = isCustomTheme();
+            look.pattern = isPatternWallpaper();
+            look.slug = getSelectedBackgroundSlug();
+            return look;
+        }
+        final SparseIntArray colors = currentColorsNoAccent.clone();
+        final ThemeAccent accent = currentTheme.getAccent(false);
+        if (accent != null) {
+            accent.fillAccentColors(currentColorsNoAccent, colors);
+        }
+        final BackgroundDrawableSettings settings = createBackgroundDrawable(currentTheme, colors, themedWallpaperLink, 0, true);
+        look.wallpaper = settings.wallpaper;
+        look.custom = settings.isCustomTheme != null && settings.isCustomTheme;
+        final boolean defaultAccent = currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID;
+        if (currentTheme.overrideWallpaper != null) {
+            look.slug = currentTheme.overrideWallpaper.slug;
+        } else if (!defaultAccent && (colors.indexOfKey(key_chat_wallpaper) >= 0 || themedWallpaperFileOffset > 0 || !TextUtils.isEmpty(themedWallpaperLink))) {
+            look.slug = THEME_BACKGROUND_SLUG;
+        } else {
+            look.slug = DEFAULT_BACKGROUND_SLUG;
+        }
+        look.pattern = settings.isPatternWallpaper != null && settings.isPatternWallpaper
+                || "CJz3BZ6YGEYBAAAABboWp6SAv04".equals(look.slug) || "qeZWES8rGVIEAAAARfWlK1lnfiI".equals(look.slug);
+        return look;
+    }
+
     public static boolean isThemeWallpaperPublic() {
         return !TextUtils.isEmpty(themedWallpaperLink);
     }
@@ -9312,8 +9357,11 @@ public class Theme {
                     }
                     Bitmap bitmap = loadScreenSizedBitmap(new FileInputStream(file), themedWallpaperFileOffset);
                     if (bitmap != null) {
-                        settings.wallpaper = settings.themedWallpaper = wallpaper = new BitmapDrawable(bitmap);
-                        wallpaper.setFilterBitmap(true);
+                        settings.wallpaper = settings.themedWallpaper = new BitmapDrawable(bitmap);
+                        settings.wallpaper.setFilterBitmap(true);
+                        if (!local) {
+                            wallpaper = settings.wallpaper;
+                        }
                         settings.isCustomTheme = true;
                     }
                 } catch (Throwable e) {
