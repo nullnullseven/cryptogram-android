@@ -3,7 +3,19 @@ package org.cryptogram;
 import android.app.Activity;
 import android.content.SharedPreferences;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_account;
+import org.telegram.ui.Components.BulletinFactory;
+
+import java.util.HashSet;
 
 /** Small settings of Cryptogram that have nothing to do with the encryption. */
 public final class Extras {
@@ -21,5 +33,93 @@ public final class Extras {
 
     public static void setAnonymousStars(boolean value) {
         prefs().edit().putBoolean("anonymous_stars", value).apply();
+    }
+
+    private static final HashSet<Long> hidingPhone = new HashSet<>();
+
+    /**
+     * Once for every account: nobody sees the phone number, only contacts find the account by it.
+     * These rules live on the server. After that they are the user's own business and are never touched again.
+     */
+    public static void hidePhones() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.isValidAccount(a)) {
+                continue;
+            }
+            final long userId = UserConfig.getInstance(a).getClientUserId();
+            if (userId != 0 && !prefs().getBoolean("phone_hidden_" + userId, false) && hidingPhone.add(userId)) {
+                hidePhone(a, userId);
+            }
+        }
+    }
+
+    private static void hidePhone(int account, long userId) {
+        final TL_account.getPrivacy get = new TL_account.getPrivacy();
+        get.key = new TLRPC.TL_inputPrivacyKeyPhoneNumber();
+        request(account, userId, get, current -> {
+            boolean nobody = false, contacts = false;
+            final TL_account.setPrivacy set = new TL_account.setPrivacy();
+            set.key = new TLRPC.TL_inputPrivacyKeyPhoneNumber();
+            for (TLRPC.PrivacyRule rule : current.rules) {
+                if (rule instanceof TLRPC.TL_privacyValueDisallowAll) {
+                    nobody = true;
+                } else if (rule instanceof TLRPC.TL_privacyValueAllowContacts) {
+                    contacts = true;
+                } else if (rule instanceof TLRPC.TL_privacyValueAllowUsers) {
+                    // people the user has allowed by hand stay allowed
+                    final TLRPC.TL_inputPrivacyValueAllowUsers users = new TLRPC.TL_inputPrivacyValueAllowUsers();
+                    for (long id : ((TLRPC.TL_privacyValueAllowUsers) rule).users) {
+                        final TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+                        if (user != null) {
+                            users.users.add(MessagesController.getInstance(account).getInputUser(user));
+                        }
+                    }
+                    if (!users.users.isEmpty()) {
+                        set.rules.add(users);
+                    }
+                } else if (rule instanceof TLRPC.TL_privacyValueAllowChatParticipants) {
+                    final TLRPC.TL_inputPrivacyValueAllowChatParticipants chats = new TLRPC.TL_inputPrivacyValueAllowChatParticipants();
+                    chats.chats.addAll(((TLRPC.TL_privacyValueAllowChatParticipants) rule).chats);
+                    set.rules.add(chats);
+                }
+            }
+            if (nobody && !contacts) {
+                hideFromSearch(account, userId, false);
+                return;
+            }
+            set.rules.add(new TLRPC.TL_inputPrivacyValueDisallowAll());
+            request(account, userId, set, saved -> {
+                ContactsController.getInstance(account).setPrivacyRules(saved.rules, ContactsController.PRIVACY_RULES_TYPE_PHONE);
+                hideFromSearch(account, userId, true);
+            });
+        });
+    }
+
+    private static void hideFromSearch(int account, long userId, boolean tell) {
+        final TL_account.setPrivacy set = new TL_account.setPrivacy();
+        set.key = new TLRPC.TL_inputPrivacyKeyAddedByPhone();
+        set.rules.add(new TLRPC.TL_inputPrivacyValueAllowContacts());
+        request(account, userId, set, saved -> {
+            ContactsController.getInstance(account).setPrivacyRules(saved.rules, ContactsController.PRIVACY_RULES_TYPE_ADDED_BY_PHONE);
+            prefs().edit().putBoolean("phone_hidden_" + userId, true).apply();
+            hidingPhone.remove(userId);
+            if (tell) {
+                BulletinFactory.global().createSimpleBulletin(R.raw.contact_check, "Номер телефона скрыт от всех", "Изменить можно в настройках конфиденциальности").show();
+            }
+        });
+    }
+
+    /** On an error nothing is remembered, so the next opening of the chat list tries again. */
+    private static void request(int account, long userId, org.telegram.tgnet.TLObject req, Utilities.Callback<TL_account.privacyRules> done) {
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!(response instanceof TL_account.privacyRules) || UserConfig.getInstance(account).getClientUserId() != userId) {
+                hidingPhone.remove(userId);
+                return;
+            }
+            final TL_account.privacyRules rules = (TL_account.privacyRules) response;
+            MessagesController.getInstance(account).putUsers(rules.users, false);
+            MessagesController.getInstance(account).putChats(rules.chats, false);
+            done.run(rules);
+        }));
     }
 }

@@ -801,7 +801,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SuggestionCell.Factory.of(
                 "⚠️ Нет облачного пароля",
                 unconfirmed ? "Вы начали его создавать, но не подтвердили почту. Пока это не сделано, в аккаунт можно войти с одним кодом из SMS."
-                    : "Сейчас в ваш аккаунт можно войти с одним кодом: достаточно перехватить SMS или подглядеть его. С облачным паролем одного кода будет мало.",
+                    : "Сейчас для входа в аккаунт достаточно перехватить SMS с кодом. Пароль это исправит.",
                 null, null,
                 unconfirmed ? "Подтвердить почту" : "Задать пароль", v -> {
                     if (cloudPassword != null) {
