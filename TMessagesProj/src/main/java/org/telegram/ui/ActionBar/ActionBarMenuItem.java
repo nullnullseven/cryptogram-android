@@ -460,7 +460,18 @@ public class ActionBarMenuItem extends FrameLayout {
     private PorterDuffColorFilter iconColorFilter;
     private int iconColorFilterColor;
 
+    /** Cryptogram: stays when the theme repaints the header; 0 - an ordinary icon */
+    private int fixedIconColor;
+
+    public void setFixedIconColor(int color) {
+        fixedIconColor = color;
+        setIconColor(color);
+    }
+
     public void setIconColor(int color) {
+        if (fixedIconColor != 0) {
+            color = fixedIconColor;
+        }
         if (iconColorFilter == null || iconColorFilterColor != color) {
             iconColorFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
             iconColorFilterColor = color;

@@ -4387,7 +4387,12 @@ public class ChatActivity extends BaseFragment implements
             }
             createTopicsPanelItem(menu);
             if (chatMode == 0 && currentEncryptedChat == null && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
-                menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id)).setContentDescription(org.cryptogram.Groups.isLocked(currentAccount, dialog_id) ? "Шифрование включено" : "Шифрование выключено");
+                final boolean cryptogramLocked = org.cryptogram.Groups.isLocked(currentAccount, dialog_id);
+                final ActionBarMenuItem cryptogramItem = menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id));
+                cryptogramItem.setContentDescription(cryptogramLocked ? "Шифрование включено" : "Шифрование выключено");
+                if (cryptogramLocked) {
+                    cryptogramItem.setFixedIconColor(getThemedColor(Theme.key_avatar_nameInMessageGreen));
+                }
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
