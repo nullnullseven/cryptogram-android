@@ -55,6 +55,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -136,6 +137,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int confirmLinksRow;
     private int showStoriesRow;
     private int simpleLookRow;
+    private int cyberLookRow;
     private int lockedReactionsRow;
     private int notificationTextRow;
     @Keep
@@ -541,6 +543,14 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                             .setNegativeButton(getString(R.string.Cancel), null)
                             .create());
                 }
+            } else if (position == cyberLookRow) {
+                org.cryptogram.Extras.setCyberLook(!org.cryptogram.Extras.cyberLook());
+                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.cyberLook());
+                Theme.refreshThemeColors();
+                // only repaints the screens: the chosen theme is neither changed nor saved
+                INavigationLayout.ThemeAnimationSettings repaint = new INavigationLayout.ThemeAnimationSettings(Theme.getActiveTheme(), -1, false, true);
+                repaint.applyTheme = repaint.applyTrulyTheme = false;
+                parentLayout.animateThemedValues(repaint, null);
             } else if (position == simpleLookRow) {
                 org.cryptogram.Extras.setSimpleLook(!org.cryptogram.Extras.simpleLook());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.simpleLook());
@@ -818,6 +828,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         showStoriesRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         simpleLookRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        cyberLookRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         groupsRow = rowCount++;
         privacyShadowRow = rowCount++;
 
@@ -1088,7 +1099,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1356,6 +1367,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCheckCell.setTextAndCheck("Спрашивать перед открытием ссылок", org.cryptogram.Extras.confirmLinks(), true);
                     } else if (position == showStoriesRow) {
                         textCheckCell.setTextAndCheck("Показывать истории над чатами", org.cryptogram.Extras.showStories(), true);
+                    } else if (position == cyberLookRow) {
+                        textCheckCell.setTextAndValueAndCheck("Тема Cryptogram", "Спокойный киберпанк поверх выбранной темы", org.cryptogram.Extras.cyberLook(), true, true);
                     } else if (position == simpleLookRow) {
                         textCheckCell.setTextAndCheck("Простой вид: без панели и стекла", org.cryptogram.Extras.simpleLook(), true);
                     } else if (position == secretWebpageRow) {
@@ -1481,7 +1494,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;

@@ -14301,6 +14301,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
 
                     if (needDrawTextDefault) {
+                        org.cryptogram.Reveal.cover(this, currentMessageObject, block.textLayout, canvas);
                         SpoilerEffect.renderWithRipple(this, invalidateSpoilersParent, blockSpoilersColor, 0, block.spoilersPatchedTextLayout, 0, block.textLayout, block.spoilers, canvas, currentPosition != null);
                     }
                     Emoji.emojiDrawingYOffset = 0;

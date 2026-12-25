@@ -1386,7 +1386,7 @@ public abstract class BaseFragment {
         if (getLastStoryViewer() != null && getLastStoryViewer().isShown()) {
             return false;
         }
-        if (hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark()) {
+        if (hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark() && !org.cryptogram.Cyber.on()) {
             return true;
         }
         Theme.ResourcesProvider resourcesProvider = getResourceProvider();

@@ -5881,14 +5881,17 @@ public class Theme {
     public static void refreshThemeColors(boolean bg, boolean messages) {
         // build the new table aside and publish it at once: getColor() never sees a half-filled table, and the live
         // SparseIntArray is never mutated while it is being read (a concurrent put corrupts its key order)
-        final SparseIntArray colors = currentColorsNoAccent.clone();
+        final SparseIntArray cyber = org.cryptogram.Cyber.colors();
+        final SparseIntArray colors = cyber != null ? cyber : currentColorsNoAccent.clone();
         boolean gradientIcons = true;
-        ThemeAccent accent = currentTheme.getAccent(false);
-        if (accent != null) {
-            gradientIcons = accent.fillAccentColors(currentColorsNoAccent, colors);
+        if (cyber == null) {
+            ThemeAccent accent = currentTheme.getAccent(false);
+            if (accent != null) {
+                gradientIcons = accent.fillAccentColors(currentColorsNoAccent, colors);
+            }
+            applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
+            applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
         }
-        applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
-        applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
         shouldDrawGradientIcons = gradientIcons;
         currentColors = colors;
         if (!messages) {
@@ -6236,7 +6239,7 @@ public class Theme {
     }
 
     public static boolean isCurrentThemeDark() {
-        return currentTheme.isDark();
+        return org.cryptogram.Cyber.on() || currentTheme.isDark();
     }
 
     public static ThemeInfo getActiveTheme() {
@@ -8795,7 +8798,7 @@ public class Theme {
                 || key_chat_stickerReplyLine == key || key_chat_stickerReplyNameText == key || key_chat_stickerReplyMessageText == key)) {
             return 0xffffffff;
         }
-        if (currentTheme == defaultTheme) {
+        if (currentTheme == defaultTheme && !org.cryptogram.Cyber.on()) {
             boolean useDefault;
             if (isMyMessagesBubbles(key)) {
                 useDefault = currentTheme.isDefaultMyMessagesBubbles();
@@ -9123,10 +9126,11 @@ public class Theme {
         if (wallpaper != null) {
             return;
         }
-        boolean defaultTheme = currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID;
+        final boolean cyber = org.cryptogram.Cyber.on();
+        boolean defaultTheme = !cyber && currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID;
         String patternSlug;
         boolean wallpaperMotion;
-        ThemeAccent accent = currentTheme.getAccent(false);
+        ThemeAccent accent = cyber ? null : currentTheme.getAccent(false);
         TLRPC.Document wallpaperDocument = null;
         if (accent != null) {
             patternSlug = accent.patternSlug;
@@ -9143,7 +9147,7 @@ public class Theme {
             wallpaperMotion = false;
         }
         int intensity;
-        OverrideWallpaperInfo overrideWallpaper = currentTheme.overrideWallpaper;
+        OverrideWallpaperInfo overrideWallpaper = cyber ? null : currentTheme.overrideWallpaper;
         if (overrideWallpaper != null) {
             intensity = (int) (overrideWallpaper.intensity * 100);
         } else {

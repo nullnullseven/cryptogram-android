@@ -96,6 +96,28 @@ public final class Extras {
         prefs().edit().putBoolean("simple_look", value).apply();
     }
 
+    private static volatile Boolean cyberLook;
+
+    /** The colours of Cryptogram over the chosen theme, see {@link Cyber}. Off with the spare passcode. Called for every colour. */
+    public static boolean cyberLook() {
+        return cyberChosen() && !Duress.isActive();
+    }
+
+    /** Also true with the spare passcode: only for what must look the same in both modes. */
+    public static boolean cyberChosen() {
+        Boolean value = cyberLook;
+        if (value == null) {
+            cyberLook = value = prefs().getBoolean("cyber_look", false);
+        }
+        return value;
+    }
+
+    /** The colours have to be refreshed after it. */
+    public static void setCyberLook(boolean value) {
+        cyberLook = value;
+        prefs().edit().putBoolean("cyber_look", value).apply();
+    }
+
     /** With a passcode the app locks itself after five minutes, not after an hour as in Telegram. */
     public static final int AUTO_LOCK = 5 * 60;
 

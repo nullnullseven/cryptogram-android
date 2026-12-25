@@ -1191,6 +1191,7 @@ public final class Groups {
         }
         if (crypto.isJoined(dialogId)) {
             setLocked(account, dialogId, true);
+            Reveal.prepare(dialogId);
             reopen(chat);
             return;
         }
@@ -1213,6 +1214,7 @@ public final class Groups {
                             return;
                         }
                         setLocked(account, dialogId, true);
+                        Reveal.prepare(dialogId);
                         reopen(chat);
                     });
                 }))

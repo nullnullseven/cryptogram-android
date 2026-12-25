@@ -105,7 +105,23 @@ public final class Duress {
         prefs().edit().clear().commit();
         Extras.forgetFeed();
         hidden.clear();
-        active = false;
+        if (active) {
+            active = false;
+            refreshColors();
+        }
+    }
+
+    /** The colours of Cryptogram go with the spare passcode and come back with the main one. */
+    private static void refreshColors() {
+        if (!Extras.cyberChosen()) {
+            return;
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            // at once: the screens are built again right after the passcode and must not see the old colours
+            org.telegram.ui.ActionBar.Theme.refreshThemeColors();
+        } else {
+            AndroidUtilities.runOnUIThread(org.telegram.ui.ActionBar.Theme::refreshThemeColors);
+        }
     }
 
     public static boolean matches(String passcode) {
@@ -155,6 +171,7 @@ public final class Duress {
         active = value;
         prefs().edit().putBoolean(KEY_ACTIVE, value).commit();
         screensStale = true;
+        refreshColors();
         if (value) {
             // music or a voice message from a hidden chat would keep showing its name
             MediaController.getInstance().cleanupPlayer(true, true);

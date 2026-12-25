@@ -1483,7 +1483,10 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         boolean saturateColors = false;
         backgroundDrawable = null;
         backgroundFrameLayoutColor = 0;
-        if (Theme.getCachedWallpaper() instanceof MotionBackgroundDrawable) {
+        if (org.cryptogram.Extras.cyberChosen()) {
+            // the same plain colour with both passcodes, so that the lock screen does not tell them apart
+            backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xff517c9e);
+        } else if (Theme.getCachedWallpaper() instanceof MotionBackgroundDrawable) {
             saturateColors = !Theme.isCurrentThemeDark();
             backgroundDrawable = Theme.getCachedWallpaper();
             backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = 0xbf000000);

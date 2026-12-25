@@ -4392,6 +4392,7 @@ public class ChatActivity extends BaseFragment implements
                 cryptogramItem.setContentDescription(cryptogramLocked ? "Шифрование включено" : "Шифрование выключено");
                 if (cryptogramLocked) {
                     cryptogramItem.setFixedIconColor(getThemedColor(Theme.key_avatar_nameInMessageGreen));
+                    org.cryptogram.Reveal.snap(cryptogramItem.getIconView(), dialog_id);
                 }
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
@@ -44911,7 +44912,7 @@ public class ChatActivity extends BaseFragment implements
         MessageDrawable animatingMessageMediaDrawable;
 
         ThemeDelegate() {
-            isDark = Theme.getActiveTheme().isDark();
+            isDark = Theme.isCurrentThemeDark();
             boolean setup = false;
             if (isThemeChangeAvailable(false)) {
                 chatTheme = ChatThemeController.getInstance(currentAccount).getDialogTheme(dialog_id);
@@ -45187,7 +45188,7 @@ public class ChatActivity extends BaseFragment implements
                 backgroundDrawable = null;//wallpaperDrawable;
 
                 Theme.ThemeInfo activeTheme;
-                if (Theme.getActiveTheme().isDark() == isDark) {
+                if (Theme.isCurrentThemeDark() == isDark) {
                     activeTheme = Theme.getActiveTheme();
                 } else {
                     SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
@@ -45262,7 +45263,7 @@ public class ChatActivity extends BaseFragment implements
 
                 if (chatTheme == null && dialog_id >= 0) {
                     Theme.ThemeInfo activeTheme;
-                    if (Theme.getActiveTheme().isDark() == isDark) {
+                    if (Theme.isCurrentThemeDark() == isDark) {
                         activeTheme = Theme.getActiveTheme();
                     } else {
                         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
