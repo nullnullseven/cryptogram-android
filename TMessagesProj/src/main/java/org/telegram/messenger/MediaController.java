@@ -4023,7 +4023,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     messageObject.audioProgress = seekToProgressPending = messageObject.forceSeekTo;
                     messageObject.forceSeekTo = -1;
                 }
-                if (messageObject != null && messageObject.isMusic() && messageObject.getDocument() != null && !DialogObject.isEncryptedDialog(messageObject.getDialogId())) {
+                if (messageObject != null && messageObject.isMusic() && messageObject.getDocument() != null && !DialogObject.isEncryptedDialog(messageObject.getDialogId()) && !org.cryptogram.Groups.isOurs(messageObject.messageOwner)) {
                     if (reporter == null || reporter.currentAccount != messageObject.currentAccount) {
                         if (reporter != null) {
                             reporter.destroy();

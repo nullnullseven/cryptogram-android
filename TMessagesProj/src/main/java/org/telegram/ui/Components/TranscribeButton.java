@@ -863,7 +863,7 @@ public class TranscribeButton {
 
     /** A secret chat's message: the server doesn't have it, so only the device can transcribe it. */
     public static boolean isSecret(MessageObject messageObject) {
-        return messageObject != null && DialogObject.isEncryptedDialog(messageObject.getDialogId());
+        return messageObject != null && (DialogObject.isEncryptedDialog(messageObject.getDialogId()) || org.cryptogram.Groups.isOurs(messageObject.messageOwner));
     }
 
     /**

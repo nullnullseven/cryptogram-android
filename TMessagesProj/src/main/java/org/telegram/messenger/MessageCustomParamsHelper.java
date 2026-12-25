@@ -82,7 +82,22 @@ public class MessageCustomParamsHelper {
         params.readParams(byteBuffer, true);
     }
 
+    /** What was said in an encrypted voice message stays in memory: Telegram's database is not encrypted. */
+    static TLRPC.Message withoutTranscript(TLRPC.Message message) {
+        if (!org.cryptogram.Groups.isOurs(message)) {
+            return message;
+        }
+        final TLRPC.TL_message clean = new TLRPC.TL_message();
+        copyParams(message, clean);
+        clean.voiceTranscription = null;
+        clean.voiceTranscriptionWords = null;
+        clean.translatedVoiceTranscription = null;
+        clean.voiceTranscriptionOpen = clean.voiceTranscriptionFinal = clean.voiceTranscriptionLocal = false;
+        return clean;
+    }
+
     public static NativeByteBuffer writeLocalParams(TLRPC.Message message) {
+        message = withoutTranscript(message);
         if (isEmpty(message)) {
             return null;
         }

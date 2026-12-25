@@ -444,7 +444,8 @@ public final class GroupCrypto {
         if (owner == null) {
             return new Result(Kind.NO_KEY, null);
         }
-        if (ByteBuffer.wrap(owner).getLong() != from) {
+        byte[] verified = store.get("verified/" + from);
+        if (ByteBuffer.wrap(owner).getLong() != from || verified != null && !Arrays.equals(verified, Arrays.copyOfRange(owner, 8, 40))) {
             return new Result(Kind.REJECTED, null);
         }
         Result[] result = {new Result(Kind.REJECTED, null)};
@@ -515,7 +516,7 @@ public final class GroupCrypto {
         }
 
         // our own key: 16 id, 8 created, 4 messages sent, then 16 bytes for everyone who already has it
-        byte[] state = store.get("g/" + group + "/out");
+        byte[] state = store.get("g/" + group + "/out"), expired = null;
         Set<String> have = new LinkedHashSet<>();
         if (state != null) {
             for (int i = 28; i < state.length; i += 16) {
@@ -526,7 +527,7 @@ public final class GroupCrypto {
             long age = now - in.getLong();
             if (age > ROTATE_SENDER_KEY_SEC || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES || !readers.keySet().containsAll(have)) {
                 // somebody has left (or it is simply time): the key they know must not open anything new
-                store.delete("sk/" + myName() + "/" + uuid(Arrays.copyOf(state, 16)));
+                expired = state;
                 state = null;
                 have.clear();
             }
@@ -536,6 +537,10 @@ public final class GroupCrypto {
             random.nextBytes(id);
             state = ByteBuffer.allocate(28).put(id).putLong(now).putInt(0).array();
             store.put("g/" + group + "/out", state);
+            if (expired != null) {
+                // only now: if the phone dies in between, the note must not point to a key that is gone
+                store.delete("sk/" + myName() + "/" + uuid(Arrays.copyOf(expired, 16)));
+            }
         }
         List<byte[]> missing = new ArrayList<>();
         for (Map.Entry<String, byte[]> e : readers.entrySet()) {
@@ -720,6 +725,7 @@ public final class GroupCrypto {
                 saveDevice(group, user, pending);
                 store.put("g/" + group + "/newcomer", new byte[]{1});
             }
+            distrustOthers(user, store.get("verified/" + user));
         });
     }
 
@@ -799,13 +805,16 @@ public final class GroupCrypto {
         return added[0];
     }
 
-    /** This phone has met the person after the backup, with another key than the one that was verified: ask the user. */
+    /** In some chat the person has another key than the one that was verified (here or in the backup): ask the user. */
     private void distrustOthers(long user, byte[] verified) {
         for (String path : store.keys("g/")) {
             if (path.endsWith("/dev/" + user)) {
                 byte[] record = store.get(path);
                 if (record != null && !Arrays.equals(verified, identityOf(Arrays.copyOfRange(record, 8, record.length)))) {
-                    store.put(path.replace("/dev/", "/pending/"), record);
+                    String pending = path.replace("/dev/", "/pending/");
+                    if (store.get(pending) == null) {
+                        store.put(pending, record);
+                    }
                     store.delete(path);
                 }
             }

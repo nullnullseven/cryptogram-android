@@ -6334,6 +6334,7 @@ public class MessagesStorage extends BaseController {
     }
 
     public void updateMessageVoiceTranscriptionOpen(long dialogId, int msgId, TLRPC.Message saveFromMessage) {
+        if (org.cryptogram.Groups.isOurs(saveFromMessage)) return;
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;
             try {
@@ -6427,6 +6428,7 @@ public class MessagesStorage extends BaseController {
     }
 
     public void updateMessageVoiceTranscription(long dialogId, int messageId, String text, TLRPC.Message saveFromMessage) {
+        if (org.cryptogram.Groups.isOurs(saveFromMessage)) return;
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state = null;
             try {
@@ -6551,7 +6553,7 @@ public class MessagesStorage extends BaseController {
             try {
                 database.beginTransaction();
                 TLRPC.Message message = getMessageWithCustomParamsOnlyInternal(saveFromMessage.id, dialogId);
-                MessageCustomParamsHelper.copyParams(saveFromMessage, message);
+                MessageCustomParamsHelper.copyParams(MessageCustomParamsHelper.withoutTranscript(saveFromMessage), message);
 
                 for (int i = 0; i < 2; i++) {
                     if (i == 0) {

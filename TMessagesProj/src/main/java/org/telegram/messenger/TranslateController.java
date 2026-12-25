@@ -167,6 +167,7 @@ public class TranslateController extends BaseController {
             !messageObject.isOutOwner() &&
             !messageObject.isRestrictedMessage &&
             !messageObject.isSponsored() &&
+            !org.cryptogram.Groups.isOurs(messageObject.messageOwner) && // a voice message turned into text here would go to the server
             !(MessageObject.getMedia(messageObject) instanceof TLRPC.TL_messageMediaWidget) &&
             (
                 messageObject.type == MessageObject.TYPE_TEXT ||
@@ -1123,7 +1124,7 @@ public class TranslateController extends BaseController {
         String language,
         Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String> callback
     ) {
-        if (message == null || message.messageOwner == null || message.getId() < 0 || callback == null) {
+        if (message == null || message.messageOwner == null || message.getId() < 0 || callback == null || org.cryptogram.Groups.isOurs(message.messageOwner)) {
             return;
         }
 
