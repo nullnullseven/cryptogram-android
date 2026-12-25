@@ -825,6 +825,26 @@ public final class GroupCrypto {
         store.compact();
     }
 
+    /** Changes with every new or deleted text; the number alone stays the same if one has come and one has gone. */
+    static String mark(Collection<String> texts) {
+        java.security.MessageDigest digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        for (String key : new java.util.TreeSet<>(texts)) {
+            digest.update((key + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        return hex(digest.digest());
+    }
+
+    String markTexts() {
+        List<String> texts = new ArrayList<>(store.keys("text/"));
+        texts.addAll(store.keys("filetext/"));
+        return mark(texts);
+    }
+
     int countTexts() {
         return store.keys("text/").size() + store.keys("filetext/").size();
     }

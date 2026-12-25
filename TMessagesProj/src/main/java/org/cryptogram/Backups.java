@@ -234,7 +234,10 @@ final class Backups {
     }
 
     static void setWhere(int account, int value) {
-        prefs().edit().putInt("backup_where_" + user(account), value).apply();
+        if (value != where(account)) {
+            // the new place has no copy yet: do not wait for a new message or for tomorrow
+            prefs().edit().putInt("backup_where_" + user(account), value).putString("backup_mark_" + user(account), "").remove("backup_try_" + user(account)).apply();
+        }
     }
 
     /** When the last copy was written and checked, or confirmed by Telegram; 0 if never. */
@@ -307,9 +310,9 @@ final class Backups {
         if (where == SAVED) {
             sendToSaved(account, wipe, callback);
         } else if (where == PHONE) {
-            saveToPhone(account, wipe, callback);
+            saveToPhone(account, wipe, true, callback);
         } else {
-            saveToPhone(account, false, (copy, error) -> {
+            saveToPhone(account, false, false, (copy, error) -> {
                 if (error != null) {
                     callback.done(null, error);
                 } else {
@@ -353,7 +356,8 @@ final class Backups {
         });
     }
 
-    private static void saveToPhone(int account, boolean wipe, Done<Copy> callback) {
+    /** @param last no other place comes after this one */
+    private static void saveToPhone(int account, boolean wipe, boolean last, Done<Copy> callback) {
         if (isSending(account)) {
             callback.done(null, "Предыдущая копия ещё не готова.");
             return;
@@ -378,7 +382,7 @@ final class Backups {
                     p.copy = copy;
                     p.wipe = wipe;
                     p.callback = callback;
-                    accepted(account, p, true);
+                    accepted(account, p, true, last);
                 });
             });
         });
@@ -467,10 +471,11 @@ final class Backups {
         return result;
     }
 
-    private static void removeOldOnPhone(String series) {
-        int same = 0;
+    /** The file just made always stays, even if the clock was ahead when the others were made. */
+    private static void removeOldOnPhone(String series, String fresh) {
+        int same = 1;
         for (Map.Entry<String, Uri> e : onPhone().entrySet()) {
-            if (series(e.getKey()).equals(series) && ++same > KEEP) {
+            if (!e.getKey().equals(fresh) && series(e.getKey()).equals(series) && ++same > KEEP) {
                 try {
                     ApplicationLoader.applicationContext.getContentResolver().delete(e.getValue(), null, null);
                 } catch (Throwable t) {
@@ -549,7 +554,7 @@ final class Backups {
             }
             pending.remove(name);
             sending.remove(account);
-            accepted(account, p, false);
+            accepted(account, p, false, true);
         }, NotificationCenter.messageReceivedByServer);
         // the message stays in the chat with a red mark, Telegram offers to repeat it there
         center.addObserver((id, a, args) -> {
@@ -589,10 +594,14 @@ final class Backups {
         return matcher.matches() ? matcher.group(1) : "";
     }
 
-    private static void accepted(int account, Pending p, boolean onPhone) {
-        int texts = p.copy.texts.size();
-        prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis()).putInt("backup_texts_" + user(account), p.wipe ? 0 : texts).apply();
-        String series = series(p.copy.file.getName());
+    private static void accepted(int account, Pending p, boolean onPhone, boolean last) {
+        SharedPreferences.Editor editor = prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis()).remove("backup_texts_" + user(account));
+        if (last) {
+            // otherwise, if the second place fails, tomorrow's copy would find nothing new
+            editor.putString("backup_mark_" + user(account), GroupCrypto.mark(p.wipe ? new HashSet<>() : p.copy.texts));
+        }
+        editor.apply();
+        String fileName = p.copy.file.getName(), series = series(fileName);
         AndroidUtilities.runOnUIThread(() -> p.copy.file.delete(), 5000);
         Runnable finish = () -> {
             if (p.callback != null) {
@@ -601,7 +610,7 @@ final class Backups {
         };
         if (!p.wipe) {
             if (onPhone) {
-                queue.postRunnable(() -> removeOldOnPhone(series));
+                queue.postRunnable(() -> removeOldOnPhone(series, fileName));
             } else {
                 removeOld(account, series);
             }
@@ -680,7 +689,7 @@ final class Backups {
                 for (String name : lost ? onPhone().keySet() : new HashSet<String>()) {
                     lost &= !series(name).equals(crypto.secret("backup_series"));
                 }
-                if (!lost && crypto.countTexts() == prefs().getInt("backup_texts_" + user, 0)) {
+                if (!lost && crypto.markTexts().equals(prefs().getString("backup_mark_" + user, GroupCrypto.mark(new HashSet<>())))) {
                     return;
                 }
                 AndroidUtilities.runOnUIThread(() -> save(account, false, (copy, error) -> {
@@ -760,6 +769,7 @@ final class Backups {
         }
         download(account, message, file -> {
             if (file == null) {
+                sum.failed++;
                 nextFile(account, keys, messages, index + 1, ready, sum, "Не удалось скачать копию. Проверьте связь.", callback);
                 return;
             }
@@ -774,6 +784,8 @@ final class Backups {
                     sum.otherCode++;
                     sum.needPassword |= one.needPassword;
                     sum.needCode |= one.needCode;
+                } else {
+                    sum.failed++;
                 }
                 nextFile(account, keys, messages, index + 1, ready, sum, error, callback);
             });
@@ -885,7 +897,9 @@ final class Backups {
                 } else if (sum.added > 0) {
                     newSeries(crypto);
                 }
-                crypto.setFlag("wiped", false);
+                if (sum.failed == 0 && sum.otherCode == 0) {
+                    crypto.setFlag("wiped", false);
+                }
             } catch (Throwable e) {
                 FileLog.e(e);
                 error = "Не удалось сохранить настройки копии.";
