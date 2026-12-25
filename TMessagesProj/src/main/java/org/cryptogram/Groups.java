@@ -22,6 +22,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_update;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ChatActivity;
 
@@ -105,8 +106,19 @@ public final class Groups {
 
     // ---- state ----
 
-    /** Private groups only: in a public one anybody can come and read. */
+    /** Groups and private chats; not "Saved Messages", not Telegram's own secret chats. */
+    private static boolean supported(int account, long dialogId) {
+        return DialogObject.isChatDialog(dialogId) || DialogObject.isUserDialog(dialogId) && dialogId != UserConfig.getInstance(account).getClientUserId();
+    }
+
+    /** Private groups (in a public one anybody can come and read) and chats with people. */
     public static boolean available(int account, long dialogId) {
+        if (DialogObject.isUserDialog(dialogId)) {
+            TLRPC.User user = MessagesController.getInstance(account).getUser(dialogId);
+            return supported(account, dialogId) && !UserObject.isDeleted(user) && !UserObject.isBot(user) && !UserObject.isUserSelf(user) && !user.support
+                    && !UserObject.isReplyUser(user) && !UserObject.isAnonymous(user) && !UserObject.isService(dialogId)
+                    && dialogId != UserObject.VERIFY && dialogId != UserObject.OAUTH;
+        }
         if (!DialogObject.isChatDialog(dialogId)) {
             return false;
         }
@@ -119,7 +131,7 @@ public final class Groups {
 
     /** The lock is closed: texts are sent encrypted and shown decrypted. */
     public static boolean isLocked(int account, long dialogId) {
-        if (!DialogObject.isChatDialog(dialogId)) {
+        if (!supported(account, dialogId)) {
             return false;
         }
         String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
@@ -159,7 +171,7 @@ public final class Groups {
 
     /** After restoring: the chat is shown decrypted, and nothing can go out as plain text by mistake. */
     static void restoreLock(int account, long dialogId) {
-        if (DialogObject.isChatDialog(dialogId) && !prefs().contains("lock_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId)) {
+        if (supported(account, dialogId) && !prefs().contains("lock_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId)) {
             setLocked(account, dialogId, true);
         }
     }
@@ -184,7 +196,7 @@ public final class Groups {
 
     /**
      * On the storage queue, before Telegram deletes messages from its database: what was decrypted from them goes too,
-     * and so it does not get into the next backup. dialogId == 0: ordinary groups, their message ids are not repeated.
+     * and so it does not get into the next backup. dialogId == 0: ordinary groups and private chats, their message ids are not repeated.
      */
     public static void onDeleting(int account, org.telegram.SQLite.SQLiteDatabase database, long dialogId, String condition) {
         try {
@@ -202,12 +214,16 @@ public final class Groups {
             }
             Set<String> texts = new HashSet<>();
             for (String table : dialogId == 0 ? new String[]{"messages_v2"} : new String[]{"messages_v2", "messages_topics"}) {
-                org.telegram.SQLite.SQLiteCursor cursor = database.queryFinalized("SELECT data FROM " + table + " WHERE "
-                        + (dialogId == 0 ? "uid < 0 AND is_channel = 0" : "uid = " + dialogId) + (condition == null ? "" : " AND " + condition));
+                org.telegram.SQLite.SQLiteCursor cursor = database.queryFinalized("SELECT data, uid FROM " + table + " WHERE "
+                        + (dialogId == 0 ? "is_channel = 0" : "uid = " + dialogId) + (condition == null ? "" : " AND " + condition));
                 try {
                     while (cursor.next()) {
                         org.telegram.tgnet.NativeByteBuffer data = cursor.byteBufferValue(0);
                         if (data == null) {
+                            continue;
+                        }
+                        if (dialogId == 0 && !prefs().contains(lockKey(account, cursor.longValue(1)))) {
+                            data.reuse();
                             continue;
                         }
                         TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
@@ -302,7 +318,7 @@ public final class Groups {
             }
             return "Обновлены ключи шифрования";
         }
-        boolean open = DialogObject.isChatDialog(dialogId) ? isLocked(account, dialogId) : true;
+        boolean open = !supported(account, dialogId) || isLocked(account, dialogId);
         if (!open) {
             return "🔒 " + text.substring(0, 16) + "…";
         }
@@ -335,6 +351,11 @@ public final class Groups {
     }
 
     private static long senderOf(int account, TLRPC.Message message) {
+        long dialogId = MessageObject.getDialogId(message);
+        if (DialogObject.isUserDialog(dialogId)) {
+            // from_id is often empty here, and Telegram then puts the other person into it even for our own messages
+            return message.out ? UserConfig.getInstance(account).getClientUserId() : dialogId;
+        }
         if (message.from_id instanceof TLRPC.TL_peerUser) {
             return message.from_id.user_id;
         }
@@ -351,7 +372,7 @@ public final class Groups {
         String text = message.message;
         char type = text.charAt(GroupCrypto.PREFIX.length());
         long from = senderOf(account, message);
-        boolean forwarded = message.fwd_from != null || !DialogObject.isChatDialog(dialogId);
+        boolean forwarded = message.fwd_from != null || !supported(account, dialogId);
         String key = account + "/" + dialogId + "/" + from + "/" + message.id + "/" + forwarded + "/" + text;
         synchronized (shown) {
             Opened known = shown.get(key);
@@ -470,15 +491,25 @@ public final class Groups {
     /** The handout is always earlier than the text, so it is looked for among older messages of the same person. */
     private static void searchHandout(int account, long dialogId, long from, int beforeId, int pages) {
         MessagesController controller = MessagesController.getInstance(account);
-        TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
-        req.peer = controller.getInputPeer(dialogId);
-        req.q = "";
-        req.from_id = controller.getInputPeer(from);
-        req.flags |= 1;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
-        req.offset_id = beforeId;
-        req.limit = 100;
-        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> queue.postRunnable(() -> {
+        TLObject request;
+        if (DialogObject.isUserDialog(dialogId)) {
+            TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+            req.peer = controller.getInputPeer(dialogId);
+            req.offset_id = beforeId;
+            req.limit = 100;
+            request = req;
+        } else {
+            TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+            req.peer = controller.getInputPeer(dialogId);
+            req.q = "";
+            req.from_id = controller.getInputPeer(from);
+            req.flags |= 1;
+            req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+            req.offset_id = beforeId;
+            req.limit = 100;
+            request = req;
+        }
+        ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> queue.postRunnable(() -> {
             if (!(response instanceof TLRPC.messages_Messages)) {
                 return;
             }
@@ -563,6 +594,7 @@ public final class Groups {
             return true;
         }
         p.replyQuote = null;
+        p.effect_id = 0; // Telegram would see the effect, and it says something about the text
         if (!media) {
             encryptAndSend(account, new Outgoing(p, null));
             return true;
@@ -786,12 +818,12 @@ public final class Groups {
         TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
         TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
         long me = UserConfig.getInstance(account).getClientUserId();
-        long sendAs = ChatObject.getSendAsPeerId(chat, full, true);
-        if (chat == null || !available(account, dialogId)) {
-            callback.done("Шифрование работает только в закрытых группах, где вы состоите.");
+        long sendAs = chat == null ? 0 : ChatObject.getSendAsPeerId(chat, full, true);
+        if (!available(account, dialogId)) {
+            callback.done(DialogObject.isUserDialog(dialogId) ? "С этим собеседником шифрование невозможно." : "Шифрование работает только в закрытых группах, где вы состоите.");
             return;
         }
-        if (ChatObject.shouldSendAnonymously(chat) || sendAs != 0 && sendAs != me && full != null && full.default_send_as != null) {
+        if (chat != null && (ChatObject.shouldSendAnonymously(chat) || sendAs != 0 && sendAs != me && full != null && full.default_send_as != null)) {
             callback.done("Вы пишете от имени группы или канала. Для шифрования нужно писать от своего имени.");
             return;
         }
@@ -808,12 +840,13 @@ public final class Groups {
                     if (crypto == null) {
                         problem = "Хранилище ключей недоступно.";
                     } else if (!crypto.isJoined(dialogId)) {
-                        problem = "Этот телефон ещё не подключён к шифрованию в этой группе. Так бывает на новом телефоне или когда Telegram преобразовал группу. Нажмите замок вверху чата, чтобы подключиться.";
+                        problem = "Этот телефон ещё не подключён к шифрованию в этом чате. Так бывает на новом телефоне или когда Telegram преобразовал группу. Нажмите замок вверху чата, чтобы подключиться.";
                     } else {
                         messages = crypto.prepare(dialogId, ids, now(account));
                     }
                 } catch (GroupCrypto.NobodyException e) {
-                    problem = "Пока никто из участников не подключился к шифрованию, читать будет некому.";
+                    problem = DialogObject.isUserDialog(dialogId) ? "Собеседник ещё не подключился к шифрованию. Попросите нажать замок в этом чате в Cryptogram."
+                            : "Пока никто из участников не подключился к шифрованию, читать будет некому.";
                 } catch (Throwable e) {
                     FileLog.e(e);
                     problem = "Не удалось подготовить ключи.";
@@ -862,8 +895,7 @@ public final class Groups {
             if (response instanceof TLRPC.Updates) {
                 TLRPC.Updates updates = (TLRPC.Updates) response;
                 if (updates instanceof TLRPC.TL_updateShortSentMessage) {
-                    // carries no text; the message itself will come with the history
-                    MessagesController.getInstance(account).processNewDifferenceParams(-1, updates.pts, updates.date, updates.pts_count);
+                    MessagesController.getInstance(account).processUpdates(whole(account, dialogId, text, (TLRPC.TL_updateShortSentMessage) updates), false);
                 } else {
                     MessagesController.getInstance(account).processUpdates(updates, false);
                 }
@@ -880,6 +912,34 @@ public final class Groups {
         });
     }
 
+    /** In private chats the answer has no text; without the message itself our own "connected" line would not be in the chat. */
+    private static TLRPC.Updates whole(int account, long dialogId, String text, TLRPC.TL_updateShortSentMessage sent) {
+        TLRPC.TL_message message = new TLRPC.TL_message();
+        message.id = sent.id;
+        message.out = true;
+        message.silent = true;
+        message.flags = 2 | 256 | 8192;
+        message.peer_id = MessagesController.getInstance(account).getPeer(dialogId);
+        message.from_id = new TLRPC.TL_peerUser();
+        message.from_id.user_id = UserConfig.getInstance(account).getClientUserId();
+        message.dialog_id = dialogId;
+        message.date = sent.date;
+        message.message = text;
+        message.media = new TLRPC.TL_messageMediaEmpty();
+        if (sent.ttl_period != 0) {
+            message.ttl_period = sent.ttl_period;
+            message.flags |= 33554432;
+        }
+        TL_update.TL_updateNewMessage update = new TL_update.TL_updateNewMessage();
+        update.message = message;
+        update.pts = sent.pts;
+        update.pts_count = sent.pts_count;
+        TLRPC.TL_updates updates = new TLRPC.TL_updates();
+        updates.updates.add(update);
+        updates.date = sent.date;
+        return updates;
+    }
+
     // ---- who is in the group ----
 
     private interface MembersCallback {
@@ -888,6 +948,13 @@ public final class Groups {
 
     /** On the main thread. The answer is at most 20 seconds old: a person who has left must not get new keys. */
     private static void loadMembers(int account, long dialogId, MembersCallback callback) {
+        if (DialogObject.isUserDialog(dialogId)) {
+            Set<Long> two = new HashSet<>();
+            two.add(UserConfig.getInstance(account).getClientUserId());
+            two.add(dialogId);
+            callback.done(two, null);
+            return;
+        }
         String key = account + "/" + dialogId;
         Members cached = membersCache.get(key);
         if (cached != null && System.currentTimeMillis() - cached.time < 20_000 && System.currentTimeMillis() >= cached.time) {
@@ -986,6 +1053,7 @@ public final class Groups {
             return;
         }
         GroupCrypto crypto = crypto(account);
+        boolean personal = DialogObject.isUserDialog(dialogId);
         boolean connected = crypto == null || crypto.isJoined(dialogId);
         if (isLocked(account, dialogId) && connected) {
             chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
@@ -998,7 +1066,7 @@ public final class Groups {
                         reopen(chat);
                     })
                     .setNegativeButton("Отмена", null)
-                    .setNeutralButton("Участники", (d, w) -> showMembers(chat))
+                    .setNeutralButton(personal ? "Сверить ключи" : "Участники", (d, w) -> showMembers(chat))
                     .create());
             return;
         }
@@ -1013,8 +1081,9 @@ public final class Groups {
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                 .setTitle(isLocked(account, dialogId) ? "Подключить этот телефон?" : "Включить шифрование?")
-                .setMessage((isLocked(account, dialogId) ? "Писать и читать новые сообщения вы сможете отсюда, а другой ваш телефон, если он был подключён к этой группе, отключится от шифрования.\n\n" : "") + "Сообщения будут читать только участники, которые тоже нажали замок в Cryptogram. Остальные увидят набор букв.\n\n"
-                        + "В группу отправится ваш открытый ключ. Сообщения, написанные до подключения, прочитать нельзя. Фото, видео, голосовые, стикеры и файлы тоже шифруются.")
+                .setMessage((isLocked(account, dialogId) ? "Писать и читать новые сообщения вы сможете отсюда, а другой ваш телефон, если он был подключён к этому чату, отключится от шифрования.\n\n" : "") + (personal ? "Сообщения прочитаете только вы и собеседник. Для этого собеседник тоже должен нажать замок в Cryptogram, в обычном Telegram виден только набор букв.\n\n"
+                        : "Сообщения будут читать только участники, которые тоже нажали замок в Cryptogram. Остальные увидят набор букв.\n\n")
+                        + "В чат отправится ваш открытый ключ. Сообщения, написанные до подключения, прочитать нельзя. Фото, видео, голосовые, стикеры и файлы тоже шифруются.")
                 .setPositiveButton("Включить", (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
                     if (error != null) {
                         toast(error);
@@ -1049,7 +1118,11 @@ public final class Groups {
             return;
         }
         Bundle args = new Bundle();
-        args.putLong("chat_id", -dialogId);
+        if (DialogObject.isUserDialog(dialogId)) {
+            args.putLong("user_id", dialogId);
+        } else {
+            args.putLong("chat_id", -dialogId);
+        }
         chat.presentFragment(new ChatActivity(args), true);
     }
 
@@ -1063,6 +1136,14 @@ public final class Groups {
                 return;
             }
             List<GroupCrypto.Member> members = crypto.members(dialogId, ids);
+            if (DialogObject.isUserDialog(dialogId)) {
+                if (members.isEmpty()) {
+                    toast("Собеседник ещё не нажал замок в Cryptogram, сверять пока нечего");
+                } else {
+                    showCode(chat, members.get(0));
+                }
+                return;
+            }
             CharSequence[] items = new CharSequence[members.size()];
             for (int i = 0; i < items.length; i++) {
                 GroupCrypto.Member m = members.get(i);

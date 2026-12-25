@@ -126,8 +126,10 @@ public class BackupActivity extends UniversalFragment {
         groups.clear();
         if (sizes != null) {
             for (Map.Entry<Long, Long> e : sizes.groups.entrySet()) {
-                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-e.getKey());
-                items.add(UItem.asButton(GROUP + groups.size(), chat == null ? "Группа" : chat.title, AndroidUtilities.formatFileSize(e.getValue())));
+                TLRPC.Chat chat = e.getKey() < 0 ? MessagesController.getInstance(currentAccount).getChat(-e.getKey()) : null;
+                TLRPC.User user = e.getKey() > 0 ? MessagesController.getInstance(currentAccount).getUser(e.getKey()) : null;
+                String title = user != null ? org.telegram.messenger.UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? "Личный чат" : "Группа";
+                items.add(UItem.asButton(GROUP + groups.size(), title, AndroidUtilities.formatFileSize(e.getValue())));
                 groups.add(e.getKey());
             }
         }
@@ -189,7 +191,7 @@ public class BackupActivity extends UniversalFragment {
                 break;
             default:
                 if (item.id >= GROUP && item.id - GROUP < groups.size()) {
-                    deleteFiles(groups.get(item.id - GROUP), "Удалить файлы этой группы?", TextUtils.isEmpty(item.text) ? "" : "Группа: " + item.text + ".");
+                    deleteFiles(groups.get(item.id - GROUP), "Удалить файлы этого чата?", TextUtils.isEmpty(item.text) ? "" : "Чат: " + item.text + ".");
                 }
         }
     }
@@ -768,7 +770,7 @@ public class BackupActivity extends UniversalFragment {
             message("Переписка возвращена", "Добавлено сообщений: " + result.added + ". Копия от " + LocaleController.formatDateAudio(result.time / 1000, true) + "."
                     + (result.failed > 0 ? "\n\nНе прочитано файлов: " + result.failed + "." : "")
                     + (result.otherCode > 0 ? "\n\nЕсть и копии с другим паролем или кодом: " + result.otherCode + ". Чтобы вернуть их, нажмите «Открыть остальные»." : "")
-                    + "\n\nНа новом телефоне откройте группу и нажмите замок, чтобы писать отсюда.", null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
+                    + "\n\nНа новом телефоне откройте чат и нажмите замок, чтобы писать отсюда.", null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
         };
         if (files == null) {
             Backups.restoreFromSaved(currentAccount, keys, done);

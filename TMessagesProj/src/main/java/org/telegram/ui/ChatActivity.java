@@ -4386,7 +4386,7 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
-            if (chatMode == 0 && currentChat != null && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
+            if (chatMode == 0 && currentEncryptedChat == null && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
                 menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id)).setContentDescription(org.cryptogram.Groups.isLocked(currentAccount, dialog_id) ? "Шифрование включено" : "Шифрование выключено");
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);

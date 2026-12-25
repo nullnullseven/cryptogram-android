@@ -35,7 +35,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * End-to-end encryption of a Telegram group with Signal Sender Keys. No Android and no Telegram classes here,
+ * End-to-end encryption of a Telegram group or a private chat with Signal Sender Keys. No Android and no Telegram classes here,
  * so that the whole protocol can be run on a computer.
  *
  * Four kinds of messages travel through the group as plain letters and digits:
@@ -43,6 +43,9 @@ import javax.crypto.spec.SecretKeySpec;
  *   K handout    the sender's current Sender Key, wrapped (HPKE) for each participant, signed
  *   D directory  hellos of the others, repeated for a newcomer who cannot see old messages
  *   M message    a Sender Key message
+ *
+ * A private chat is a group of two. On the phone it is kept under the id of the other person (positive, groups are
+ * negative), but everything signed and sealed carries a common number instead, see wire().
  *
  * One person has one device per group: a newer hello replaces the older one.
  * Telegram is trusted only to deliver. It can still introduce a false key for a person whose key was never
@@ -450,7 +453,7 @@ public final class GroupCrypto {
                 byte[] plain = new GroupCipher(senderKeys, new SignalProtocolAddress(name(Arrays.copyOfRange(owner, 8, 40)), 1)).decrypt(data);
                 ByteBuffer in = ByteBuffer.wrap(plain);
                 byte type = in.get();
-                if (type != TEXT && type != FILE || in.getLong() != group || in.getLong() != from) {
+                if (type != TEXT && type != FILE || in.getLong() != wire(group) || in.getLong() != from) {
                     return;
                 }
                 byte[] body = bytes(in, in.getShort());
@@ -615,7 +618,7 @@ public final class GroupCrypto {
             }
             // padded to 32 bytes so that the exact length of a short answer is not visible
             ByteBuffer plain = ByteBuffer.allocate((19 + body.length + 31) / 32 * 32);
-            plain.put(type).putLong(group).putLong(me).putShort((short) body.length).put(body);
+            plain.put(type).putLong(wire(group)).putLong(me).putShort((short) body.length).put(body);
             try {
                 byte[] sealed = new GroupCipher(senderKeys, new SignalProtocolAddress(myName(), 1)).encrypt(uuid(Arrays.copyOf(state, 16)), plain.array()).serialize();
                 result[0] = PREFIX + "M" + Base62.encode(sealed);
@@ -901,12 +904,21 @@ public final class GroupCrypto {
     }
 
     /** What is signed always says what it is and which group it is for, so it cannot be reused elsewhere. */
-    private static byte[] signedPart(String what, long group, byte[] data) {
-        return concat(("Cryptogram 1 " + what + "\0").getBytes(StandardCharsets.UTF_8), ByteBuffer.allocate(8).putLong(group).array(), data);
+    private byte[] signedPart(String what, long group, byte[] data) {
+        return concat(("Cryptogram 1 " + what + "\0").getBytes(StandardCharsets.UTF_8), ByteBuffer.allocate(8).putLong(wire(group)).array(), data);
     }
 
-    private static byte[] context(long group, byte[] sender, byte[] distribution) {
-        return concat(ByteBuffer.allocate(8).putLong(group).array(), sender, distribution);
+    /** Each of the two knows a private chat by the id of the other one; this number is the same for both and for no other chat. */
+    private long wire(long group) {
+        if (group <= 0) {
+            return group;
+        }
+        byte[] pair = ByteBuffer.allocate(16).putLong(Math.min(me, group)).putLong(Math.max(me, group)).array();
+        return ByteBuffer.wrap(sha(concat("Cryptogram private chat\0".getBytes(StandardCharsets.UTF_8), pair))).getLong() & Long.MAX_VALUE;
+    }
+
+    private byte[] context(long group, byte[] sender, byte[] distribution) {
+        return concat(ByteBuffer.allocate(8).putLong(wire(group)).array(), sender, distribution);
     }
 
     private static byte[] aes(int mode, byte[] key, byte[] nonce, byte[] data, byte[] context) throws Exception {

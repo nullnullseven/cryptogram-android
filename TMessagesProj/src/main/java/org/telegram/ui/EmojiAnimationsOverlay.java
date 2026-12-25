@@ -883,6 +883,11 @@ public class EmojiAnimationsOverlay implements NotificationCenter.NotificationCe
         if (lastTappedMsgId == 0) {
             return;
         }
+        if (org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
+            // would tell Telegram which emoji is inside the encrypted message
+            clearSendingInfo();
+            return;
+        }
         TLRPC.TL_sendMessageEmojiInteraction interaction = new TLRPC.TL_sendMessageEmojiInteraction();
         interaction.msg_id = lastTappedMsgId;
         interaction.emoticon = lastTappedEmoji;
