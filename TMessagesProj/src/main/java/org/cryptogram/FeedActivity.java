@@ -46,7 +46,7 @@ import java.util.HashMap;
 public class FeedActivity extends UniversalFragment {
 
     private static final int REFRESH = 1;
-    private static final int PERIOD = 2 * 24 * 60 * 60, PER_CHANNEL = 20, MAX_CHANNELS = 100, MAX_POSTS = 300, PARALLEL = 3;
+    private static final int PERIOD = 7 * 24 * 60 * 60, PER_CHANNEL = 20, MAX_CHANNELS = 100, MAX_POSTS = 300, PARALLEL = 3;
     private static final int MAX_TEXT = 700;
     private static final long PATIENCE = 20_000;
 
@@ -60,6 +60,8 @@ public class FeedActivity extends UniversalFragment {
     private final ArrayList<Post> loaded = new ArrayList<>();
     private ArrayList<Post> posts = new ArrayList<>();
     private int generation, running, failed;
+    private int subscribed, fresh; // channels: all, and with posts in the period
+    private String reason; // why the last one failed
     private boolean loading;
     private FlagSecureReason flagSecure;
 
@@ -129,12 +131,14 @@ public class FeedActivity extends UniversalFragment {
         final int current = ++generation;
         loading = true;
         running = failed = 0;
+        reason = null;
         queue.clear();
         loaded.clear();
         waitForDialogs(current, 10);
         AndroidUtilities.runOnUIThread(() -> {
             if (current == generation && loading) {
                 failed += running + queue.size();
+                reason = "долго нет ответа";
                 finish();
             }
         }, PATIENCE);
@@ -147,22 +151,40 @@ public class FeedActivity extends UniversalFragment {
         }
         final MessagesController controller = getMessagesController();
         final int since = getConnectionsManager().getCurrentTime() - PERIOD;
-        final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(controller.getDialogs(0));
-        final boolean fromCache = !controller.isDialogsEndReached(0);
-        final boolean more = fromCache || !controller.isServerDialogsEndReached(0);
-        if (tries > 0 && more && (dialogs.isEmpty() || dialogs.get(dialogs.size() - 1).last_message_date > since)) {
-            controller.loadDialogs(0, -1, 100, fromCache); // does nothing while it is already loading
+        if (tries > 0 && (loadMore(controller, 0, since) | loadMore(controller, 1, since))) {
             AndroidUtilities.runOnUIThread(() -> waitForDialogs(current, tries - 1), 400);
             return;
         }
+        // all of them, the archive too, wherever the list of chats shows them
+        final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(controller.getAllDialogs());
+        dialogs.removeIf(dialog -> dialog == null);
+        dialogs.sort((a, b) -> Integer.compare(b.last_message_date, a.last_message_date));
+        subscribed = fresh = 0;
         for (TLRPC.Dialog dialog : dialogs) {
             final TLRPC.Chat chat = dialog.id < 0 ? controller.getChat(-dialog.id) : null;
-            if (dialog.last_message_date > since && ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isNotInChat(chat)
-                    && controller.getRestrictionReason(chat.restriction_reason) == null && queue.size() < MAX_CHANNELS) {
-                queue.add(dialog.id);
+            if (!ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isNotInChat(chat) || controller.getRestrictionReason(chat.restriction_reason) != null) {
+                continue;
+            }
+            subscribed++;
+            if (dialog.last_message_date > since) {
+                fresh++;
+                if (queue.size() < MAX_CHANNELS) {
+                    queue.add(dialog.id);
+                }
             }
         }
         next(current, since);
+    }
+
+    /** True if it is worth waiting for more chats of this folder (1 is the archive). */
+    private static boolean loadMore(MessagesController controller, int folder, int since) {
+        final ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(folder);
+        final boolean fromCache = !controller.isDialogsEndReached(folder);
+        if (!fromCache && controller.isServerDialogsEndReached(folder) || !dialogs.isEmpty() && dialogs.get(dialogs.size() - 1).last_message_date <= since) {
+            return false;
+        }
+        controller.loadDialogs(folder, -1, 100, fromCache); // does nothing while it is already loading
+        return true;
     }
 
     /** A few channels at a time: Telegram slows down those who ask for everything at once. */
@@ -192,6 +214,7 @@ public class FeedActivity extends UniversalFragment {
                         loaded.addAll(result);
                     } else {
                         failed++;
+                        reason = error != null && error.text != null ? error.text : "ответ не разобран";
                         if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT")) {
                             failed += queue.size();
                             queue.clear();
@@ -236,7 +259,13 @@ public class FeedActivity extends UniversalFragment {
                 continue;
             }
             message.dialog_id = dialogId;
-            final MessageObject object = new MessageObject(currentAccount, message, false, false);
+            final MessageObject object;
+            try {
+                object = new MessageObject(currentAccount, message, false, false);
+            } catch (Exception e) {
+                FileLog.e(e); // one bad post must not take the whole channel away
+                continue;
+            }
             final CharSequence text = text(message);
             Post post = message.grouped_id != 0 ? albums.get(message.grouped_id) : null;
             if (post == null) {
@@ -283,9 +312,12 @@ public class FeedActivity extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asButton(REFRESH, loading ? "Загружаю…" : "Обновить"));
-        String note = "Посты ваших каналов за два дня, до " + PER_CHANNEL + " из каждого. Нажмите на пост, чтобы открыть его в канале.";
+        String note = "Посты ваших каналов за неделю, до " + PER_CHANNEL + " из каждого. Нажмите на пост, чтобы открыть его в канале.";
+        if (!loading) {
+            note += "\n\nНайдено каналов: " + subscribed + ", из них писали за неделю: " + fresh + ".";
+        }
         if (!loading && failed > 0) {
-            note = "Не ответили каналы: " + failed + ". Попробуйте обновить чуть позже.\n\n" + note;
+            note = "Не ответили каналы: " + failed + " (" + reason + "). Попробуйте обновить чуть позже.\n\n" + note;
         } else if (!loading && posts.isEmpty()) {
             note = "Новых постов нет.\n\n" + note;
         }
