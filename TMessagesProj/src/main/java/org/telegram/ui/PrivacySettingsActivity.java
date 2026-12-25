@@ -811,8 +811,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         giftsRow = rowCount++;
         bioRow = rowCount++;
         musicRow = rowCount++;
-        anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         lockedReactionsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
