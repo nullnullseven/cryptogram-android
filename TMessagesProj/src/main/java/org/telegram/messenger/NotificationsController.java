@@ -203,7 +203,7 @@ public class NotificationsController extends BaseController implements Notificat
 
     public NotificationsController(int instance) {
         super(instance);
-        notificationId = currentAccount + 1;
+        notificationId = currentAccount < 4 ? currentAccount + 1 : 1000 + currentAccount; // 5 and 6 are taken by services
         notificationGroup = "messages" + (currentAccount == 0 ? "" : currentAccount);
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
         inChatSoundEnabled = preferences.getBoolean("EnableInChatSound", true);

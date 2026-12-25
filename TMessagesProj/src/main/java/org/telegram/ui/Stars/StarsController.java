@@ -1840,6 +1840,9 @@ public class StarsController {
         if (messageSettings != null) {
             return messageSettings;
         }
+        if (org.cryptogram.Extras.anonymousStars()) {
+            return UserObject.ANONYMOUS;
+        }
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         Long peer = messagesController.getPaidReactionsDialogId();
         return peer != null ? peer : 0;
@@ -1852,6 +1855,9 @@ public class StarsController {
         Long messageSettings = MessageObject.getMyPaidReactionPeer(reactions);
         if (messageSettings != null) {
             return messageSettings;
+        }
+        if (org.cryptogram.Extras.anonymousStars()) {
+            return UserObject.ANONYMOUS;
         }
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         Long peer = messagesController.getPaidReactionsDialogId();

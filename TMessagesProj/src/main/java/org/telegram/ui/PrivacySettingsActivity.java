@@ -131,6 +131,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     @Keep
     private int passcodeRow;
     private int cryptogramRow;
+    private int anonymousStarsRow;
     @Keep
     private int autoDeleteMesages;
     @Keep
@@ -506,6 +507,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 } else {
                     PasskeysActivity.showLearnSheet(context, currentAccount, resourceProvider, true);
                 }
+            } else if (position == anonymousStarsRow) {
+                org.cryptogram.Extras.setAnonymousStars(!org.cryptogram.Extras.anonymousStars());
+                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.anonymousStars());
             } else if (position == cryptogramRow) {
                 presentFragment(new org.cryptogram.BackupActivity());
             } else if (position == passcodeRow) {
@@ -770,6 +774,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         giftsRow = rowCount++;
         bioRow = rowCount++;
         musicRow = rowCount++;
+        anonymousStarsRow = rowCount++;
         groupsRow = rowCount++;
         privacyShadowRow = rowCount++;
 
@@ -1040,7 +1045,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == anonymousStarsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1296,7 +1301,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     break;
                 case 3:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
-                    if (position == secretWebpageRow) {
+                    if (position == anonymousStarsRow) {
+                        textCheckCell.setTextAndCheck("Отправлять звёзды анонимно", org.cryptogram.Extras.anonymousStars(), true);
+                    } else if (position == secretWebpageRow) {
                         textCheckCell.setTextAndCheck(getString("SecretWebPage", R.string.SecretWebPage), getMessagesController().secretWebpagePreview == 1, false);
                     } else if (position == contactsSyncRow) {
                         textCheckCell.setTextAndCheck(getString("SyncContacts", R.string.SyncContacts), newSync, true);
@@ -1419,7 +1426,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == anonymousStarsRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;

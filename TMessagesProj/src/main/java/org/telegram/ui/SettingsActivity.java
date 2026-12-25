@@ -608,6 +608,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
+        checkCloudPassword();
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }
@@ -713,6 +714,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private ArrayList<Integer> accountNumbers = new ArrayList<>();
+    /** Cryptogram: whether the account has a cloud password; null while unknown */
+    private org.telegram.tgnet.tl.TL_account.Password cloudPassword;
+
+    private void checkCloudPassword() {
+        getConnectionsManager().sendRequest(new org.telegram.tgnet.tl.TL_account.getPassword(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!(response instanceof org.telegram.tgnet.tl.TL_account.Password)) {
+                return;
+            }
+            cloudPassword = (org.telegram.tgnet.tl.TL_account.Password) response;
+            TwoStepVerificationActivity.initPasswordNewAlgo(cloudPassword);
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+        }));
+    }
+
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (searchItem.isSearchFieldVisible2()) {
             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
@@ -774,6 +791,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 },
                 getString(R.string.YourPasswordRememberYes), v -> {
                     getMessagesController().removeSuggestion(0, "VALIDATE_PASSWORD");
+                }
+            ));
+            items.add(UItem.asShadow(null));
+        }
+
+        if (cloudPassword != null && !cloudPassword.has_password) {
+            final boolean unconfirmed = !TextUtils.isEmpty(cloudPassword.email_unconfirmed_pattern);
+            items.add(SuggestionCell.Factory.of(
+                "⚠️ Нет облачного пароля",
+                unconfirmed ? "Вы начали его создавать, но не подтвердили почту. Пока это не сделано, в аккаунт можно войти с одним кодом из SMS."
+                    : "Сейчас в ваш аккаунт можно войти с одним кодом: достаточно перехватить SMS или подглядеть его. С облачным паролем одного кода будет мало.",
+                null, null,
+                unconfirmed ? "Подтвердить почту" : "Задать пароль", v -> {
+                    if (cloudPassword != null) {
+                        presentFragment(new TwoStepVerificationSetupActivity(unconfirmed ? TwoStepVerificationSetupActivity.TYPE_EMAIL_CONFIRM : TwoStepVerificationSetupActivity.TYPE_INTRO, cloudPassword));
+                    }
                 }
             ));
             items.add(UItem.asShadow(null));
