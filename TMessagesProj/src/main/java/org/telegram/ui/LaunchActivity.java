@@ -8565,6 +8565,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             };
         }
         actionBarLayout.setTitleOverlayText(title, titleId, action);
+        org.cryptogram.ConnectionHelp.onState();
     }
 
     public void hideVisibleActionMode() {

@@ -104,6 +104,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationTimeoutRow;
     private int rotationTimeoutInfoRow;
     private int deleteAllRow;
+    /** Cryptogram: what to try if proxies do not help */
+    private int helpShadowRow = -1, helpHeaderRow = -1, helpStartRow = -1, helpEndRow = -1, helpInfoRow = -1;
 
     private ItemTouchHelper itemTouchHelper;
     private ActionBarMenuItem shareMenuItem;
@@ -488,6 +490,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCheckCell.setChecked(true);
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
+            } else if (position >= helpStartRow && position < helpEndRow) {
+                org.cryptogram.ConnectionHelp.open(context, position - helpStartRow);
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
             } else if (position == deleteAllRow) {
@@ -680,6 +684,17 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         } else {
             deleteAllRow = -1;
         }
+        helpShadowRow = helpHeaderRow = helpStartRow = helpEndRow = helpInfoRow = -1;
+        if (!org.cryptogram.Duress.isActive()) {
+            if (deleteAllRow != -1) {
+                helpShadowRow = rowCount++;
+            }
+            helpHeaderRow = rowCount++;
+            helpStartRow = rowCount;
+            rowCount += org.cryptogram.ConnectionHelp.NAMES.length;
+            helpEndRow = rowCount;
+            helpInfoRow = rowCount++;
+        }
         checkProxyList();
         if (notify && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
@@ -861,6 +876,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
+                    } else if (position >= helpStartRow && position < helpEndRow) {
+                        final int help = position - helpStartRow;
+                        textCell.setTextAndValue(org.cryptogram.ConnectionHelp.NAMES[help], org.cryptogram.ConnectionHelp.NOTES[help], position + 1 < helpEndRow);
                     }
                     break;
                 }
@@ -868,6 +886,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == connectionsHeaderRow) {
                         headerCell.setText(getString(R.string.ProxyConnections));
+                    } else if (position == helpHeaderRow) {
+                        headerCell.setText("Если прокси не помогают");
                     }
                     break;
                 }
@@ -884,6 +904,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == rotationTimeoutInfoRow) {
                         cell.setText(getString(R.string.ProxyRotationTimeoutInfo));
+                    } else if (position == helpInfoRow) {
+                        cell.setText("VPN пускает через другую страну весь телефон, а не только Telegram. Установить его лучше заранее: магазин и сайт тоже могут заблокировать.\n\nZapret в основном для компьютера и роутера. На самом телефоне ему нужны права root, это для опытных.");
                     }
                     break;
                 }
@@ -955,7 +977,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= helpStartRow && position < helpEndRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1015,6 +1037,14 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -10;
             } else if (position == rotationTimeoutInfoRow) {
                 return -11;
+            } else if (position == helpShadowRow) {
+                return -12;
+            } else if (position == helpHeaderRow) {
+                return -13;
+            } else if (position == helpInfoRow) {
+                return -14;
+            } else if (position >= helpStartRow && position < helpEndRow) {
+                return -20 - (position - helpStartRow);
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return proxyList.get(position - proxyStartRow).hashCode();
             } else {
@@ -1024,13 +1054,13 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
         @Override
         public int getItemViewType(int position) {
-            if (position == useProxyShadowRow || position == proxyShadowRow) {
+            if (position == useProxyShadowRow || position == proxyShadowRow || position == helpShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxyAddRow || position == deleteAllRow || position >= helpStartRow && position < helpEndRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow) {
                 return VIEW_TYPE_TEXT_CHECK;
-            } else if (position == connectionsHeaderRow) {
+            } else if (position == connectionsHeaderRow || position == helpHeaderRow) {
                 return VIEW_TYPE_HEADER;
             } else if (position == rotationTimeoutRow) {
                 return VIEW_TYPE_SLIDE_CHOOSER;
