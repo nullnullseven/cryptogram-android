@@ -291,9 +291,7 @@ public class FeedActivity extends UniversalFragment {
         }
         items.add(UItem.asShadow(note));
         for (Post post : posts) {
-            final UItem item = UItem.ofFactory(Cell.Factory.class);
-            item.object = post;
-            items.add(item);
+            items.add(Cell.Factory.of(post));
             items.add(UItem.asShadow(null));
         }
     }
@@ -433,6 +431,13 @@ public class FeedActivity extends UniversalFragment {
 
         public static class Factory extends UItem.UItemFactory<Cell> {
             static { setup(new Factory()); }
+
+            /** Items are made only here: the call is what runs the setup above, a mere Factory.class does not. */
+            static UItem of(Post post) {
+                final UItem item = UItem.ofFactory(Factory.class);
+                item.object = post;
+                return item;
+            }
 
             @Override
             public Cell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
