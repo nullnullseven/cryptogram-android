@@ -94,13 +94,16 @@ public final class ConnectionHelp {
     public static void open(Context context, int index) {
         final String target = TARGETS[index];
         if (target.startsWith("https://")) {
+            Links.allow(target);
             Browser.openUrl(context, target);
             return;
         }
         try {
             context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
-            Browser.openUrl(context, "https://play.google.com/store/apps/details?id=" + target);
+            final String page = "https://play.google.com/store/apps/details?id=" + target;
+            Links.allow(page);
+            Browser.openUrl(context, page);
         }
     }
 }

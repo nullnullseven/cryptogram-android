@@ -367,6 +367,11 @@ public class Browser {
         if (context == null || uri == null) {
             return;
         }
+        final Uri asked = uri;
+        final boolean askedCustom = _allowCustom, askedTelegraph = tryTelegraph;
+        if (org.cryptogram.Links.hold(context, uri, () -> openUrl(context, asked, askedCustom, askedTelegraph, forceNotInternalForApps, inCaseLoading, browser, allowIntent, allowInAppBrowser, forceRequest, keepWebAuthTokens))) {
+            return;
+        }
         FeedReports.pendingLink.opened(uri.toString()); // a chat's open_link, sent at the open
         if (!keepWebAuthTokens) {
             uri = withoutWebAuthTokens(uri);

@@ -3912,6 +3912,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         openWebpageUrlInternal(url, anchor, progress);
     }
     private void openWebpageUrlInternal(String url, String anchor, Browser.Progress progress) {
+        if (url != null && org.cryptogram.Links.hold(parentActivity, Uri.parse(url), () -> openWebpageUrlInternal(url, anchor, progress))) {
+            return;
+        }
         if (loadingProgress != null) {
             loadingProgress.cancel();
         }

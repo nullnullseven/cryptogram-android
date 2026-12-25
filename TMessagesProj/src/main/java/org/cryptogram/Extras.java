@@ -35,6 +35,24 @@ public final class Extras {
         prefs().edit().putBoolean("anonymous_stars", value).apply();
     }
 
+    /** The circles with stories above the list of chats. */
+    public static boolean showStories() {
+        return prefs().getBoolean("show_stories", false);
+    }
+
+    public static void setShowStories(boolean value) {
+        prefs().edit().putBoolean("show_stories", value).apply();
+    }
+
+    /** Ask before opening any link, see {@link Links}. */
+    public static boolean confirmLinks() {
+        return prefs().getBoolean("confirm_links", true);
+    }
+
+    public static void setConfirmLinks(boolean value) {
+        prefs().edit().putBoolean("confirm_links", value).apply();
+    }
+
     private static final HashSet<Long> hidingPhone = new HashSet<>();
 
     /**
