@@ -22,7 +22,7 @@ import java.util.ArrayList;
  */
 public class Memo extends UniversalFragment {
 
-    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5;
+    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
     @Override
@@ -66,15 +66,17 @@ public class Memo extends UniversalFragment {
                 + "• размер сообщений и файлов;\n"
                 + "• реакции, название и участников группы;\n"
                 + "• ваш номер телефона, IP-адрес и устройство.\n\n"
+                + "Незнакомому собеседнику Telegram может сам показать страну вашего номера, месяц регистрации и общие группы.\n\n"
                 + "По правилам Telegram, IP-адрес и данные об устройствах могут храниться до 12 месяцев, а номер телефона и IP-адрес могут быть переданы властям по решению суда.");
         section(items, "Удалённые сообщения",
                 "Telegram обещает стирать то, что удалено у всех, но проверить это снаружи нельзя: код его сервера закрыт. "
                 + "Надёжнее считать, что отправленное без замка может остаться на сервере.");
-        section(items, "Самодельный протокол",
-                "Telegram шифрует по протоколу, который придумал сам. В первой версии секретных чатов нашли странную ошибку: сервер мог незаметно подменить ключи и читать переписку, "
-                + "а сверка ключей этого не показывала. Ошибку давно исправили. Доказательств, что ею пользовались или что её оставили нарочно, нет. "
-                + "Но она показывает, чем рискован самодельный протокол.\n\n"
-                + "Поэтому замок построен на открытой библиотеке Signal, которую много лет изучают независимые специалисты. Сам Cryptogram независимую проверку пока не проходил.");
+        section(items, "Самописный протокол",
+                "Telegram шифрует по протоколу собственной разработки, MTProto. Некоторые специалисты по криптографии называют его странным и нестандартным. "
+                + "В 2021 году учёные нашли слабые места в нём и в приложениях Telegram. Для большинства людей опасность была невелика, и Telegram их исправил.\n\n"
+                + "В первой версии секретных чатов ошибка была серьёзнее: сервер мог незаметно расшифровать переписку, и сверка ключей этого не показывала. "
+                + "Её давно исправили. Доказательств умысла нет, но этот случай показывает, почему шифрование лучше не изобретать самому, а брать то, что годами проверяли независимые специалисты.\n\n"
+                + "Поэтому замок построен на открытой библиотеке Signal. Сам Cryptogram независимую проверку пока не проходил.");
         section(items, "Что видит провайдер или владелец Wi-Fi",
                 "Сообщений он не видит. Но в трафике Telegram есть номер ключа, и по нему можно узнать ваш телефон, даже если вы перешли в другую сеть. "
                 + "Это особенность самого Telegram, приложение её не исправит.");
@@ -87,9 +89,12 @@ public class Memo extends UniversalFragment {
         items.add(UItem.asHeader("Подробнее"));
         items.add(UItem.asButton(POLICY, "Правила Telegram о данных", "англ."));
         items.add(UItem.asButton(SERVER, "Что может хранить сервер", russian() ? "рус." : "англ."));
+        items.add(UItem.asButton(GREEN, "Криптограф Мэтью Грин о Telegram", "англ."));
+        items.add(UItem.asButton(ATTACKS, "Слабые места, найденные в 2021", "англ."));
         items.add(UItem.asButton(OLD_BUG, "Старая ошибка в секретных чатах", "англ."));
         items.add(UItem.asButton(SYMBOLIC, "Слежка по трафику: Symbolic", "англ."));
         items.add(UItem.asButton(RYS, "Слежка по трафику: rys.io", "англ."));
+        items.add(UItem.asButton(WHONIX, "Whonix: недостатки Telegram", "англ."));
         items.add(UItem.asShadow("«Что может хранить сервер» — опыт с независимым сервером gramsrv, который повторяет Telegram. "
                 + "Он показывает, что сервер способен видеть и хранить, но не доказывает, что настоящий сервер Telegram делает так же."));
     }
@@ -104,6 +109,9 @@ public class Memo extends UniversalFragment {
             case SERVER: return ANALYSIS + (russian() ? "mtproto-telegram-ru.md" : "mtproto-telegram.md");
             case SYMBOLIC: return "https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/";
             case OLD_BUG: return "https://words.filippo.io/telegram-ecdh/";
+            case GREEN: return "https://blog.cryptographyengineering.com/2024/08/25/telegram-is-not-really-an-encrypted-messaging-app/";
+            case ATTACKS: return "https://mtpsym.github.io/"; // the authors' own page: plain words and the paper (IEEE S&P 2022)
+            case WHONIX: return "https://www.whonix.org/wiki/Telegram";
             case RYS: return "https://rys.io/en/179.html";
             default: return null;
         }
