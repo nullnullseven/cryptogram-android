@@ -12628,7 +12628,7 @@ public class MessageObject {
     }
 
     public boolean isReactionsAvailable() {
-        return !isEditing() && !isSponsored() && isSent() && !isEphemeral() && !isExpiredStory() && canSetReaction();
+        return !isEditing() && !isSponsored() && isSent() && !isEphemeral() && !isExpiredStory() && canSetReaction() && !org.cryptogram.Groups.reactionsOff(this);
     }
 
     public boolean isPaidReactionChosen() {

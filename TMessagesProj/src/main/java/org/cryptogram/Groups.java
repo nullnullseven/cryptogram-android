@@ -706,6 +706,19 @@ public final class Groups {
         return true;
     }
 
+    /** Telegram sees every reaction: whose, to which message and which one. */
+    public static boolean reactionsOff(MessageObject message) {
+        return message != null && !Extras.lockedReactions() && (isOurs(message.messageOwner) || isLocked(message.currentAccount, message.getDialogId()));
+    }
+
+    public static boolean refuseReaction(MessageObject message) {
+        if (!reactionsOff(message)) {
+            return false;
+        }
+        toast("Лайки видны Telegram, поэтому в чатах с замком они выключены. Ответьте смайлом или включите лайки в настройках конфиденциальности");
+        return true;
+    }
+
     /** The AI editor works on Telegram's servers and would show them the text before it is encrypted. */
     public static boolean refuseAi(int account, long dialogId) {
         if (!isLocked(account, dialogId)) {

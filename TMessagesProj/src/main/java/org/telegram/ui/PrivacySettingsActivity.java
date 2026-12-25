@@ -136,6 +136,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int confirmLinksRow;
     private int showStoriesRow;
     private int simpleLookRow;
+    private int lockedReactionsRow;
+    private int notificationTextRow;
     @Keep
     private int autoDeleteMesages;
     @Keep
@@ -520,6 +522,25 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             } else if (position == showStoriesRow) {
                 org.cryptogram.Extras.setShowStories(!org.cryptogram.Extras.showStories());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.showStories());
+            } else if (position == notificationTextRow) {
+                org.cryptogram.Extras.setNotificationText(!org.cryptogram.Extras.notificationText());
+                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.notificationText());
+            } else if (position == lockedReactionsRow) {
+                if (org.cryptogram.Extras.lockedReactions()) {
+                    org.cryptogram.Extras.setLockedReactions(false);
+                    ((TextCheckCell) view).setChecked(false);
+                } else {
+                    showDialog(new AlertDialog.Builder(getParentActivity())
+                            .setTitle("Включить лайки?")
+                            .setMessage("Лайки не шифруются. Telegram видит каждый: кто поставил, на какое сообщение, какой и когда.\n\n"
+                                    + "Ещё он хранит список ваших частых и недавних реакций. По сути это профиль ваших предпочтений.\n\nТекст сообщений под замком он по-прежнему не увидит.")
+                            .setPositiveButton("Включить", (dialog, which) -> {
+                                org.cryptogram.Extras.setLockedReactions(true);
+                                ((TextCheckCell) view).setChecked(true);
+                            })
+                            .setNegativeButton(getString(R.string.Cancel), null)
+                            .create());
+                }
             } else if (position == simpleLookRow) {
                 org.cryptogram.Extras.setSimpleLook(!org.cryptogram.Extras.simpleLook());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.simpleLook());
@@ -792,6 +813,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         bioRow = rowCount++;
         musicRow = rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        lockedReactionsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         showStoriesRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         simpleLookRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1065,7 +1088,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == simpleLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1323,6 +1346,10 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     if (position == anonymousStarsRow) {
                         textCheckCell.setTextAndCheck("Отправлять звёзды анонимно", org.cryptogram.Extras.anonymousStars(), true);
+                    } else if (position == notificationTextRow) {
+                        textCheckCell.setTextAndValueAndCheck("Текст в уведомлениях", "Если выключено, видно только, от кого сообщение", org.cryptogram.Extras.notificationText(), true, true);
+                    } else if (position == lockedReactionsRow) {
+                        textCheckCell.setTextAndValueAndCheck("Лайки в чатах с замком", "Telegram видит каждый лайк", org.cryptogram.Extras.lockedReactions(), true, true);
                     } else if (position == confirmLinksRow) {
                         textCheckCell.setTextAndCheck("Спрашивать перед открытием ссылок", org.cryptogram.Extras.confirmLinks(), true);
                     } else if (position == showStoriesRow) {
@@ -1454,7 +1481,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == simpleLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;

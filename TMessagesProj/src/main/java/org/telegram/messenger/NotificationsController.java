@@ -996,7 +996,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private int addToPopupMessages(ArrayList<MessageObject> popupArrayAdd, MessageObject messageObject, long dialogId, boolean isChannel, SharedPreferences preferences) {
-        if (messageObject.isStoryReactionPush) return 0;
+        if (messageObject.isStoryReactionPush || !org.cryptogram.Extras.notificationText()) return 0;
         int popup = 0;
         if (!DialogObject.isEncryptedDialog(dialogId)) {
             if (preferences.getBoolean("custom_" + dialogId, false)) {
@@ -1884,7 +1884,8 @@ public class NotificationsController extends BaseController implements Notificat
             preview[0] = true;
         }
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
-        boolean dialogPreviewEnabled = preferences.getBoolean("content_preview_" + dialogId, true);
+        final boolean cryptogramHides = org.cryptogram.Extras.hidesText(messageObject);
+        boolean dialogPreviewEnabled = !cryptogramHides && preferences.getBoolean("content_preview_" + dialogId, true);
         if (messageObject.isFcmMessage()) {
             if (chat_id == 0 && fromId != 0) {
                 if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {
@@ -1894,7 +1895,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (preview != null) {
                         preview[0] = false;
                     }
-                    return LocaleController.getString(R.string.Message);
+                    return cryptogramHides && (messageObject.isReactionPush || messageObject.isStoryReactionPush) ? "Новая реакция" : LocaleController.getString(R.string.Message);
                 }
             } else if (chat_id != 0) {
                 if (messageObject.messageOwner.peer_id.channel_id == 0 || messageObject.isSupergroup()) {
@@ -1905,6 +1906,9 @@ public class NotificationsController extends BaseController implements Notificat
                 if (!dialogPreviewEnabled || !messageObject.localChannel && !preferences.getBoolean("EnablePreviewGroup", true) || messageObject.localChannel && !preferences.getBoolean("EnablePreviewChannel", true)) {
                     if (preview != null) {
                         preview[0] = false;
+                    }
+                    if (cryptogramHides && messageObject.isReactionPush) {
+                        return "Новая реакция"; // Telegram quotes the message in it
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);
@@ -1992,7 +1996,7 @@ public class NotificationsController extends BaseController implements Notificat
             return LocaleController.getString(R.string.NotificationHiddenMessage);
         } else {
             boolean isChannel = ChatObject.isChannel(chat) && !chat.megagroup;
-            if (messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null) {
+            if (!cryptogramHides && messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null) {
                 return messageObject.messageText.toString();
             }
             if (dialogPreviewEnabled && (chat_id == 0 && fromId != 0 && preferences.getBoolean("EnablePreviewAll", true) || chat_id != 0 && (!isChannel && preferences.getBoolean("EnablePreviewGroup", true) || isChannel && preferences.getBoolean("EnablePreviewChannel", true)))) {
@@ -2587,12 +2591,16 @@ public class NotificationsController extends BaseController implements Notificat
             chatId = fromId < 0 ? -fromId : 0;
         }
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
-        boolean dialogPreviewEnabled = preferences.getBoolean("content_preview_" + dialogId, true);
+        final boolean cryptogramHides = org.cryptogram.Extras.hidesText(messageObject);
+        boolean dialogPreviewEnabled = !cryptogramHides && preferences.getBoolean("content_preview_" + dialogId, true);
         if (messageObject.isFcmMessage()) {
             if (chatId == 0 && fromId != 0) {
                 if (!dialogPreviewEnabled || !preferences.getBoolean("EnablePreviewAll", true)) {
                     if (preview != null) {
                         preview[0] = false;
+                    }
+                    if (cryptogramHides && (messageObject.isReactionPush || messageObject.isStoryReactionPush)) {
+                        return "Новая реакция";
                     }
                     return LocaleController.formatString(R.string.NotificationMessageNoText, messageObject.localName);
                 }
@@ -2600,6 +2608,9 @@ public class NotificationsController extends BaseController implements Notificat
                 if (!dialogPreviewEnabled || !messageObject.localChannel && !preferences.getBoolean("EnablePreviewGroup", true) || messageObject.localChannel && !preferences.getBoolean("EnablePreviewChannel", true)) {
                     if (preview != null) {
                         preview[0] = false;
+                    }
+                    if (cryptogramHides && messageObject.isReactionPush) {
+                        return "Новая реакция"; // Telegram quotes the message in it
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);

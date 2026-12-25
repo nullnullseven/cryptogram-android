@@ -34553,6 +34553,9 @@ public class ChatActivity extends BaseFragment implements
             AccountFrozenAlert.show(currentAccount);
             return;
         }
+        if (visibleReaction != null && (visibleReaction.isStar || !primaryMessage.hasChosenReaction(visibleReaction)) && org.cryptogram.Groups.refuseReaction(primaryMessage)) {
+            return; // taking a reaction back is allowed
+        }
         if (visibleReaction != null && visibleReaction.isStar) {
             closeMenu();
             if (cell == null) {

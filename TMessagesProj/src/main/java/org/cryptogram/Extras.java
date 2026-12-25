@@ -96,6 +96,29 @@ public final class Extras {
         prefs().edit().putBoolean("simple_look", value).apply();
     }
 
+    /** Reactions are never encrypted, so in chats with the lock they are off unless the user has allowed them. */
+    public static boolean lockedReactions() {
+        return prefs().getBoolean("locked_reactions", false);
+    }
+
+    public static void setLockedReactions(boolean value) {
+        prefs().edit().putBoolean("locked_reactions", value).apply();
+    }
+
+    /** What is written in the messages, for all chats: a watch or another app may read notifications. */
+    public static boolean notificationText() {
+        return prefs().getBoolean("notification_text", false);
+    }
+
+    public static void setNotificationText(boolean value) {
+        prefs().edit().putBoolean("notification_text", value).apply();
+    }
+
+    /** A missed call has no text to hide, and it must not look like a message. */
+    public static boolean hidesText(org.telegram.messenger.MessageObject message) {
+        return !notificationText() && !(message.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall);
+    }
+
     /** Ask before opening any link, see {@link Links}. */
     public static boolean confirmLinks() {
         return prefs().getBoolean("confirm_links", true);
