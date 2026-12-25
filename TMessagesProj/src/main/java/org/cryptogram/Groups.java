@@ -1112,25 +1112,53 @@ public final class Groups {
         return isLocked(account, dialogId) ? R.drawable.wallet_comment_locked : R.drawable.wallet_comment_unlocked;
     }
 
-    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. A tap explains it; the lock is next to it, in the title. */
+    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. Only the small sign on the right can be tapped: the line itself is easily touched while scrolling. */
     public static android.view.View openChatWarning(ChatActivity chat) {
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать чат  ›");
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать чат");
         android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));
         text.setSpan(new org.telegram.ui.Components.ColoredImageSpan(icon, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER) {{ setOverrideColor(red); }}, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(text);
-        view.setContentDescription("Без шифрования: Telegram может прочитать чат. Нажмите, чтобы узнать подробнее");
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
         view.setTextColor(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteGrayText));
         view.setGravity(android.view.Gravity.CENTER);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
-        view.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
-        view.setOnClickListener(v -> chat.presentFragment(new Memo()));
-        return view;
+        android.widget.ImageView info = new android.widget.ImageView(chat.getContext()) {
+            private float downX, downY;
+            private boolean calm;
+
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent event) {
+                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    calm = chat.getChatListView() == null || chat.getChatListView().getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE;
+                } else if (Math.hypot(event.getX() - downX, event.getY() - downY) > AndroidUtilities.dp(8)) {
+                    calm = false; // a swipe that has begun here
+                }
+                if (!calm) {
+                    setPressed(false);
+                    return true;
+                }
+                return super.onTouchEvent(event);
+            }
+        };
+        info.setImageResource(R.drawable.msg_info);
+        info.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        info.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
+        info.setColorFilter(new android.graphics.PorterDuffColorFilter(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlueText), android.graphics.PorterDuff.Mode.SRC_IN));
+        info.setContentDescription("Что видно снаружи");
+        info.setOnClickListener(v -> chat.presentFragment(new Memo()));
+
+        android.widget.LinearLayout line = new android.widget.LinearLayout(chat.getContext());
+        view.setPadding(AndroidUtilities.dp(12), 0, 0, 0);
+        line.addView(view, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        line.addView(info, new android.widget.LinearLayout.LayoutParams(AndroidUtilities.dp(44), android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        return line;
     }
 
     public static void onLockClick(ChatActivity chat) {
