@@ -251,7 +251,7 @@ public class SessionCell extends FrameLayout {
             detailExTextView.setText(spannableStringBuilder);
 
             stringBuilder = new StringBuilder();
-            stringBuilder.append(session.app_name);
+            stringBuilder.append(org.cryptogram.Device.appName(session));
             stringBuilder.append(" ").append(session.app_version);
 
             detailTextView.setText(stringBuilder);

@@ -7,7 +7,9 @@ import androidx.webkit.UserAgentMetadata;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
+import org.telegram.tgnet.TLRPC;
 
 /**
  * What the app calls itself outside: a common phone in place of the real one.
@@ -35,6 +37,14 @@ public final class Device {
      */
     public static int initVersion(int buildVersion) {
         return buildVersion + 1_000_000_000;
+    }
+
+    /**
+     * The list of devices on this phone does not single the app out. Only what is drawn here:
+     * the name itself comes from the server by api_id, and other devices go on seeing the real one.
+     */
+    public static String appName(TLRPC.TL_authorization session) {
+        return session.api_id == BuildVars.APP_ID ? "Telegram Android" : session.app_name;
     }
 
     /** Plain downloads carry the system agent, and the model is in it. Called once, before any network. */
