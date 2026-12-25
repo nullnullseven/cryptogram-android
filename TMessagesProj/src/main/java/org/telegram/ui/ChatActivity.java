@@ -7981,6 +7981,15 @@ public class ChatActivity extends BaseFragment implements
             contentView.addView(hashtagSearchTabs, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, 50, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, -dp(5), 0, 0));
         }
         contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        if (chatMode == 0 && currentEncryptedChat == null && !inPreviewMode && !isInsideContainer && (threadMessageId == 0 || isTopic)
+                && org.cryptogram.Groups.available(currentAccount, dialog_id) && !org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+            // the chat is created anew when the lock is closed or opened, so this never has to change
+            final View cryptogramOpen = org.cryptogram.Groups.openChatWarning(this);
+            topPanelLayout.addView(cryptogramOpen, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));
+            topPanelLayout.setPriority(cryptogramOpen, 1);
+            topPanelLayout.setDebugName(cryptogramOpen, "cryptogram: not encrypted");
+            topPanelLayout.setViewVisible(cryptogramOpen, true, false);
+        }
 
         contentView.addView(actionBar);
 

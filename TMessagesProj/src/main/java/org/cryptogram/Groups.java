@@ -1046,6 +1046,27 @@ public final class Groups {
         return isLocked(account, dialogId) ? R.drawable.wallet_comment_locked : R.drawable.wallet_comment_unlocked;
     }
 
+    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. A tap is the same as a tap on the lock. */
+    public static android.view.View openChatWarning(ChatActivity chat) {
+        android.widget.TextView view = new android.widget.TextView(chat.getContext());
+        int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать");
+        android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
+        icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
+        icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));
+        text.setSpan(new org.telegram.ui.Components.ColoredImageSpan(icon, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER) {{ setOverrideColor(red); }}, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.setText(text);
+        view.setContentDescription("Без шифрования: Telegram может прочитать. Нажмите, чтобы включить шифрование");
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
+        view.setTextColor(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteGrayText));
+        view.setGravity(android.view.Gravity.CENTER);
+        view.setSingleLine(true);
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+        view.setOnClickListener(v -> onLockClick(chat));
+        return view;
+    }
+
     public static void onLockClick(ChatActivity chat) {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
@@ -1083,7 +1104,7 @@ public final class Groups {
                 .setTitle(isLocked(account, dialogId) ? "Подключить этот телефон?" : "Включить шифрование?")
                 .setMessage((isLocked(account, dialogId) ? "Писать и читать новые сообщения вы сможете отсюда, а другой ваш телефон, если он был подключён к этому чату, отключится от шифрования.\n\n" : "") + (personal ? "Сообщения прочитаете только вы и собеседник. Для этого собеседник тоже должен нажать замок в Cryptogram, в обычном Telegram виден только набор букв.\n\n"
                         : "Сообщения будут читать только участники, которые тоже нажали замок в Cryptogram. Остальные увидят набор букв.\n\n")
-                        + "В чат отправится ваш открытый ключ. Сообщения, написанные до подключения, прочитать нельзя. Фото, видео, голосовые, стикеры и файлы тоже шифруются.")
+                        + "В чат отправится ваш открытый ключ. Сообщения, написанные до подключения, прочитать нельзя. Фото, видео, голосовые, стикеры и файлы тоже шифруются.\n\nЭто по желанию: замок можно открыть в любой момент и писать как в обычном Telegram.")
                 .setPositiveButton("Включить", (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
                     if (error != null) {
                         toast(error);
