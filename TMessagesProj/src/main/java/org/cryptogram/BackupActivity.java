@@ -42,7 +42,7 @@ import java.util.Map;
 /** Backup, restoring, and cleaning of the phone. Never opens under the second passcode. */
 public class BackupActivity extends UniversalFragment {
 
-    private static final int ENABLE = 1, NOW = 2, AUTO = 3, TO_FILE = 4, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, WHERE = 10, CHANGE = 11, CHECK = 12, GROUP = 1000;
+    private static final int ENABLE = 1, NOW = 2, AUTO = 3, TO_FILE = 4, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, GROUP = 1000;
     private static final int SAVE_REQUEST = 7301, OPEN_REQUEST = 7302;
 
     private Backups.Sizes sizes;
@@ -99,10 +99,9 @@ public class BackupActivity extends UniversalFragment {
         items.add(UItem.asHeader("Резервная копия"));
         if (ready) {
             long last = Backups.lastTime(currentAccount);
-            items.add(UItem.asButton(NOW, "Сделать копию сейчас", Backups.isSending(currentAccount) ? "готовится…" : last == 0 ? "ещё не было" : LocaleController.formatDateAudio(last / 1000, true)));
-            items.add(UItem.asCheck(AUTO, "Делать каждый день").setChecked(Backups.isAuto(currentAccount)));
             if (Backups.phoneAvailable()) {
-                items.add(UItem.asButton(WHERE, "Где хранить", PLACES[Backups.where(currentAccount) - 1]));
+                items.add(UItem.asButton(NOW, "Сделать копию сейчас", Backups.isSending(currentAccount) ? "готовится…" : last == 0 ? "ещё не было" : LocaleController.formatDateAudio(last / 1000, true)));
+                items.add(UItem.asCheck(AUTO, "Делать каждый день").setChecked(Backups.isAuto(currentAccount)));
             }
             items.add(UItem.asButton(TO_FILE, "Сохранить в другое место"));
             if (secret.isPassword()) {
@@ -115,7 +114,7 @@ public class BackupActivity extends UniversalFragment {
         } else {
             items.add(UItem.asButton(ENABLE, "Включить резервную копию").accent());
         }
-        items.add(UItem.asShadow("В копии только тексты открытых вами сообщений и ключи к фото и файлам, поэтому она маленькая. Сами файлы хранит Telegram в зашифрованном виде. "
+        items.add(UItem.asShadow("В копии только тексты открытых вами сообщений, ключи к фото и файлам и ключ от сейфа («Избранное»), поэтому она маленькая. Сами файлы хранит Telegram в зашифрованном виде. "
                 + "Без вашего пароля (или кода) копию не открыть, восстановить его нельзя.\n\nНа телефоне она лежит в «Загрузки» → «Backup». Перед сменой телефона перенесите на новый всю эту папку, а на случай потери держите её и на компьютере."));
 
         items.add(UItem.asHeader("Восстановление"));
@@ -135,7 +134,7 @@ public class BackupActivity extends UniversalFragment {
         }
         items.add(UItem.asButton(DELETE_ALL, "Удалить все файлы", sizes == null ? "…" : AndroidUtilities.formatFileSize(sizes.total)));
         items.add(UItem.asShadow("Удаляются расшифрованные фото, видео, голосовые и файлы. Переписка остаётся, а файл снова скачается, когда вы его откроете."));
-        if (ready) {
+        if (ready && Backups.phoneAvailable()) {
             items.add(UItem.asButton(WIPE, "Убрать с телефона и файлы, и тексты").red());
             items.add(UItem.asShadow("Сначала сделается свежая копия. Тексты удалятся, только когда она сохранена и проверена."));
         }
@@ -161,9 +160,6 @@ public class BackupActivity extends UniversalFragment {
                 break;
             case TO_FILE:
                 saveToFile();
-                break;
-            case WHERE:
-                chooseWhere();
                 break;
             case SHOW_CODE:
                 askPasscode(() -> {
@@ -616,42 +612,28 @@ public class BackupActivity extends UniversalFragment {
     // ---- actions ----
 
     private void sendNow() {
-        String place = place();
+        if (!Backups.phoneAvailable()) {
+            saveToFile();
+            return;
+        }
         Backups.save(currentAccount, false, (copy, error) -> {
             update();
             message(error == null ? "Копия готова" : "Копия не сделана", error == null ? "Сохранено сообщений: " + copy.texts.size() + ", размер "
-                    + AndroidUtilities.formatFileSize(copy.size) + ". Файл лежит " + place + "." : error, null);
+                    + AndroidUtilities.formatFileSize(copy.size) + ". Файл лежит " + PLACE + "." : error, null);
         });
         update();
     }
 
-    private static final String[] PLACES = {"На телефоне", "В «Избранном»", "И там, и там"};
-
-    private String place() {
-        int where = Backups.where(currentAccount);
-        return where == Backups.PHONE ? "в «Загрузки» → «Backup»" : where == Backups.SAVED ? "в «Избранном»" : "в «Загрузки» → «Backup» и в «Избранном»";
-    }
-
-    private void chooseWhere() {
-        showDialog(new AlertDialog.Builder(getParentActivity())
-                .setTitle("Где хранить копию?")
-                .setItems(PLACES, (d, which) -> {
-                    Backups.setWhere(currentAccount, which + 1);
-                    update();
-                })
-                .setNegativeButton("Отмена", null)
-                .create());
-    }
+    private static final String PLACE = "в «Загрузки» → «Backup»";
 
     private void wipe() {
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle("Убрать переписку с телефона?")
                 .setMessage("Из «Копии» её можно вернуть, но только с вашим паролем или кодом. Сейчас проверим, что он у вас есть.\n\n"
-                        + "Старые сообщения в чатах с замком перестанут читаться на этом телефоне. Новые будут работать как обычно. У других участников ничего не изменится.")
+                        + "Старые сообщения в чатах с замком и записи в сейфе («Избранное») перестанут читаться на этом телефоне. Новые будут работать как обычно. У других участников ничего не изменится.")
                 .setPositiveButton("Продолжить", (d, w) -> AndroidUtilities.runOnUIThread(() ->
                         confirmSecret("Проверка перед удалением", "Так мы убедимся, что вы сможете вернуть переписку.", () -> {
                             busy(true);
-                            String place = place();
                             Backups.save(currentAccount, true, (copy, error) -> {
                                 if (error != null) {
                                     busy(false);
@@ -663,7 +645,7 @@ public class BackupActivity extends UniversalFragment {
                                     busy(false);
                                     closeChats();
                                     measure();
-                                    message("Готово", "Убрано сообщений: " + copy.texts.size() + ", освобождено " + AndroidUtilities.formatFileSize(freed) + ". Копия лежит " + place + ". Не удаляйте её: без неё эти тексты не вернуть.", null);
+                                    message("Готово", "Убрано сообщений: " + copy.texts.size() + ", освобождено " + AndroidUtilities.formatFileSize(freed) + ". Копия лежит " + PLACE + ". Не удаляйте её: без неё эти тексты не вернуть.", null);
                                 });
                             });
                         }), 200))
@@ -708,7 +690,7 @@ public class BackupActivity extends UniversalFragment {
 
     private void restore() {
         boolean here = Backups.hasOnPhone();
-        String choose = "Выбрать файлы (новый телефон)", saved = "Из «Избранного» Telegram";
+        String choose = "Выбрать файлы (новый телефон)", saved = "Старые копии из «Избранного»";
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle("Откуда вернуть?")
                 .setItems(here ? new CharSequence[]{"Из копий этого телефона", choose, saved} : new CharSequence[]{choose, saved}, (d, index) -> {

@@ -308,6 +308,24 @@ public final class Duress {
         return false;
     }
 
+    /** "Saved Messages" leave the lists, but the own profile has the same id and must open; what is encrypted is not shown in the chat. */
+    private static boolean blocked(int account, long id) {
+        return hides(account, id) && (!Groups.isSafe(account, id) || hiddenSet(account).contains(id));
+    }
+
+    /** Encrypted files lie in "Saved Messages" as nameless documents: with the spare passcode the tab "Files" is empty. */
+    public static boolean hidesFiles(int account, long dialogId, int mediaType) {
+        return active && mediaType == MediaDataController.MEDIA_FILE && Groups.isSafe(account, dialogId) && Groups.touched(account).contains(dialogId);
+    }
+
+    public static int[] withoutFiles(int account, long dialogId, int[] counts) {
+        if (hidesFiles(account, dialogId, MediaDataController.MEDIA_FILE)) {
+            counts = counts.clone();
+            counts[MediaDataController.MEDIA_FILE] = 0;
+        }
+        return counts;
+    }
+
     /** Stops any screen of a hidden chat (messages, profile, topics) from opening by link, notification or search. */
     public static boolean blocks(BaseFragment fragment) {
         if (!active || fragment == null) {
@@ -319,9 +337,9 @@ public final class Duress {
         }
         int account = fragment.getCurrentAccount();
         int encId = args.getInt("enc_id", 0);
-        return hides(account, args.getLong("user_id", 0))
+        return blocked(account, args.getLong("user_id", 0))
                 || hides(account, -args.getLong("chat_id", 0))
-                || hides(account, args.getLong("dialog_id", 0))
+                || blocked(account, args.getLong("dialog_id", 0))
                 || encId != 0 && hides(account, DialogObject.makeEncryptedDialogId(encId));
     }
 

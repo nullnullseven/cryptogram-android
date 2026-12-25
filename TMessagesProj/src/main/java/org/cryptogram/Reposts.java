@@ -41,7 +41,8 @@ final class Reposts {
                 if (m == null || m.messageOwner == null) {
                     throw new Refused("сообщение не найдено");
                 }
-                String label = hideSender ? null : source(account, m);
+                boolean ownNote = Groups.isSafe(account, peer) && Groups.isSafe(account, m.getDialogId()) && m.messageOwner.fwd_from == null;
+                String label = hideSender || ownNote ? null : source(account, m);
                 long id = m.messageOwner.grouped_id;
                 boolean sameAlbum = id != 0 && id == group && TextUtils.equals(label, lastLabel);
                 group = id;

@@ -4509,7 +4509,8 @@ public class MediaDataController extends BaseController {
                     usersDict.put(u.id, u);
                 }
                 ArrayList<MessageObject> objects = new ArrayList<>();
-                for (int a = 0; a < res.messages.size(); a++) {
+                final boolean cryptogramHides = org.cryptogram.Duress.hidesFiles(currentAccount, dialogId, type);
+                for (int a = 0; a < res.messages.size() && !cryptogramHides; a++) {
                     TLRPC.Message message = res.messages.get(a);
                     MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, true, false);
                     messageObject.createStrippedThumb();
@@ -4519,10 +4520,10 @@ public class MediaDataController extends BaseController {
 
                 Runnable notify = () -> {
                     AndroidUtilities.runOnUIThread(() -> {
-                        int totalCount = res.count;
+                        int totalCount = cryptogramHides ? 0 : res.count;
                         getMessagesController().putUsers(res.users, fromCache != 0);
                         getMessagesController().putChats(res.chats, fromCache != 0);
-                        getNotificationCenter().postNotificationName(NotificationCenter.mediaDidLoad, dialogId, totalCount, objects, classGuid, type, topReached, min_id != 0, requestIndex);
+                        getNotificationCenter().postNotificationName(NotificationCenter.mediaDidLoad, dialogId, totalCount, objects, classGuid, type, topReached || cryptogramHides, min_id != 0, requestIndex);
                     });
                 };
 
@@ -4555,7 +4556,7 @@ public class MediaDataController extends BaseController {
                 if (!fromCache) {
                     putMediaCountDatabase(dialogId, topicId, type, count);
                 }
-                getNotificationCenter().postNotificationName(NotificationCenter.mediaCountDidLoad, dialogId, topicId, (fromCache && count == -1 ? 0 : count), fromCache, type);
+                getNotificationCenter().postNotificationName(NotificationCenter.mediaCountDidLoad, dialogId, topicId, (fromCache && count == -1 || org.cryptogram.Duress.hidesFiles(currentAccount, dialogId, type) ? 0 : count), fromCache, type);
             }
         });
     }
@@ -8021,6 +8022,9 @@ public class MediaDataController extends BaseController {
     }
 
     public TLRPC.DraftMessage getDraft(long dialogId, long threadId) {
+        if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+            return null;
+        }
         LongSparseArray<TLRPC.DraftMessage> threads = drafts.get(dialogId);
         if (threads == null) {
             return null;
@@ -8150,7 +8154,7 @@ public class MediaDataController extends BaseController {
             }
         }
 
-        if (org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
+        if (org.cryptogram.Groups.keepsDraft(currentAccount, dialogId)) {
             // kept in memory only: neither the cloud nor the settings file may see an unencrypted draft
             if (threads == null) {
                 drafts.put(dialogId, threads = new LongSparseArray<>());

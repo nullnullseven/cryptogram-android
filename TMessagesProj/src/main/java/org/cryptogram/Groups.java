@@ -44,7 +44,7 @@ public final class Groups {
     /** The protocol manages 1000, but each rotation costs a message per 29 people, and Telegram limits frequent sending. */
     public static final int MAX_MEMBERS = 200;
 
-    private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDM][0-9A-Za-z]{12,}");
+    private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMS][0-9A-Za-z]{12,}");
     private static final String WIPED_TEXT = "🔒 Не открывается: текст убран с этого телефона (его вернёт резервная копия) или написан до вашего подключения";
     private static final String HIDDEN_TEXT = "🔒 Зашифрованное сообщение";
 
@@ -106,13 +106,21 @@ public final class Groups {
 
     // ---- state ----
 
-    /** Groups and private chats; not "Saved Messages", not Telegram's own secret chats. */
+    /** Groups, private chats and "Saved Messages"; not Telegram's own secret chats. */
     private static boolean supported(int account, long dialogId) {
-        return DialogObject.isChatDialog(dialogId) || DialogObject.isUserDialog(dialogId) && dialogId != UserConfig.getInstance(account).getClientUserId();
+        return DialogObject.isChatDialog(dialogId) || DialogObject.isUserDialog(dialogId);
+    }
+
+    /** "Saved Messages": no other people, no handing out of keys, see "the safe" in GroupCrypto. */
+    static boolean isSafe(int account, long dialogId) {
+        return dialogId != 0 && dialogId == UserConfig.getInstance(account).getClientUserId();
     }
 
     /** Private groups (in a public one anybody can come and read) and chats with people. */
     public static boolean available(int account, long dialogId) {
+        if (isSafe(account, dialogId)) {
+            return true;
+        }
         if (DialogObject.isUserDialog(dialogId)) {
             TLRPC.User user = MessagesController.getInstance(account).getUser(dialogId);
             return supported(account, dialogId) && !UserObject.isDeleted(user) && !UserObject.isBot(user) && !UserObject.isUserSelf(user) && !user.support
@@ -131,6 +139,16 @@ public final class Groups {
 
     /** The lock is closed: texts are sent encrypted and shown decrypted. */
     public static boolean isLocked(int account, long dialogId) {
+        // other encrypted chats are hidden with the spare passcode, but "Saved Messages" can be opened and must behave as usual there
+        return !(Duress.isActive() && isSafe(account, dialogId)) && lockClosed(account, dialogId);
+    }
+
+    /** A draft written behind the lock must not go to the cloud, whatever passcode is entered later. */
+    public static boolean keepsDraft(int account, long dialogId) {
+        return lockClosed(account, dialogId);
+    }
+
+    private static boolean lockClosed(int account, long dialogId) {
         if (!supported(account, dialogId)) {
             return false;
         }
@@ -348,7 +366,7 @@ public final class Groups {
         if (Duress.isActive()) {
             return org.telegram.messenger.LocaleController.getString(R.string.Message);
         }
-        if (type != 'M') {
+        if (!GroupCrypto.isMessage(text)) {
             String name = senderName(account, message);
             GroupCrypto crypto = crypto(account);
             String id = digest(text);
@@ -361,7 +379,8 @@ public final class Groups {
             }
             return "Обновлены ключи шифрования";
         }
-        boolean open = !supported(account, dialogId) || isLocked(account, dialogId);
+        // messages of other chats forwarded to "Saved Messages" were always shown there
+        boolean open = isLocked(account, dialogId) || type == 'M' && isSafe(account, dialogId);
         if (!open) {
             return "🔒 " + text.substring(0, 16) + "…";
         }
@@ -373,6 +392,9 @@ public final class Groups {
         }
         if (result != null) {
             return result.text;
+        }
+        if (type == 'S') {
+            return isSafe(account, dialogId) ? "🔒 Нет ключа от сейфа: его вернёт резервная копия" : "🔒 Запись из чужого сейфа";
         }
         GroupCrypto crypto = crypto(account);
         return crypto != null && crypto.flag("wiped") ? WIPED_TEXT : "🔒 Нет ключа к этому сообщению";
@@ -415,7 +437,7 @@ public final class Groups {
         String text = message.message;
         char type = text.charAt(GroupCrypto.PREFIX.length());
         long from = senderOf(account, message);
-        boolean forwarded = message.fwd_from != null || !supported(account, dialogId);
+        boolean forwarded = message.fwd_from != null || type != 'S' && isSafe(account, dialogId);
         String key = account + "/" + dialogId + "/" + from + "/" + message.id + "/" + forwarded + "/" + text;
         synchronized (shown) {
             Opened known = shown.get(key);
@@ -448,7 +470,7 @@ public final class Groups {
                 crypto.setFlag("blocked/" + digest(text), true);
                 break;
             case REJECTED:
-                answer = type == 'M' ? crypto.flag("wiped")
+                answer = type == 'S' ? "🔒 Не открывается: запись повреждена" : type == 'M' ? crypto.flag("wiped")
                         ? WIPED_TEXT
                         : "🔒 Не открывается: написано до вашего подключения, повторено или повреждено" : "";
                 break;
@@ -483,7 +505,7 @@ public final class Groups {
             return 2;
         }
         char type = message.message.charAt(GroupCrypto.PREFIX.length());
-        if (type == 'M') {
+        if (GroupCrypto.isMessage(message.message)) {
             return 0;
         }
         if (type == 'H') {
@@ -676,6 +698,15 @@ public final class Groups {
     public static boolean interceptForward(int account, ArrayList<MessageObject> messages, long peer, boolean hideSender, boolean hideCaption,
                                            boolean notify, int scheduleDate, MessageObject topic, long payStars, boolean special) {
         if (!isLocked(account, peer)) {
+            if (!isSafe(account, peer)) {
+                for (MessageObject m : messages) {
+                    if (m != null && m.messageOwner != null && GroupCrypto.isSafe(m.messageOwner.message)) {
+                        // Telegram would copy the letters and digits, and nobody else has the key to them
+                        toast("Из сейфа можно переслать только в чат с замком");
+                        return true;
+                    }
+                }
+            }
             return false;
         }
         if (scheduleDate != 0 || special) {
@@ -833,6 +864,9 @@ public final class Groups {
                     parts.clear();
                 }
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (isSafe(account, dialogId)) {
+                        Backups.onSafeKey(account);
+                    }
                     list.remove(0);
                     if (parts.isEmpty()) {
                         notSent("Не удалось зашифровать", item.text());
@@ -881,6 +915,10 @@ public final class Groups {
 
     /** Makes sure that everyone who joined has our current key. The callback comes on the main thread. */
     private static void shareKeys(int account, long dialogId, Callback callback) {
+        if (isSafe(account, dialogId)) {
+            callback.done(crypto(account) == null ? "Хранилище ключей недоступно." : null);
+            return;
+        }
         TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
         TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
         long me = UserConfig.getInstance(account).getClientUserId();
@@ -1168,6 +1206,10 @@ public final class Groups {
             return;
         }
         GroupCrypto crypto = crypto(account);
+        if (isSafe(account, dialogId)) {
+            onSafeClick(chat, crypto);
+            return;
+        }
         boolean personal = DialogObject.isUserDialog(dialogId);
         boolean connected = crypto == null || crypto.isJoined(dialogId);
         if (isLocked(account, dialogId) && connected) {
@@ -1224,6 +1266,57 @@ public final class Groups {
                     setLocked(account, dialogId, false);
                     reopen(chat);
                 })
+                .create());
+    }
+
+    private static void onSafeClick(ChatActivity chat, GroupCrypto crypto) {
+        int account = chat.getCurrentAccount();
+        long dialogId = chat.getDialogId();
+        if (isLocked(account, dialogId)) {
+            chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
+                    .setTitle("Открыть замок?")
+                    .setMessage("Новые записи уйдут без шифрования, их сможет прочитать Telegram. Зашифрованные будут видны шифротекстом, пока вы снова не закроете замок.")
+                    .setPositiveButton("Открыть", (d, w) -> {
+                        chat.saveDraft();
+                        setLocked(account, dialogId, false);
+                        reopen(chat);
+                    })
+                    .setNegativeButton("Отмена", null)
+                    .create());
+            return;
+        }
+        if (crypto == null) {
+            toast("Хранилище ключей недоступно");
+            return;
+        }
+        Runnable close = () -> {
+            try {
+                crypto.safeKey();
+            } catch (Throwable e) {
+                FileLog.e(e);
+                toast("Не удалось создать ключ сейфа");
+                return;
+            }
+            setLocked(account, dialogId, true);
+            Backups.onSafeKey(account);
+            Reveal.prepare(dialogId);
+            reopen(chat);
+        };
+        boolean copied = Backups.secret(account) != null;
+        if (crypto.hasSafe() && copied) {
+            close.run();
+            return;
+        }
+        chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
+                .setTitle("Сделать «Избранное» сейфом?")
+                .setMessage("Новые записи, фото и файлы будут шифроваться. Telegram и другие ваши устройства увидят только шифротекст.\n\n"
+                        + "То, что уже лежит в «Избранном», останется незашифрованным.\n\n"
+                        + (copied ? "Ключ от сейфа хранится на этом телефоне и войдёт в резервную копию. Без копии на другом телефоне сейф не открыть."
+                        + (Backups.isAuto(account) && Backups.phoneAvailable() ? "" : "\n\n⚠️ Ежедневная копия выключена: после включения сейфа сделайте копию сами.")
+                        : "⚠️ Резервная копия выключена. Ключ от сейфа есть только на этом телефоне: если телефон потеряется или приложение будет удалено, сейф не откроет никто, даже вы."))
+                .setPositiveButton("Включить", (d, w) -> close.run())
+                .setNegativeButton("Отмена", null)
+                .setNeutralButton(copied ? null : "Сначала копия", (d, w) -> chat.presentFragment(new BackupActivity()))
                 .create());
     }
 

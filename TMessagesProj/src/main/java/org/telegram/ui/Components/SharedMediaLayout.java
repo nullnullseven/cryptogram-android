@@ -976,7 +976,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 long did = (Long) args[0];
                 long topicId = (Long) args[1];
                 if (this.topicId == topicId && (did == dialogId || did == mergeDialogId)) {
-                    int[] counts = (int[]) args[2];
+                    int[] counts = org.cryptogram.Duress.withoutFiles(account, did, (int[]) args[2]);
                     if (did == dialogId) {
                         mediaCount = counts;
                     } else {

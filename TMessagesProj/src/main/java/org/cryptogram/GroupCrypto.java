@@ -44,6 +44,8 @@ import javax.crypto.spec.SecretKeySpec;
  *   D directory  hellos of the others, repeated for a newcomer who cannot see old messages
  *   M message    a Sender Key message
  *
+ * The fifth kind stands apart: S is a note in "Saved Messages", see "the safe" below.
+ *
  * A private chat is a group of two. On the phone it is kept under the id of the other person (positive, groups are
  * negative), but everything signed and sealed carries a common number instead, see wire().
  *
@@ -163,11 +165,16 @@ public final class GroupCrypto {
         if (text == null || text.length() < PREFIX.length() + 40 || !text.startsWith(PREFIX)) {
             return false;
         }
-        return "HKDM".indexOf(text.charAt(PREFIX.length())) >= 0 && text.indexOf(' ') < 0;
+        return "HKDMS".indexOf(text.charAt(PREFIX.length())) >= 0 && text.indexOf(' ') < 0;
     }
 
     public static boolean isMessage(String text) {
-        return isOurs(text) && text.charAt(PREFIX.length()) == 'M';
+        return isOurs(text) && (text.charAt(PREFIX.length()) == 'M' || isSafe(text));
+    }
+
+    /** A note from "Saved Messages". */
+    public static boolean isSafe(String text) {
+        return isOurs(text) && text.charAt(PREFIX.length()) == 'S';
     }
 
     // ---- small notes kept next to the keys ----
@@ -226,6 +233,9 @@ public final class GroupCrypto {
         Result[] result = {new Result(Kind.REJECTED, null)};
         char type = text.charAt(PREFIX.length());
         try {
+            if (type == 'S') {
+                return group == me && from == me ? openSafe(text) : new Result(Kind.NO_KEY, null);
+            }
             if (type == 'M') {
                 return receiveText(group, from, messageId, forwarded, text);
             }
@@ -614,7 +624,93 @@ public final class GroupCrypto {
         return result;
     }
 
+    // ---- the safe: "Saved Messages" ----
+
+    /*
+     * There is nobody to agree on keys with, and the owner wants to read the notes on the next phone too. So it is one random
+     * key instead of a ratchet; it is portable and travels in the backup, and everything written with it opens again, even what
+     * is newer than the backup. Several keys may live side by side: another phone, or notes written after a cleaning.
+     * The name of a key is made from the key itself, so a damaged one is never taken from a backup.
+     */
+
+    private static byte[] safeName(byte[] key) {
+        return Arrays.copyOf(sha(concat("Cryptogram safe key".getBytes(StandardCharsets.UTF_8), key)), 8);
+    }
+
+    static boolean isSafeKey(String key) {
+        return key.startsWith("safe/");
+    }
+
+    public synchronized boolean hasSafe() {
+        return !store.keys("safe/").isEmpty();
+    }
+
+    /** Returns the key for new notes; makes one if there is none. A new key raises the flag "safe_new": it is not in any backup yet. */
+    synchronized byte[] safeKey() {
+        byte[] current = store.get("safecurrent");
+        byte[] key = current == null ? null : store.get("safe/" + new String(current, StandardCharsets.UTF_8));
+        if (key != null) {
+            return key;
+        }
+        byte[][] result = new byte[1][];
+        store.transaction(() -> {
+            List<String> known = new ArrayList<>(store.keys("safe/"));
+            java.util.Collections.sort(known);
+            if (known.isEmpty()) {
+                result[0] = new byte[32];
+                random.nextBytes(result[0]);
+                store.put("safe/" + hex(safeName(result[0])), result[0]);
+                store.put("flag/safe_new", new byte[]{1});
+            } else {
+                result[0] = store.get(known.get(0));
+            }
+            store.put("safecurrent", hex(safeName(result[0])).getBytes(StandardCharsets.UTF_8));
+        });
+        return result[0];
+    }
+
+    private byte[] safeContext(byte[] name) {
+        return concat("Cryptogram safe".getBytes(StandardCharsets.UTF_8), ByteBuffer.allocate(8).putLong(me).array(), name);
+    }
+
+    /** 8 name of the key, 12 nonce, then sealed: type, length, body, padding. */
+    private String sealSafe(byte type, byte[] body) {
+        byte[] key = safeKey(), name = safeName(key), nonce = new byte[12];
+        random.nextBytes(nonce);
+        byte[] plain = ByteBuffer.allocate((3 + body.length + 31) / 32 * 32).put(type).putShort((short) body.length).put(body).array();
+        try {
+            return PREFIX + "S" + Base62.encode(concat(name, nonce, aes(Cipher.ENCRYPT_MODE, key, nonce, plain, safeContext(name))));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Result openSafe(String text) {
+        byte[] data = Base62.decode(text, PREFIX.length() + 1);
+        if (data == null || data.length < 8 + 12 + 32 + 16) {
+            return new Result(Kind.REJECTED, null);
+        }
+        byte[] name = Arrays.copyOf(data, 8);
+        byte[] key = store.get("safe/" + hex(name));
+        if (key == null) {
+            return new Result(Kind.NO_KEY, null);
+        }
+        try {
+            ByteBuffer in = ByteBuffer.wrap(aes(Cipher.DECRYPT_MODE, key, Arrays.copyOfRange(data, 8, 20), Arrays.copyOfRange(data, 20, data.length), safeContext(name)));
+            byte type = in.get();
+            if (type != TEXT && type != FILE) {
+                return new Result(Kind.REJECTED, null);
+            }
+            return Result.opened(type, bytes(in, in.getShort()));
+        } catch (Exception e) {
+            return new Result(Kind.REJECTED, null);
+        }
+    }
+
     private synchronized String seal(long group, byte type, byte[] body) {
+        if (group == me) {
+            return sealSafe(type, body);
+        }
         String[] result = new String[1];
         store.transaction(() -> {
             byte[] state = store.get("g/" + group + "/out");
@@ -739,7 +835,7 @@ public final class GroupCrypto {
 
     // ---- backup ----
 
-    private static final Pattern PORTABLE = Pattern.compile("(file)?text/[0-9a-f]{32}|verified/[0-9]+|sk/[0-9a-f]{32}/[0-9a-f-]{36}"
+    private static final Pattern PORTABLE = Pattern.compile("(file)?text/[0-9a-f]{32}|verified/[0-9]+|sk/[0-9a-f]{32}/[0-9a-f-]{36}|safe/[0-9a-f]{16}"
             + "|g/-?[0-9]+/(dev/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
 
     static boolean isText(String key) {
@@ -759,7 +855,7 @@ public final class GroupCrypto {
      * between is then in the texts, while the other order would lose it.
      */
     void exportTo(Backup.Sink sink) throws Exception {
-        for (String prefix : new String[]{"sk/", "g/", "verified/", "text/", "filetext/"}) {
+        for (String prefix : new String[]{"safe/", "sk/", "g/", "verified/", "text/", "filetext/"}) {
             for (String key : store.keys(prefix)) {
                 if (portable(key)) {
                     byte[] value = store.get(key);
@@ -786,6 +882,10 @@ public final class GroupCrypto {
                         continue;
                     }
                     added[0]++;
+                } else if (isSafeKey(key)) {
+                    if (value.length != 32 || !key.equals("safe/" + hex(safeName(value)))) {
+                        continue;
+                    }
                 } else if (key.startsWith("verified/")) {
                     if (value.length != 32) {
                         continue;
@@ -842,6 +942,7 @@ public final class GroupCrypto {
     String markTexts() {
         List<String> texts = new ArrayList<>(store.keys("text/"));
         texts.addAll(store.keys("filetext/"));
+        texts.addAll(store.keys("safe/"));
         return mark(texts);
     }
 
@@ -852,7 +953,7 @@ public final class GroupCrypto {
     synchronized void deleteTexts(Collection<String> keys) {
         store.transaction(() -> {
             for (String key : keys) {
-                if (isText(key)) {
+                if (isText(key) || isSafeKey(key)) {
                     store.delete(key);
                 }
             }
@@ -865,6 +966,14 @@ public final class GroupCrypto {
         store.transaction(() -> {
             for (String text : messages) {
                 if (!isMessage(text)) {
+                    continue;
+                }
+                if (isSafe(text)) {
+                    // nothing is kept here for a note, only its file may lie on the phone
+                    Result note = openSafe(text);
+                    if (note.file != null) {
+                        files.add(note.file);
+                    }
                     continue;
                 }
                 String path = "text/" + name(sha(text.getBytes(StandardCharsets.UTF_8)));

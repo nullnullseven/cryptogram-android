@@ -49,7 +49,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Backups on the phone (Downloads/Backup), in "Saved Messages" or in any file, and cleaning of this phone.
+ * Backups on the phone (Downloads/Backup) or in any file, and cleaning of this phone. Earlier versions could also put them
+ * into "Saved Messages": such copies can still be read, but new ones are never sent to Telegram.
  *
  * A series: files with the same 8 letters in the name come from one phone, each newer one contains all of the older ones.
  * Only within a series may old files be removed. After the texts were wiped (or restored) a new series begins, so the file
@@ -65,8 +66,6 @@ final class Backups {
     private static final int DATE = 19;
 
     private static final DispatchQueue queue = new DispatchQueue("cryptogramBackup");
-    private static final Map<String, Pending> pending = new HashMap<>();
-    private static final Set<Integer> watched = new HashSet<>();
     /** account - since when; after an hour without an answer another attempt is allowed */
     private static final Map<Integer, Long> sending = new ConcurrentHashMap<>();
     private static final Set<Integer> scheduled = ConcurrentHashMap.newKeySet();
@@ -86,6 +85,8 @@ final class Backups {
         File file;
         long size;
         Set<String> texts = new HashSet<>();
+        /** the texts and the keys of the safe: all that is removed by a cleaning */
+        Set<String> all = new HashSet<>();
     }
 
     static final class Restored {
@@ -93,12 +94,6 @@ final class Backups {
         /** which secret the closed files ask for */
         boolean needPassword, needCode;
         long time;
-    }
-
-    private static final class Pending {
-        Copy copy;
-        boolean wipe;
-        Done<Copy> callback;
     }
 
     // ---- settings ----
@@ -222,22 +217,9 @@ final class Backups {
         prefs().edit().putBoolean("backup_auto_" + user(account), value).apply();
     }
 
-    static final int PHONE = 1, SAVED = 2, BOTH = 3;
-
     /** Before Android 10 a file cannot be put into Downloads without a permission for all files. */
     static boolean phoneAvailable() {
         return Build.VERSION.SDK_INT >= 29;
-    }
-
-    static int where(int account) {
-        return phoneAvailable() ? prefs().getInt("backup_where_" + user(account), PHONE) : SAVED;
-    }
-
-    static void setWhere(int account, int value) {
-        if (value != where(account)) {
-            // the new place has no copy yet: do not wait for a new message or for tomorrow
-            prefs().edit().putInt("backup_where_" + user(account), value).putString("backup_mark_" + user(account), "").remove("backup_try_" + user(account)).apply();
-        }
     }
 
     /** When the last copy was written and checked, or confirmed by Telegram; 0 if never. */
@@ -272,6 +254,9 @@ final class Backups {
                             if (GroupCrypto.isText(key)) {
                                 copy.texts.add(key);
                             }
+                            if (GroupCrypto.isText(key) || GroupCrypto.isSafeKey(key)) {
+                                copy.all.add(key);
+                            }
                         });
                         for (long dialogId : Groups.lockedChats(account)) {
                             sink.entry("lock/" + dialogId, new byte[]{1});
@@ -284,11 +269,11 @@ final class Backups {
                 int[] found = new int[1];
                 try (InputStream in = new BufferedInputStream(new FileInputStream(copy.file), 1 << 16)) {
                     Backup.Header header = Backup.read(in, new Backup.Keyring(java.util.Collections.singletonList(secret), null, null), (key, value) -> {
-                        if (copy.texts.contains(key)) {
+                        if (copy.all.contains(key)) {
                             found[0]++;
                         }
                     });
-                    if (header.count != count || header.user != user || found[0] != copy.texts.size()) {
+                    if (header.count != count || header.user != user || found[0] != copy.all.size()) {
                         throw new IllegalStateException("the copy differs");
                     }
                 }
@@ -302,24 +287,6 @@ final class Backups {
             String problem = error;
             AndroidUtilities.runOnUIThread(() -> callback.done(problem == null ? copy : null, problem));
         });
-    }
-
-    /** Main thread. Saves where the user has chosen; wipes only after the last of the copies is safe. */
-    static void save(int account, boolean wipe, Done<Copy> callback) {
-        int where = where(account);
-        if (where == SAVED) {
-            sendToSaved(account, wipe, callback);
-        } else if (where == PHONE) {
-            saveToPhone(account, wipe, true, callback);
-        } else {
-            saveToPhone(account, false, false, (copy, error) -> {
-                if (error != null) {
-                    callback.done(null, error);
-                } else {
-                    sendToSaved(account, wipe, callback);
-                }
-            });
-        }
     }
 
     // ---- Downloads/Backup ----
@@ -356,8 +323,15 @@ final class Backups {
         });
     }
 
-    /** @param last no other place comes after this one */
-    private static void saveToPhone(int account, boolean wipe, boolean last, Done<Copy> callback) {
+    /**
+     * Main thread. Two newest files of a series stay.
+     * @param wipe after that remove from this phone exactly those texts and keys that are in the copy
+     */
+    static void save(int account, boolean wipe, Done<Copy> callback) {
+        if (!phoneAvailable()) {
+            callback.done(null, "На этой версии Android нажмите «Сохранить в другое место».");
+            return;
+        }
         if (isSending(account)) {
             callback.done(null, "Предыдущая копия ещё не готова.");
             return;
@@ -378,11 +352,7 @@ final class Backups {
                         callback.done(null, "Не удалось записать файл в «Загрузки». Возможно, на телефоне мало места.");
                         return;
                     }
-                    Pending p = new Pending();
-                    p.copy = copy;
-                    p.wipe = wipe;
-                    p.callback = callback;
-                    accepted(account, p, true, last);
+                    accepted(account, copy, wipe, callback);
                 });
             });
         });
@@ -507,80 +477,6 @@ final class Backups {
         };
     }
 
-    // ---- "Saved Messages" ----
-
-    /**
-     * Main thread. The callback comes when Telegram has accepted the file.
-     * @param wipe after that remove from this phone exactly those texts that are in the copy
-     */
-    private static void sendToSaved(int account, boolean wipe, Done<Copy> callback) {
-        if (isSending(account)) {
-            callback.done(null, "Предыдущая копия ещё отправляется.");
-            return;
-        }
-        sending.put(account, System.currentTimeMillis());
-        create(account, (copy, error) -> {
-            if (error != null) {
-                sending.remove(account);
-                callback.done(null, error);
-                return;
-            }
-            Pending p = new Pending();
-            p.copy = copy;
-            p.wipe = wipe;
-            p.callback = callback;
-            pending.put(copy.file.getName(), p);
-            watch(account);
-            String caption = "Резервная копия. Не удаляйте этот файл.";
-            SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of(Media.outgoing(account, copy.file, copy.file.getName()), null,
-                    copy.file.getPath(), user(account), null, null, caption, null, null, null, false, 0, 0, 0, null, null, false));
-        });
-    }
-
-    private static void watch(int account) {
-        if (!watched.add(account)) {
-            return;
-        }
-        NotificationCenter center = NotificationCenter.getInstance(account);
-        center.addObserver((id, a, args) -> {
-            if (!(args[2] instanceof TLRPC.Message)) {
-                return;
-            }
-            TLRPC.Message message = (TLRPC.Message) args[2];
-            String name = name(message);
-            Pending p = name == null ? null : pending.get(name);
-            if (p == null || message.id <= 0 || message.media.document.id == 0 || message.media.document.size != p.copy.size) {
-                return;
-            }
-            pending.remove(name);
-            sending.remove(account);
-            accepted(account, p, false, true);
-        }, NotificationCenter.messageReceivedByServer);
-        // the message stays in the chat with a red mark, Telegram offers to repeat it there
-        center.addObserver((id, a, args) -> {
-            MessageObject failed = null;
-            ArrayList<MessageObject> last = MessagesController.getInstance(account).dialogMessage.get(user(account));
-            if (last != null) {
-                for (MessageObject m : last) {
-                    if (m != null && args[0] instanceof Integer && m.getId() == (Integer) args[0]) {
-                        failed = m;
-                    }
-                }
-            }
-            String name = failed == null ? null : name(failed.messageOwner);
-            Pending p = name == null ? null : pending.get(name);
-            if (p != null) {
-                sending.remove(account);
-                p.wipe = false;
-                Done<Copy> callback = p.callback;
-                p.callback = null;
-                if (callback != null) {
-                    callback.done(null, "Telegram не принял копию. Проверьте связь и попробуйте ещё раз. С телефона ничего не удалено.");
-                }
-            }
-        }, NotificationCenter.messageSendError);
-    }
-
     private static String name(TLRPC.Message message) {
         if (message == null || message.media == null || message.media.document == null) {
             return null;
@@ -594,26 +490,17 @@ final class Backups {
         return matcher.matches() ? matcher.group(1) : "";
     }
 
-    private static void accepted(int account, Pending p, boolean onPhone, boolean last) {
-        SharedPreferences.Editor editor = prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis()).remove("backup_texts_" + user(account));
-        if (last) {
-            // otherwise, if the second place fails, tomorrow's copy would find nothing new
-            editor.putString("backup_mark_" + user(account), GroupCrypto.mark(p.wipe ? new HashSet<>() : p.copy.texts));
-        }
-        editor.apply();
-        String fileName = p.copy.file.getName(), series = series(fileName);
-        AndroidUtilities.runOnUIThread(() -> p.copy.file.delete(), 5000);
+    private static void accepted(int account, Copy copy, boolean wipe, Done<Copy> callback) {
+        prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis())
+                .putString("backup_mark_" + user(account), GroupCrypto.mark(wipe ? new HashSet<>() : copy.all))
+                .remove("backup_texts_" + user(account)).remove("backup_where_" + user(account)).apply();
+        String fileName = copy.file.getName(), series = series(fileName);
+        AndroidUtilities.runOnUIThread(() -> copy.file.delete(), 5000);
         Runnable finish = () -> {
-            if (p.callback != null) {
-                p.callback.done(p.copy, null);
-            }
+            callback.done(copy, null);
         };
-        if (!p.wipe) {
-            if (onPhone) {
-                queue.postRunnable(() -> removeOldOnPhone(series, fileName));
-            } else {
-                removeOld(account, series);
-            }
+        if (!wipe) {
+            queue.postRunnable(() -> removeOldOnPhone(series, fileName));
             finish.run();
             return;
         }
@@ -625,7 +512,7 @@ final class Backups {
                 newSeries(crypto);
                 crypto.setFlag("wiped", true);
                 List<String> part = new ArrayList<>();
-                for (String key : p.copy.texts) {
+                for (String key : copy.all) {
                     part.add(key);
                     if (part.size() == 200) {
                         crypto.deleteTexts(part);
@@ -644,36 +531,27 @@ final class Backups {
                 refresh(account);
                 if (problem == null) {
                     finish.run();
-                } else if (p.callback != null) {
-                    p.callback.done(null, problem);
+                } else {
+                    callback.done(null, problem);
                 }
             });
         });
     }
 
-    /** Two newest files of the same series stay, everything else in "Saved Messages" is not touched. */
-    private static void removeOld(int account, String series) {
-        list(account, (messages, error) -> {
-            if (error != null) {
-                return;
-            }
-            ArrayList<Integer> old = new ArrayList<>();
-            int same = 0;
-            for (TLRPC.Message message : messages) {
-                if (series(name(message)).equals(series) && ++same > KEEP) {
-                    old.add(message.id);
-                }
-            }
-            if (!old.isEmpty()) {
-                MessagesController.getInstance(account).deleteMessages(old, null, null, user(account), 0, true, 0);
-            }
-        });
+    /** After writing to the safe: a new key is only on this phone, so a copy is made soon and not tomorrow. */
+    static void onSafeKey(int account) {
+        GroupCrypto crypto = Groups.crypto(account);
+        if (crypto != null && crypto.flag("safe_new")) {
+            crypto.setFlag("safe_new", false);
+            prefs().edit().remove("backup_try_" + user(account)).apply();
+            touch(account);
+        }
     }
 
     /** Called whenever an encrypted message is opened: once a day a copy is made if there is something new. */
     static void touch(int account) {
         long user = user(account);
-        if (!isAuto(account) || Duress.isActive() || isSending(account)
+        if (!isAuto(account) || !phoneAvailable() || Duress.isActive() || isSending(account)
                 || Math.abs(System.currentTimeMillis() - prefs().getLong("backup_try_" + user, 0)) < DAY || !scheduled.add(account)) {
             return;
         }
@@ -685,8 +563,8 @@ final class Backups {
                     return;
                 }
                 prefs().edit().putLong("backup_try_" + user, System.currentTimeMillis()).apply();
-                boolean lost = where(account) != SAVED;
-                for (String name : lost ? onPhone().keySet() : new HashSet<String>()) {
+                boolean lost = true;
+                for (String name : onPhone().keySet()) {
                     lost &= !series(name).equals(crypto.secret("backup_series"));
                 }
                 if (!lost && crypto.markTexts().equals(prefs().getString("backup_mark_" + user, GroupCrypto.mark(new HashSet<>())))) {
