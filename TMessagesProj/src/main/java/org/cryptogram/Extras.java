@@ -43,7 +43,7 @@ public final class Extras {
      */
     public static void hidePhones() {
         Backups.tidy();
-        if (Duress.isClean()) {
+        if (Duress.isActive()) {
             return;
         }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

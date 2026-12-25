@@ -155,7 +155,7 @@ public final class Groups {
         touched(account).add(dialogId);
     }
 
-    /** Chats where encryption has ever been used, by the user or by the others. The clean mode hides them. */
+    /** Chats where encryption has ever been used, by the user or by the others. The spare passcode hides them. */
     private static final ConcurrentHashMap<Long, Set<Long>> touched = new ConcurrentHashMap<>();
 
     static Set<Long> touched(int account) {
@@ -187,7 +187,7 @@ public final class Groups {
 
     /** True if the chat may show what is decrypted in it. */
     static boolean opens(int account, long dialogId) {
-        return !Duress.isClean() && isLocked(account, dialogId);
+        return !Duress.isActive() && isLocked(account, dialogId);
     }
 
     static android.content.SharedPreferences prefs() {
@@ -345,7 +345,7 @@ public final class Groups {
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        if (Duress.isClean()) {
+        if (Duress.isActive()) {
             return org.telegram.messenger.LocaleController.getString(R.string.Message);
         }
         if (type != 'M') {
@@ -479,7 +479,7 @@ public final class Groups {
         if (!isOurs(message)) {
             return 0;
         }
-        if (Duress.isClean()) {
+        if (Duress.isActive()) {
             return 2;
         }
         char type = message.message.charAt(GroupCrypto.PREFIX.length());
@@ -496,7 +496,7 @@ public final class Groups {
 
     /** Notifications made by Telegram's push server contain the raw letters. */
     public static String cleanPush(String text) {
-        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isClean() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : HIDDEN_TEXT);
+        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isActive() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : HIDDEN_TEXT);
     }
 
     /** Key handouts must not ring. */
@@ -620,7 +620,7 @@ public final class Groups {
                 if (message != null && isOurs(message.messageOwner)) {
                     message.messageOwner = Media.wrap(account, message.messageOwner);
                     message.updateMessageText();
-                    message.contentType = 0; // could have been hidden in the clean mode
+                    message.contentType = 0; // could have been hidden with the spare passcode
                     message.setType();
                 }
             }
@@ -744,7 +744,7 @@ public final class Groups {
     }
 
     static void toast(String text) {
-        if (Duress.isClean()) {
+        if (Duress.isActive()) {
             return;
         }
         AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_LONG).show());
