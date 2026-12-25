@@ -10278,6 +10278,9 @@ public class MediaDataController extends BaseController {
         }
     }
     public DraftVoice getDraftVoice(long dialog_id, long topic_id) {
+        if (org.cryptogram.Duress.hides(currentAccount, dialog_id)) {
+            return null;
+        }
         loadDraftVoiceMessages();
         return draftVoices.get(Objects.hash(dialog_id, topic_id));
     }

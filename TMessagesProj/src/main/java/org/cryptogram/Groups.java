@@ -629,10 +629,14 @@ public final class Groups {
         for (int i = 0; i < all.size(); i++) {
             remake(account, all.valueAt(i));
         }
+        MessagesController.getInstance(account).getSavedMessagesController().remakeMessages();
     }
 
     static void refreshPreview(int account, long dialogId) {
         remake(account, MessagesController.getInstance(account).dialogMessage.get(dialogId));
+        if (isSafe(account, dialogId)) {
+            MessagesController.getInstance(account).getSavedMessagesController().remakeMessages();
+        }
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
     }
 
@@ -644,6 +648,8 @@ public final class Groups {
                     message.updateMessageText();
                     message.contentType = 0; // could have been hidden with the spare passcode
                     message.setType();
+                    message.caption = null; // otherwise the old one stays
+                    message.generateCaption();
                 }
             }
         }

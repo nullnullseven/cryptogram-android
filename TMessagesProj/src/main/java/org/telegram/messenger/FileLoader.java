@@ -1876,6 +1876,7 @@ public class FileLoader extends BaseController {
     public void getCurrentLoadingFiles(ArrayList<MessageObject> currentLoadingFiles) {
         currentLoadingFiles.clear();
         currentLoadingFiles.addAll(getDownloadController().downloadingFiles);
+        org.cryptogram.Duress.removeHiddenMessages(currentAccount, currentLoadingFiles);
         for (int i = 0; i < currentLoadingFiles.size(); i++) {
             currentLoadingFiles.get(i).isDownloadingFile = true;
         }
@@ -1884,6 +1885,7 @@ public class FileLoader extends BaseController {
     public void getRecentLoadingFiles(ArrayList<MessageObject> recentLoadingFiles) {
         recentLoadingFiles.clear();
         recentLoadingFiles.addAll(getDownloadController().recentDownloadingFiles);
+        org.cryptogram.Duress.removeHiddenMessages(currentAccount, recentLoadingFiles);
         for (int i = 0; i < recentLoadingFiles.size(); i++) {
             recentLoadingFiles.get(i).isDownloadingFile = true;
         }

@@ -98,6 +98,17 @@ public class SavedMessagesController {
         }
     }
 
+    /** Cryptogram: the last messages keep the text they were made with, also after the lock or the passcode has changed. */
+    public void remakeMessages() {
+        for (ArrayList<SavedDialog> list : java.util.Arrays.asList(cachedDialogs, loadedDialogs, allDialogs)) {
+            for (SavedDialog d : list) {
+                if (d.message != null && org.cryptogram.Groups.isOurs(d.message.messageOwner)) {
+                    d.message = new MessageObject(currentAccount, d.message.messageOwner, null, null, null, null, null, false, false, 0, false, false, true);
+                }
+            }
+        }
+    }
+
     public boolean isLoading() {
         return dialogsLoading;
     }

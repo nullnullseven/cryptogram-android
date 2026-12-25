@@ -14598,6 +14598,18 @@ public class ChatActivity extends BaseFragment implements
         return contentView.getKeyboardHeight() > AndroidUtilities.dp(20);
     }
 
+    /** Cryptogram: a whole page may consist of messages that are not shown; the next page has to be older, not the same one again. */
+    private int cryptogramOlderThan() {
+        return (chatMode == 0 || chatMode == MODE_SAVED) && currentEncryptedChat == null && maxMessageId[0] > 0 && maxMessageId[0] != Integer.MAX_VALUE ? maxMessageId[0] : 0;
+    }
+
+    private void cryptogramFilterPinned() {
+        if (org.cryptogram.Duress.removePinned(pinnedMessageIds, pinnedMessageObjects)) {
+            loadedPinnedMessagesCount = totalPinnedMessagesCount = pinnedMessageIds.size();
+            pinnedEndReached = true; // the same page must not be asked for again and again
+        }
+    }
+
     private void checkScrollForLoad(boolean scroll) {
         if (chatLayoutManager == null || paused || chatAdapter.isFrozen || waitingForGetDifference) {
             return;
@@ -14653,7 +14665,7 @@ public class ChatActivity extends BaseFragment implements
                     if (messagesByDays.size() != 0) {
                         getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, maxMessageId[0], 0, !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
                     } else {
-                        getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, 0, 0, !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+                        getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, cryptogramOlderThan(), 0, !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
                     }
                 } else if (mergeDialogId != 0 && !endReached[1]) {
                     loading = true;
@@ -23069,7 +23081,7 @@ public class ChatActivity extends BaseFragment implements
         if (waitForMoreMessages && !loading) {
             loading = true;
             waitingForLoad.add(lastLoadIndex);
-            getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, 0, 0, load_type == 2 && !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
+            getMessagesController().loadMessages(dialog_id, mergeDialogId, false, 50, cryptogramOlderThan(), 0, load_type == 2 && !cacheEndReached[0], minDate[0], classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
         }
         checkScrollForLoad(false);
 
@@ -24905,6 +24917,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                         updated = true;
                     }
+                    cryptogramFilterPinned();
                     if (updated) {
                         if (chatMode == MODE_PINNED && avatarContainer != null) {
                             avatarContainer.setTitle(LocaleController.formatPluralString("PinnedMessagesCount", getPinnedMessagesCount()));
@@ -25342,6 +25355,7 @@ public class ChatActivity extends BaseFragment implements
                 loadedPinnedMessagesCount = pinnedMessageIds.size();
                 totalPinnedMessagesCount = (Integer) args[3];
                 pinnedEndReached = (Boolean) args[4];
+                cryptogramFilterPinned();
 
                 getMediaDataController().loadReplyMessagesForMessages(new ArrayList<>(pinnedMessageObjects.values()), dialog_id, 0, 0, null, classGuid, null);
 

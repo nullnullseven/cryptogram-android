@@ -385,6 +385,22 @@ public final class Duress {
         }
     }
 
+    /** Encrypted notes pinned in "Saved Messages": the bar above the chat must not point to what is not in the chat. */
+    public static boolean removePinned(Collection<Integer> ids, java.util.Map<Integer, MessageObject> objects) {
+        if (!active) {
+            return false;
+        }
+        int before = objects.size();
+        for (Iterator<java.util.Map.Entry<Integer, MessageObject>> it = objects.entrySet().iterator(); it.hasNext(); ) {
+            java.util.Map.Entry<Integer, MessageObject> e = it.next();
+            if (e.getValue() != null && Groups.isOurs(e.getValue().messageOwner)) {
+                ids.remove(e.getKey());
+                it.remove();
+            }
+        }
+        return objects.size() < before;
+    }
+
     public static void removeHiddenUnread(int account, LongSparseArray<Integer> dialogs, ArrayList<TLRPC.Message> messages,
                                           ArrayList<MessageObject> push, Collection<NotificationsController.StoryNotification> stories) {
         if (!active) {
