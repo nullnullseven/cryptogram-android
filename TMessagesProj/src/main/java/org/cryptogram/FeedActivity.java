@@ -9,8 +9,11 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -23,12 +26,15 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
@@ -38,23 +44,30 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 
 /**
  * The latest posts of the user's channels, newest first. Only shows: nothing is stored, marked as read or counted as a view,
  * links do not work here. A tap opens the post in its channel. Never opens under the spare passcode.
+ * Kept on the phone: the channels the user has taken out of the feed and the place where the reading stopped.
  */
 public class FeedActivity extends UniversalFragment {
 
-    private static final int REFRESH = 1;
-    private static final int PERIOD = 7 * 24 * 60 * 60, PER_CHANNEL = 20, MAX_CHANNELS = 100, MAX_POSTS = 300, PARALLEL = 3;
-    private static final int MAX_TEXT = 700;
+    private static final int REFRESH = 1, CHANNELS = 2;
+    private static final int PERIOD = 3 * 24 * 60 * 60, PER_CHANNEL = 20, MAX_CHANNELS = 100, MAX_POSTS = 300, PARALLEL = 3;
+    private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
+    private static final int TOP_ITEMS = 5; // the button to the top is not needed there
     private static final long PATIENCE = 20_000;
 
     private static class Post {
         MessageObject message; // the first of an album
         CharSequence text;
         int count = 1;
-        boolean revealed;
+        boolean revealed, expanded;
+
+        long dialogId() {
+            return message.getDialogId();
+        }
 
         /** The author's spoiler: a tap shows it. */
         boolean hasSpoiler() {
@@ -74,6 +87,11 @@ public class FeedActivity extends UniversalFragment {
     private int subscribed, fresh; // channels: all, and with posts in the period
     private String reason; // why the last one failed
     private boolean loading;
+    private boolean toPlace = true; // after the first loading go to where the reading stopped
+    private int newer; // posts that came since then and are not seen yet
+    private long seen; // the date of the newest post that is seen
+    private HashSet<String> hidden;
+    private TextView topButton;
     private FlagSecureReason flagSecure;
 
     @Override
@@ -81,6 +99,7 @@ public class FeedActivity extends UniversalFragment {
         if (Duress.isActive()) {
             return false;
         }
+        hidden = Extras.feedHidden(currentAccount);
         reload();
         return super.onFragmentCreate();
     }
@@ -102,6 +121,28 @@ public class FeedActivity extends UniversalFragment {
             flagSecure.detach();
         }
         flagSecure = new FlagSecureReason(getParentActivity().getWindow(), this::hasProtected);
+
+        topButton = new TextView(context);
+        topButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        topButton.setTypeface(AndroidUtilities.bold());
+        topButton.setGravity(Gravity.CENTER);
+        topButton.setPadding(dp(20), 0, dp(20), 0);
+        topButton.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
+        topButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButtonPressed)));
+        topButton.setVisibility(View.GONE);
+        topButton.setOnClickListener(v -> {
+            newer = 0;
+            listView.stopScroll();
+            listView.layoutManager.scrollToPositionWithOffset(0, 0);
+        });
+        contentView.addView(topButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));
+        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                checkTopButton();
+            }
+        });
+        goToPlace();
         return view;
     }
 
@@ -118,6 +159,13 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onResume() {
         super.onResume();
+        final HashSet<String> now = Extras.feedHidden(currentAccount);
+        if (!now.equals(hidden)) { // changed on the screen with the channels
+            hidden = now;
+            toPlace = true;
+            reload();
+            update();
+        }
         if (flagSecure != null) {
             flagSecure.attach();
         }
@@ -126,6 +174,7 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onPause() {
         super.onPause();
+        savePlace();
         if (flagSecure != null) {
             flagSecure.detach();
         }
@@ -134,6 +183,109 @@ public class FeedActivity extends UniversalFragment {
     @Override
     protected CharSequence getTitle() {
         return "Лента каналов";
+    }
+
+    // ---- the place in the feed ----
+
+    private int positionOf(Post post) {
+        for (int i = 0; i < listView.adapter.getItemCount(); i++) {
+            final UItem item = listView.adapter.getItem(i);
+            if (item != null && item.object == post) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The first post on the screen that is not from this channel (0: from any). */
+    private Post visiblePost(long except) {
+        final int first = listView == null ? -1 : listView.layoutManager.findFirstVisibleItemPosition();
+        for (int i = first; i >= 0 && i < listView.adapter.getItemCount(); i++) {
+            final UItem item = listView.adapter.getItem(i);
+            if (item != null && item.object instanceof Post && ((Post) item.object).dialogId() != except) {
+                return (Post) item.object;
+            }
+        }
+        return null;
+    }
+
+    private void savePlace() {
+        if (loading || toPlace || posts.isEmpty() || listView == null) {
+            return; // the old one is still right
+        }
+        final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
+        Extras.setFeedPlace(currentAccount, post == null ? null : post.dialogId() + ":" + post.message.getId() + ":" + post.message.messageOwner.date
+                + ":" + (newer > 0 ? seen : posts.get(0).message.messageOwner.date));
+    }
+
+    private void goToPlace() {
+        if (!toPlace || loading || listView == null) {
+            return;
+        }
+        toPlace = false;
+        newer = 0;
+        final long[] place = parsePlace(Extras.feedPlace(currentAccount));
+        final int index = place == null ? -1 : findPlace(posts, place);
+        final int position = index <= 0 ? -1 : positionOf(posts.get(index));
+        if (position < 0) {
+            return;
+        }
+        seen = place[3];
+        for (Post post : posts) {
+            if (post.message.messageOwner.date > seen) {
+                newer++;
+            }
+        }
+        listView.layoutManager.scrollToPositionWithOffset(position, 0);
+        listView.post(this::checkTopButton);
+    }
+
+    /** Channel, post, its date, the date of the newest post then. */
+    private static long[] parsePlace(String text) {
+        final String[] parts = text == null ? new String[0] : text.split(":");
+        if (parts.length != 4) {
+            return null;
+        }
+        try {
+            final long[] place = new long[4];
+            for (int i = 0; i < 4; i++) {
+                place[i] = Long.parseLong(parts[i]);
+            }
+            return place;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** That very post, or the first older one if it is gone; -1 if all of them are newer. */
+    private static int findPlace(ArrayList<Post> posts, long[] place) {
+        int older = -1;
+        for (int i = 0; i < posts.size(); i++) {
+            final Post post = posts.get(i);
+            if (post.dialogId() == place[0] && post.message.getId() == place[1]) {
+                return i;
+            }
+            if (older < 0 && post.message.messageOwner.date <= place[2]) {
+                older = i;
+            }
+        }
+        return older;
+    }
+
+    private void checkTopButton() {
+        if (topButton == null || listView == null) {
+            return;
+        }
+        final boolean visible = listView.layoutManager.findFirstVisibleItemPosition() >= TOP_ITEMS;
+        if (visible) {
+            final String text = newer > 0 ? "↑ Новых: " + newer : "↑ Наверх";
+            if (!text.contentEquals(topButton.getText())) {
+                topButton.setText(text);
+            }
+        } else if (!listView.layoutManager.hasPendingScrollPosition()) {
+            newer = 0; // the user has come to the top
+        }
+        topButton.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     // ---- loading: main thread, except for parse() ----
@@ -167,16 +319,12 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         // all of them, the archive too, wherever the list of chats shows them
-        final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(controller.getAllDialogs());
-        dialogs.removeIf(dialog -> dialog == null);
-        dialogs.sort((a, b) -> Integer.compare(b.last_message_date, a.last_message_date));
         subscribed = fresh = 0;
-        for (TLRPC.Dialog dialog : dialogs) {
-            final TLRPC.Chat chat = dialog.id < 0 ? controller.getChat(-dialog.id) : null;
-            if (!ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isNotInChat(chat) || controller.getRestrictionReason(chat.restriction_reason) != null) {
+        for (TLRPC.Dialog dialog : channels(controller)) {
+            subscribed++;
+            if (hidden.contains(String.valueOf(dialog.id))) {
                 continue;
             }
-            subscribed++;
             if (dialog.last_message_date > since) {
                 fresh++;
                 if (queue.size() < MAX_CHANNELS) {
@@ -185,6 +333,17 @@ public class FeedActivity extends UniversalFragment {
             }
         }
         next(current, since);
+    }
+
+    /** The channels the user is subscribed to, the last to post first. */
+    private static ArrayList<TLRPC.Dialog> channels(MessagesController controller) {
+        final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(controller.getAllDialogs());
+        dialogs.removeIf(dialog -> {
+            final TLRPC.Chat chat = dialog != null && dialog.id < 0 ? controller.getChat(-dialog.id) : null;
+            return !ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isNotInChat(chat) || controller.getRestrictionReason(chat.restriction_reason) != null;
+        });
+        dialogs.sort((a, b) -> Integer.compare(b.last_message_date, a.last_message_date));
+        return dialogs;
     }
 
     /** True if it is worth waiting for more chats of this folder (1 is the archive). */
@@ -243,6 +402,7 @@ public class FeedActivity extends UniversalFragment {
 
     private void finish() {
         loading = false;
+        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId()))); // taken out while it was loading
         loaded.sort((a, b) -> {
             final int byDate = Integer.compare(b.message.messageOwner.date, a.message.messageOwner.date);
             return byDate != 0 ? byDate : Integer.compare(b.message.getId(), a.message.getId());
@@ -250,6 +410,7 @@ public class FeedActivity extends UniversalFragment {
         posts = new ArrayList<>(loaded.subList(0, Math.min(loaded.size(), MAX_POSTS)));
         loaded.clear();
         update();
+        goToPlace();
     }
 
     private void update() {
@@ -318,14 +479,38 @@ public class FeedActivity extends UniversalFragment {
         return text.toString().trim();
     }
 
+    /** The beginning of a long text; the same object if it is short enough. */
+    private static CharSequence shorten(CharSequence text) {
+        int end = Math.min(text.length(), SHORT_TEXT);
+        for (int i = 0, lines = 0; i < end; i++) {
+            if (text.charAt(i) == '\n' && ++lines == SHORT_LINES) {
+                end = i;
+            }
+        }
+        if (text.length() - end < WORTH_HIDING) {
+            return text;
+        }
+        for (int i = end; i > end - 40 && i > 0; i--) {
+            if (Character.isWhitespace(text.charAt(i))) { // not in the middle of a word
+                end = i;
+                break;
+            }
+        }
+        if (Character.isLowSurrogate(text.charAt(end)) && Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.subSequence(0, end).toString().trim() + "…";
+    }
+
     // ---- list ----
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asButton(REFRESH, loading ? "Загружаю…" : "Обновить"));
-        String note = "Посты ваших каналов за неделю, до " + PER_CHANNEL + " из каждого. Нажмите на пост, чтобы открыть его в канале.";
+        items.add(UItem.asButton(CHANNELS, "Выбрать каналы", hidden.isEmpty() ? "все" : "убрано: " + hidden.size()));
+        String note = "Посты ваших каналов за три дня, до " + PER_CHANNEL + " из каждого. Нажмите на пост, чтобы открыть его в канале. Долгое нажатие убирает канал из ленты.";
         if (!loading) {
-            note += "\n\nНайдено каналов: " + subscribed + ", из них писали за неделю: " + fresh + ".";
+            note += "\n\nНайдено каналов: " + subscribed + ", новые посты есть в: " + fresh + ".";
         }
         if (!loading && failed > 0) {
             note = "Не ответили каналы: " + failed + " (" + reason + "). Попробуйте обновить чуть позже.\n\n" + note;
@@ -343,13 +528,22 @@ public class FeedActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == REFRESH) {
             if (!loading) {
+                savePlace();
+                newer = 0;
                 reload();
                 update();
             }
+        } else if (item.id == CHANNELS) {
+            presentFragment(new Channels());
         } else if (item.object instanceof Post) {
             final Post post = (Post) item.object;
             if (post.hasSpoiler() && !post.isClosed() && view instanceof Cell && ((Cell) view).isPicture(y)) {
                 post.revealed = true;
+                ((Cell) view).set(post);
+                return;
+            }
+            if (view instanceof Cell && ((Cell) view).isMore(y)) {
+                post.expanded = true;
                 ((Cell) view).set(post);
                 return;
             }
@@ -365,14 +559,97 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        return false;
+        if (!(item.object instanceof Post)) {
+            return false;
+        }
+        final long dialogId = ((Post) item.object).dialogId();
+        ItemOptions.makeOptions(this, view).add(R.drawable.msg_cancel, "Убрать канал из ленты", () -> hide(dialogId)).show();
+        return true;
+    }
+
+    private void hide(long dialogId) {
+        if (listView == null) {
+            return;
+        }
+        final Post next = visiblePost(dialogId);
+        hidden.add(String.valueOf(dialogId));
+        Extras.setFeedHidden(currentAccount, hidden);
+        posts.removeIf(post -> post.dialogId() == dialogId);
+        update();
+        final int position = next == null ? 0 : positionOf(next);
+        listView.layoutManager.scrollToPositionWithOffset(Math.max(0, position), 0);
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Канал убран из ленты. Вернуть: «Выбрать каналы» вверху").show();
+    }
+
+    /** Which channels are in the feed. The subscriptions themselves are not touched. */
+    public static class Channels extends UniversalFragment {
+
+        private static final int ALL = 1, FIRST = 100;
+        private final ArrayList<TLRPC.Dialog> channels = new ArrayList<>();
+        private HashSet<String> hidden;
+
+        @Override
+        public boolean onFragmentCreate() {
+            if (Duress.isActive()) {
+                return false;
+            }
+            hidden = Extras.feedHidden(currentAccount);
+            channels.addAll(channels(getMessagesController()));
+            return super.onFragmentCreate();
+        }
+
+        @Override
+        public View createView(Context context) {
+            View view = super.createView(context);
+            listView.setSections();
+            return view;
+        }
+
+        @Override
+        protected CharSequence getTitle() {
+            return "Каналы в ленте";
+        }
+
+        @Override
+        protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+            if (!hidden.isEmpty()) {
+                items.add(UItem.asButton(ALL, "Показывать все").accent());
+            }
+            items.add(UItem.asShadow("Выключенные каналы не попадут в ленту. Подписка на них останется."));
+            for (int i = 0; i < channels.size(); i++) {
+                final TLRPC.Chat chat = getMessagesController().getChat(-channels.get(i).id);
+                items.add(UItem.asCheck(FIRST + i, chat == null ? "" : chat.title).setChecked(!hidden.contains(String.valueOf(channels.get(i).id))));
+            }
+        }
+
+        @Override
+        protected void onClick(UItem item, View view, int position, float x, float y) {
+            if (item.id == ALL) {
+                hidden.clear();
+            } else if (item.id >= FIRST && item.id - FIRST < channels.size()) {
+                final String id = String.valueOf(channels.get(item.id - FIRST).id);
+                if (!hidden.remove(id)) {
+                    hidden.add(id);
+                }
+            } else {
+                return;
+            }
+            Extras.setFeedHidden(currentAccount, hidden);
+            listView.adapter.update(true);
+        }
+
+        @Override
+        protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+            return false;
+        }
     }
 
     private static class Cell extends LinearLayout {
 
         private final AvatarDrawable avatarDrawable = new AvatarDrawable();
         private final BackupImageView avatar, picture;
-        private final TextView title, time, text, label;
+        private final FrameLayout frame;
+        private final TextView title, time, text, label, badge, more;
         private final int account;
         private final Theme.ResourcesProvider resourcesProvider;
 
@@ -400,12 +677,24 @@ public class FeedActivity extends UniversalFragment {
 
             picture = new BackupImageView(context);
             picture.setRoundRadius(dp(10));
-            addView(picture, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 10, 0, 0));
+            frame = new FrameLayout(context);
+            frame.addView(picture, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            badge = textView(15); // what is behind the still picture
+            badge.setTypeface(AndroidUtilities.bold());
+            badge.setTextColor(0xFFFFFFFF);
+            badge.setPadding(dp(10), dp(5), dp(10), dp(5));
+            badge.setBackground(Theme.createRoundRectDrawable(dp(14), 0xA0000000));
+            frame.addView(badge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT, 8, 0, 8, 8));
+            addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 10, 0, 0));
             label = textView(14);
             addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
             text = textView(Math.max(16, org.telegram.messenger.SharedConfig.fontSize)); // the size chosen for messages
-            text.setMaxLines(12);
             addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+            more = textView(16);
+            more.setTypeface(AndroidUtilities.bold());
+            more.setText("Читать дальше");
+            more.setPadding(0, dp(10), 0, dp(6));
+            addView(more, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
         private TextView textView(int size) {
@@ -427,7 +716,10 @@ public class FeedActivity extends UniversalFragment {
 
             final boolean closed = post.isClosed(), spoiler = post.hasSpoiler();
             final boolean shown = setPicture(message, closed || spoiler);
-            picture.setVisibility(shown ? VISIBLE : GONE);
+            frame.setVisibility(shown ? VISIBLE : GONE);
+            final String kind = message.isGif() ? "GIF" : message.isVideo() ? "▶\uFE0E Видео " + AndroidUtilities.formatShortDuration((int) message.getDuration()) : null;
+            badge.setVisibility(kind == null ? GONE : VISIBLE);
+            badge.setText(kind);
             if (!shown) {
                 picture.setImageDrawable(null);
             }
@@ -440,8 +732,8 @@ public class FeedActivity extends UniversalFragment {
                 what = shown ? "Скрыто автором, нажмите на картинку" : "Скрыто автором, откройте пост";
             } else if (post.count > 1) {
                 what = "Альбом: " + post.count;
-            } else if (message.isVideo()) {
-                what = "Видео";
+            } else if (kind != null) {
+                what = shown ? null : kind; // it is on the picture
             } else if ((media || TextUtils.isEmpty(post.text)) && !shown && message.messageText != null) {
                 // what it is, without the text: that is below
                 what = TextUtils.isEmpty(post.text) ? message.messageText.toString() : "Вложение";
@@ -452,21 +744,31 @@ public class FeedActivity extends UniversalFragment {
 
             text.setVisibility(TextUtils.isEmpty(post.text) ? GONE : VISIBLE);
             text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            text.setText(post.text == null ? "" : Emoji.replaceEmoji(post.text, text.getPaint().getFontMetricsInt(), false));
+            final CharSequence visible = post.text == null ? "" : post.expanded ? post.text : shorten(post.text);
+            more.setVisibility(post.text == null || visible == post.text ? GONE : VISIBLE);
+            more.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+            text.setText(Emoji.replaceEmoji(visible, text.getPaint().getFontMetricsInt(), false));
         }
 
         /** The picture together with the line under it. */
         boolean isPicture(float y) {
-            return picture.getVisibility() == VISIBLE && y >= picture.getTop() && y <= Math.max(picture.getBottom(), label.getBottom());
+            return frame.getVisibility() == VISIBLE && y >= frame.getTop() && y <= Math.max(frame.getBottom(), label.getBottom());
         }
 
-        /** Videos are never loaded, only their still picture; big photos follow the user's auto-download settings. */
+        boolean isMore(float y) {
+            return more.getVisibility() == VISIBLE && y >= more.getTop() && y <= more.getBottom() + dp(14);
+        }
+
+        /** Videos are never loaded, only their still picture, mostly a small one. Big photos and video covers follow the user's auto-download settings. */
         private boolean setPicture(MessageObject message, boolean hidden) {
             if (message.photoThumbs == null || !(message.isPhoto() || message.isVideo() || message.isGif() || message.isWebpage())) {
                 return false;
             }
             final TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(message.photoThumbs, 320, false, null, true);
-            TLRPC.PhotoSize big = message.isPhoto() && DownloadController.getInstance(account).canDownloadMedia(message)
+            final DownloadController downloads = DownloadController.getInstance(account);
+            final boolean load = message.isPhoto() ? downloads.canDownloadMedia(message)
+                    : message.photoThumbsObject instanceof TLRPC.Photo && downloads.canDownloadMedia(DownloadController.AUTODOWNLOAD_TYPE_PHOTO, 0);
+            TLRPC.PhotoSize big = load
                     ? FileLoader.getClosestPhotoSizeWithSize(message.photoThumbs, AndroidUtilities.getPhotoSize(), false, null, true) : null;
             if (big == null) {
                 big = small;
@@ -476,8 +778,8 @@ public class FeedActivity extends UniversalFragment {
             }
             final int width = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) - dp(56);
             final int height = (int) (width * Math.max(0.4f, Math.min(1.2f, big.h / (float) big.w)));
-            picture.getLayoutParams().height = height;
-            picture.requestLayout();
+            frame.getLayoutParams().height = height;
+            frame.requestLayout();
             final ColorDrawable empty = new ColorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
             if (hidden) {
                 // the tiny blurred thumbnail that comes with the post, nothing is loaded

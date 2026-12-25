@@ -103,6 +103,7 @@ public final class Duress {
     /** Everything is forgotten: used when the last account logs out. */
     public static void clear() {
         prefs().edit().clear().commit();
+        Extras.forgetFeed();
         hidden.clear();
         active = false;
     }

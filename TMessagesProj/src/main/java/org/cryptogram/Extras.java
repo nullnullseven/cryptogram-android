@@ -44,6 +44,41 @@ public final class Extras {
         prefs().edit().putBoolean("show_stories", value).apply();
     }
 
+    // ---- the feed of channels: only on this phone, for every user of the app separately ----
+
+    private static String feedKey(String name, int account) {
+        return "feed_" + name + "_" + org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+    }
+
+    /** Channels (dialog ids) the user does not want in the feed. */
+    public static java.util.HashSet<String> feedHidden(int account) {
+        return new java.util.HashSet<>(prefs().getStringSet(feedKey("hidden", account), java.util.Collections.emptySet()));
+    }
+
+    public static void setFeedHidden(int account, java.util.Set<String> dialogIds) {
+        prefs().edit().putStringSet(feedKey("hidden", account), new java.util.HashSet<>(dialogIds)).apply();
+    }
+
+    /** Where the user stopped reading, null if at the top. */
+    public static String feedPlace(int account) {
+        return prefs().getString(feedKey("place", account), null);
+    }
+
+    public static void setFeedPlace(int account, String place) {
+        prefs().edit().putString(feedKey("place", account), place).apply();
+    }
+
+    /** The last account has logged out: its channels are nobody's business. */
+    static void forgetFeed() {
+        SharedPreferences.Editor editor = prefs().edit();
+        for (String key : prefs().getAll().keySet()) {
+            if (key.startsWith("feed_")) {
+                editor.remove(key);
+            }
+        }
+        editor.apply();
+    }
+
     private static volatile Boolean simpleLook;
 
     /** No bottom panel, no glass and blur. Off with the spare passcode: there it has to be the usual Telegram. Called for every frame. */
