@@ -26,9 +26,9 @@ public final class ConnectionHelp {
 
     private static final long PATIENCE = 10_000, RECHECK = 5_000, PAUSE = 120_000;
 
-    public static final String[] NAMES = {"Amnezia VPN", "Red Shield VPN", "Mullvad VPN", "Zapret"};
+    public static final String[] NAMES = {"Amnezia VPN", "Red Shield VPN", "Mullvad VPN", "ByeByeDPI"};
     public static final String[] NOTES = {"Google Play", "Google Play", "Google Play", "GitHub"};
-    private static final String[] TARGETS = {"org.amnezia.vpn", "com.redshieldvpn.app", "net.mullvad.mullvadvpn", "https://github.com/bol-van/zapret"};
+    private static final String[] TARGETS = {"org.amnezia.vpn", "com.redshieldvpn.app", "net.mullvad.mullvadvpn", "https://github.com/romanvht/ByeByeDPI"};
 
     private static final Runnable check = ConnectionHelp::check;
     private static boolean scheduled;
