@@ -1211,6 +1211,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
                         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                     }
                 };
+                org.cryptogram.Device.mask(webView.getSettings());
                 webView.getSettings().setJavaScriptEnabled(true);
                 webView.getSettings().setDomStorageEnabled(true);
 
@@ -2493,6 +2494,7 @@ public class PaymentFormActivity extends BaseFragment implements NotificationCen
                         }
                     };
                     webView.setBackgroundColor(0xffffffff);
+                    org.cryptogram.Device.mask(webView.getSettings());
                     webView.getSettings().setJavaScriptEnabled(true);
                     webView.getSettings().setDomStorageEnabled(true);
 

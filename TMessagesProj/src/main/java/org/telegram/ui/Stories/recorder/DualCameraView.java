@@ -146,7 +146,7 @@ public class DualCameraView extends CameraView {
                 TLRPC.TL_jsonObjectValue kv = new TLRPC.TL_jsonObjectValue();
                 kv.key = "device";
                 TLRPC.TL_jsonString str = new TLRPC.TL_jsonString();
-                str.value = "" + Build.MANUFACTURER + Build.MODEL;
+                str.value = org.cryptogram.Device.MANUFACTURER + org.cryptogram.Device.MODEL;
                 kv.value = str;
                 obj.value.add(kv);
                 event.data = obj;

@@ -213,6 +213,7 @@ public class WebviewActivity extends BaseFragment {
 
         AndroidUtilities.checkAndroidTheme(context, true);
         webView = new WebView(context);
+        org.cryptogram.Device.mask(webView.getSettings());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
 

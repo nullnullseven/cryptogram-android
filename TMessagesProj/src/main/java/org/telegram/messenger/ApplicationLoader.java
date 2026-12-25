@@ -305,6 +305,8 @@ public class ApplicationLoader extends Application {
             return;
         }
 
+        org.cryptogram.Device.maskHttpAgent();
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 

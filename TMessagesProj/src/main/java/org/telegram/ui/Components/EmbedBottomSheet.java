@@ -482,6 +482,7 @@ public class EmbedBottomSheet extends BottomSheet {
                 return result;
             }
         };
+        org.cryptogram.Device.mask(webView.getSettings());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);

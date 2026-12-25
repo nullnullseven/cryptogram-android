@@ -210,6 +210,7 @@ public class BotDownloads {
 
             final DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
             request.setTitle(UserObject.getUserName(bot));
+            request.addRequestHeader("User-Agent", org.cryptogram.Device.httpAgent());
             request.setDescription(TextUtils.isEmpty(file_name) ? "Downloading file..." : "Downloading " + file_name + "...");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, file_name);

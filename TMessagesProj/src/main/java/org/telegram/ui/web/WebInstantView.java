@@ -363,6 +363,7 @@ public class WebInstantView {
 
         final WebView webView = new WebView(context);
         final WebSettings settings = webView.getSettings();
+        org.cryptogram.Device.mask(settings);
         settings.setAllowContentAccess(false);
         settings.setDatabaseEnabled(false);
         settings.setAllowFileAccess(false);

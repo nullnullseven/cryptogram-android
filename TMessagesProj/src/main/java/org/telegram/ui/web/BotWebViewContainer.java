@@ -495,7 +495,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final PackageInfo packageInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
                 final int perf = SharedConfig.getDevicePerformanceClass();
                 final String perfName = perf == SharedConfig.PERFORMANCE_CLASS_LOW ? "LOW" : perf == SharedConfig.PERFORMANCE_CLASS_AVERAGE ? "AVERAGE" : "HIGH";
-                useragent += " Telegram-Android/" + packageInfo.versionName + " (" + capitalizeFirst(Build.MANUFACTURER) + " " + Build.MODEL + "; Android " + Build.VERSION.RELEASE + "; SDK " + Build.VERSION.SDK_INT + "; " + perfName + ")";
+                useragent += " Telegram-Android/" + packageInfo.versionName + " (" + capitalizeFirst(org.cryptogram.Device.MANUFACTURER) + " " + org.cryptogram.Device.MODEL + "; Android " + Build.VERSION.RELEASE + "; SDK " + Build.VERSION.SDK_INT + "; " + perfName + ")";
             }
             settings.setUserAgentString(useragent);
         } catch (Exception e) {
@@ -4093,6 +4093,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
 
                                         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(imageUrl));
                                         request.setMimeType("image/*");
+                                        request.addRequestHeader("User-Agent", org.cryptogram.Device.httpAgent());
                                         request.setDescription(getString(R.string.WebDownloading));
                                         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                                         request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
@@ -4700,6 +4701,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         }
                     } else {
                         WebView newWebView = new WebView(view.getContext());
+                        org.cryptogram.Device.mask(newWebView.getSettings());
                         newWebView.setWebViewClient(new WebViewClient() {
                             @Override
                             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {

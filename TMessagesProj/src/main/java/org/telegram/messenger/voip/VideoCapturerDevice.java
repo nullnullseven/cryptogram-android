@@ -54,7 +54,6 @@ public class VideoCapturerDevice {
             return;
         }
         Logging.enableLogToDebugOutput(Logging.Severity.LS_VERBOSE);
-        Logging.d("VideoCapturerDevice", "device model = " + Build.MANUFACTURER + Build.MODEL);
         AndroidUtilities.runOnUIThread(() -> {
             if (eglBase == null) {
                 eglBase = EglBase.create(null, EglBase.CONFIG_PLAIN);

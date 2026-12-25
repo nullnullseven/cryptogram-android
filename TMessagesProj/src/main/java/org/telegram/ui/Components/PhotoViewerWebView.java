@@ -279,6 +279,7 @@ public class PhotoViewerWebView extends FrameLayout {
                 super.onDetachedFromWindow();
             }
         };
+        org.cryptogram.Device.mask(webView.getSettings());
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         if (Build.VERSION.SDK_INT >= 17) {

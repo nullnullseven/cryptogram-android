@@ -1594,6 +1594,7 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
             }
         }), interfaceName);
         final WebSettings webSettings = webView.getSettings();
+        org.cryptogram.Device.mask(webSettings);
         webSettings.setJavaScriptEnabled(true);
         webSettings.setDefaultTextEncodingName("utf-8");
 

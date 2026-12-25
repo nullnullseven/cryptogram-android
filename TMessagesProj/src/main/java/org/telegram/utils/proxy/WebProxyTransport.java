@@ -480,6 +480,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener {
         bridgeReady = false;
         view.setBackgroundColor(Color.TRANSPARENT);
         WebSettings settings = view.getSettings();
+        org.cryptogram.Device.mask(settings);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(false);
         settings.setDatabaseEnabled(false);

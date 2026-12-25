@@ -1294,10 +1294,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 mailer.putExtra(Intent.EXTRA_EMAIL, new String[]{banned ? "recover@telegram.org" : "login@stel.com"});
                 if (banned) {
                     mailer.putExtra(Intent.EXTRA_SUBJECT, "Banned phone number: " + phoneNumber);
-                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's banned. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + Build.MANUFACTURER + Build.MODEL + "\nLocale: " + Locale.getDefault());
+                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's banned. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + org.cryptogram.Device.MANUFACTURER + org.cryptogram.Device.MODEL + "\nLocale: " + Locale.getDefault());
                 } else {
                     mailer.putExtra(Intent.EXTRA_SUBJECT, "Invalid phone number: " + phoneNumber);
-                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's invalid. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + Build.MANUFACTURER + Build.MODEL + "\nLocale: " + Locale.getDefault());
+                    mailer.putExtra(Intent.EXTRA_TEXT, "I'm trying to use my mobile phone number: " + phoneNumber + "\nBut Telegram says it's invalid. Please help.\n\nApp version: " + version + "\nOS version: SDK " + Build.VERSION.SDK_INT + "\nDevice Name: " + org.cryptogram.Device.MANUFACTURER + org.cryptogram.Device.MODEL + "\nLocale: " + Locale.getDefault());
                 }
                 fragment.getParentActivity().startActivity(Intent.createChooser(mailer, "Send email..."));
             } catch (Exception e) {
@@ -4220,7 +4220,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                         StringBuilder body = new StringBuilder();
                                         body.append("Technical Details (PLEASE DO NOT EDIT OR REMOVE)\n");
 
-                                        body.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+                                        body.append("Device: ").append(org.cryptogram.Device.MANUFACTURER).append(" ").append(org.cryptogram.Device.MODEL).append("\n");
                                         body.append("OS version: SDK ").append(android.os.Build.VERSION.SDK_INT).append("\n");
                                         body.append("Locale: ").append(Locale.getDefault()).append("\n");
                                         body.append("\n");
@@ -10253,7 +10253,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                             StringBuilder body = new StringBuilder();
                             body.append("Technical Details (PLEASE DO NOT EDIT OR REMOVE)\n");
-                            body.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+                            body.append("Device: ").append(org.cryptogram.Device.MANUFACTURER).append(" ").append(org.cryptogram.Device.MODEL).append("\n");
                             body.append("OS version: SDK ").append(android.os.Build.VERSION.SDK_INT).append("\n");
                             body.append("Locale: ").append(Locale.getDefault()).append("\n");
                             body.append("\n");

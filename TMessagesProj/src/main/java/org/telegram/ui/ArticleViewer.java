@@ -9265,6 +9265,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 createdWebViews.add(this);
 
                 webView = new TouchyWebView(context);
+                org.cryptogram.Device.mask(webView.getSettings());
                 webView.getSettings().setJavaScriptEnabled(true);
                 webView.getSettings().setDomStorageEnabled(true);
 
