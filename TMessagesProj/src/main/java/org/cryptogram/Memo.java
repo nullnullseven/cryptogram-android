@@ -22,7 +22,7 @@ import java.util.ArrayList;
  */
 public class Memo extends UniversalFragment {
 
-    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4;
+    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
     @Override
@@ -70,6 +70,11 @@ public class Memo extends UniversalFragment {
         section(items, "Удалённые сообщения",
                 "Telegram обещает стирать то, что удалено у всех, но проверить это снаружи нельзя: код его сервера закрыт. "
                 + "Надёжнее считать, что отправленное без замка может остаться на сервере.");
+        section(items, "Самодельный протокол",
+                "Telegram шифрует по протоколу, который придумал сам. В первой версии секретных чатов нашли странную ошибку: сервер мог незаметно подменить ключи и читать переписку, "
+                + "а сверка ключей этого не показывала. Ошибку давно исправили. Доказательств, что ею пользовались или что её оставили нарочно, нет. "
+                + "Но она показывает, чем рискован самодельный протокол.\n\n"
+                + "Поэтому замок построен на открытой библиотеке Signal, которую много лет изучают независимые специалисты. Сам Cryptogram независимую проверку пока не проходил.");
         section(items, "Что видит провайдер или владелец Wi-Fi",
                 "Сообщений он не видит. Но в трафике Telegram есть номер ключа, и по нему можно узнать ваш телефон, даже если вы перешли в другую сеть. "
                 + "Это особенность самого Telegram, приложение её не исправит.");
@@ -82,6 +87,7 @@ public class Memo extends UniversalFragment {
         items.add(UItem.asHeader("Подробнее"));
         items.add(UItem.asButton(POLICY, "Правила Telegram о данных", "англ."));
         items.add(UItem.asButton(SERVER, "Что может хранить сервер", russian() ? "рус." : "англ."));
+        items.add(UItem.asButton(OLD_BUG, "Старая ошибка в секретных чатах", "англ."));
         items.add(UItem.asButton(SYMBOLIC, "Слежка по трафику: Symbolic", "англ."));
         items.add(UItem.asButton(RYS, "Слежка по трафику: rys.io", "англ."));
         items.add(UItem.asShadow("«Что может хранить сервер» — опыт с независимым сервером gramsrv, который повторяет Telegram. "
@@ -97,6 +103,7 @@ public class Memo extends UniversalFragment {
             case POLICY: return "https://telegram.org/privacy";
             case SERVER: return ANALYSIS + (russian() ? "mtproto-telegram-ru.md" : "mtproto-telegram.md");
             case SYMBOLIC: return "https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/";
+            case OLD_BUG: return "https://words.filippo.io/telegram-ecdh/";
             case RYS: return "https://rys.io/en/179.html";
             default: return null;
         }
