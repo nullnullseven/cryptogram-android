@@ -152,6 +152,42 @@ public final class Groups {
         String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
         prefs().edit().putBoolean("lock_" + key, value).commit();
         lockCache.put(key, value);
+        touched(account).add(dialogId);
+    }
+
+    /** Chats where encryption has ever been used, by the user or by the others. The clean mode hides them. */
+    private static final ConcurrentHashMap<Long, Set<Long>> touched = new ConcurrentHashMap<>();
+
+    static Set<Long> touched(int account) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        Set<Long> set = touched.get(userId);
+        if (set == null) {
+            set = ConcurrentHashMap.newKeySet();
+            for (String key : prefs().getAll().keySet()) {
+                for (String prefix : new String[]{"lock_" + userId + "/", "seen_" + userId + "/"}) {
+                    if (key.startsWith(prefix)) {
+                        set.add(Long.parseLong(key.substring(prefix.length())));
+                    }
+                }
+            }
+            Set<Long> previous = touched.putIfAbsent(userId, set);
+            if (previous != null) {
+                set = previous;
+            }
+        }
+        return set;
+    }
+
+    private static void touch(int account, long dialogId) {
+        if (supported(account, dialogId) && touched(account).add(dialogId)) {
+            prefs().edit().putBoolean("seen_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId, true).apply();
+            Duress.onTouched(account);
+        }
+    }
+
+    /** True if the chat may show what is decrypted in it. */
+    static boolean opens(int account, long dialogId) {
+        return !Duress.isClean() && isLocked(account, dialogId);
     }
 
     static android.content.SharedPreferences prefs() {
@@ -189,6 +225,9 @@ public final class Groups {
             return;
         }
         long next = -chat.migrated_to.channel_id;
+        if (touched(account).contains(-chat.id)) {
+            touch(account, next);
+        }
         if (prefs().getBoolean(lockKey(account, -chat.id), false) && !prefs().contains(lockKey(account, next))) {
             setLocked(account, next, true);
         }
@@ -299,11 +338,15 @@ public final class Groups {
         String text = message.message;
         long dialogId = MessageObject.getDialogId(message);
         char type = text.charAt(GroupCrypto.PREFIX.length());
+        touch(account, dialogId);
         Opened result = null;
         try {
             result = process(account, dialogId, message);
         } catch (Throwable e) {
             FileLog.e(e);
+        }
+        if (Duress.isClean()) {
+            return org.telegram.messenger.LocaleController.getString(R.string.Message);
         }
         if (type != 'M') {
             String name = senderName(account, message);
@@ -436,6 +479,9 @@ public final class Groups {
         if (!isOurs(message)) {
             return 0;
         }
+        if (Duress.isClean()) {
+            return 2;
+        }
         char type = message.message.charAt(GroupCrypto.PREFIX.length());
         if (type == 'M') {
             return 0;
@@ -450,7 +496,7 @@ public final class Groups {
 
     /** Notifications made by Telegram's push server contain the raw letters. */
     public static String cleanPush(String text) {
-        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(HIDDEN_TEXT);
+        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isClean() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : HIDDEN_TEXT);
     }
 
     /** Key handouts must not ring. */
@@ -555,18 +601,30 @@ public final class Groups {
         return list.size() - opened.size();
     }
 
+    /** Main thread. */
+    static void refreshPreviews(int account) {
+        androidx.collection.LongSparseArray<ArrayList<MessageObject>> all = MessagesController.getInstance(account).dialogMessage;
+        for (int i = 0; i < all.size(); i++) {
+            remake(account, all.valueAt(i));
+        }
+    }
+
     static void refreshPreview(int account, long dialogId) {
-        ArrayList<MessageObject> last = MessagesController.getInstance(account).dialogMessage.get(dialogId);
+        remake(account, MessagesController.getInstance(account).dialogMessage.get(dialogId));
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    private static void remake(int account, ArrayList<MessageObject> last) {
         if (last != null) {
             for (MessageObject message : last) {
                 if (message != null && isOurs(message.messageOwner)) {
                     message.messageOwner = Media.wrap(account, message.messageOwner);
                     message.updateMessageText();
+                    message.contentType = 0; // could have been hidden in the clean mode
                     message.setType();
                 }
             }
         }
-        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
     }
 
     // ---- sending ----
@@ -686,6 +744,9 @@ public final class Groups {
     }
 
     static void toast(String text) {
+        if (Duress.isClean()) {
+            return;
+        }
         AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_LONG).show());
     }
 

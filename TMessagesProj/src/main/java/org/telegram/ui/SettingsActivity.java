@@ -796,7 +796,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        if (cloudPassword != null && !cloudPassword.has_password) {
+        if (cloudPassword != null && !cloudPassword.has_password && !org.cryptogram.Duress.isClean()) {
             final boolean unconfirmed = !TextUtils.isEmpty(cloudPassword.email_unconfirmed_pattern);
             items.add(SuggestionCell.Factory.of(
                 "⚠️ Нет облачного пароля",

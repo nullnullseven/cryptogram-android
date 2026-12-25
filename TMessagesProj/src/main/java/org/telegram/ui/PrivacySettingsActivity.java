@@ -774,7 +774,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         giftsRow = rowCount++;
         bioRow = rowCount++;
         musicRow = rowCount++;
-        anonymousStarsRow = rowCount++;
+        anonymousStarsRow = org.cryptogram.Duress.isClean() ? -1 : rowCount++;
         groupsRow = rowCount++;
         privacyShadowRow = rowCount++;
 
@@ -1388,7 +1388,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         }
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == cryptogramRow) {
-                        textCell2.setTextAndValueAndIcon("Криптограм: копия и очистка", "", true, R.drawable.msg2_data, true);
+                        textCell2.setTextAndValueAndIcon("Копия и очистка", "", true, R.drawable.msg2_data, true);
                     } else if (position == passcodeRow) {
                         int icon;
                         if (SharedConfig.passcodeHash.length() != 0) {

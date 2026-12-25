@@ -42,6 +42,10 @@ public final class Extras {
      * These rules live on the server. After that they are the user's own business and are never touched again.
      */
     public static void hidePhones() {
+        Backups.tidy();
+        if (Duress.isClean()) {
+            return;
+        }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!UserConfig.isValidAccount(a)) {
                 continue;

@@ -4386,7 +4386,7 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
-            if (chatMode == 0 && currentEncryptedChat == null && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
+            if (chatMode == 0 && currentEncryptedChat == null && !org.cryptogram.Duress.isClean() && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
                 final boolean cryptogramLocked = org.cryptogram.Groups.isLocked(currentAccount, dialog_id);
                 final ActionBarMenuItem cryptogramItem = menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id));
                 cryptogramItem.setContentDescription(cryptogramLocked ? "Шифрование включено" : "Шифрование выключено");
@@ -4513,7 +4513,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
-            if (currentUser != null && currentEncryptedChat == null && !currentUser.bot) {
+            if (currentUser != null && currentEncryptedChat == null && !currentUser.bot && !org.cryptogram.Duress.isClean()) {
                 headerItem.lazilyAddSubItem(cryptogram_test, R.drawable.msg_secret, "Проверка шифрования");
             }
             if (chatMode == 0 && org.cryptogram.Groups.isLocked(currentAccount, dialog_id) && !org.cryptogram.Duress.isActive()) {
@@ -7987,7 +7987,7 @@ public class ChatActivity extends BaseFragment implements
         }
         contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         if (chatMode == 0 && currentEncryptedChat == null && !inPreviewMode && !isInsideContainer && (threadMessageId == 0 || isTopic)
-                && org.cryptogram.Groups.available(currentAccount, dialog_id) && !org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+                && !org.cryptogram.Duress.isClean() && org.cryptogram.Groups.available(currentAccount, dialog_id) && !org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
             // the chat is created anew when the lock is closed or opened, so this never has to change
             final View cryptogramOpen = org.cryptogram.Groups.openChatWarning(this);
             topPanelLayout.addView(cryptogramOpen, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));

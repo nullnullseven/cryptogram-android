@@ -130,14 +130,14 @@ public final class Media {
     /** Called when a message gets on the screen. Everything that is not an encrypted file is returned as it is. */
     public static TLRPC.Message wrap(int account, TLRPC.Message message) {
         if (message instanceof Shown) {
-            return Groups.isLocked(account, MessageObject.getDialogId(message)) ? message : ((Shown) message).restore();
+            return Groups.opens(account, MessageObject.getDialogId(message)) ? message : ((Shown) message).restore();
         }
         if (!isSealed(message) || message.id <= 0 || message.fwd_from != null || message.send_state != MessageObject.MESSAGE_SEND_STATE_SENT) {
             return message;
         }
         try {
             long dialogId = MessageObject.getDialogId(message);
-            FileCrypto.Info info = Groups.isLocked(account, dialogId) ? Groups.fileInfo(account, message) : null;
+            FileCrypto.Info info = Groups.opens(account, dialogId) ? Groups.fileInfo(account, message) : null;
             TLRPC.Document source = message.media.document;
             if (info == null || source.size != FileCrypto.sealedSize(info.size)) {
                 return message;

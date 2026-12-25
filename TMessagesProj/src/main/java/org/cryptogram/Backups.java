@@ -49,7 +49,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Backups on the phone (Downloads/Cryptogram), in "Saved Messages" or in any file, and cleaning of this phone.
+ * Backups on the phone (Downloads/Backup), in "Saved Messages" or in any file, and cleaning of this phone.
  *
  * A series: files with the same 8 letters in the name come from one phone, each newer one contains all of the older ones.
  * Only within a series may old files be removed. After the texts were wiped (or restored) a new series begins, so the file
@@ -57,10 +57,12 @@ import java.util.regex.Pattern;
  */
 final class Backups {
 
-    private static final Pattern NAME = Pattern.compile("cryptogram-copy-([0-9a-f]{8})-[0-9]{8}-[0-9]{6}\\.bin");
+    private static final Pattern NAME = Pattern.compile("(?:backup|cryptogram-copy)-([0-9a-f]{8})-[0-9]{8}-[0-9]{6}\\.bin");
     private static final long DAY = 24 * 3600_000L;
     private static final long MAX_BYTES = 500L * 1024 * 1024;
     private static final int KEEP = 2;
+    /** length of "yyyyMMdd-HHmmss.bin" at the end of the name */
+    private static final int DATE = 19;
 
     private static final DispatchQueue queue = new DispatchQueue("cryptogramBackup");
     private static final Map<String, Pending> pending = new HashMap<>();
@@ -256,7 +258,7 @@ final class Backups {
             try {
                 GroupCrypto crypto = Groups.crypto(account);
                 Backup.Secret secret = secret(crypto);
-                String name = "cryptogram-copy-" + crypto.secret("backup_series") + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".bin";
+                String name = "backup-" + crypto.secret("backup_series") + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".bin";
                 copy.file = new File(Media.dir("out"), name);
                 int count;
                 try (FileOutputStream file = new FileOutputStream(copy.file)) {
@@ -317,7 +319,39 @@ final class Backups {
         }
     }
 
-    // ---- Downloads/Cryptogram ----
+    // ---- Downloads/Backup ----
+
+    private static final String FOLDER = Environment.DIRECTORY_DOWNLOADS + "/Backup";
+    private static volatile boolean tidied;
+
+    /** Earlier copies lay in a folder with the name of the app, and the files had it too. They are only renamed. */
+    static void tidy() {
+        if (tidied || !phoneAvailable()) {
+            return;
+        }
+        tidied = true;
+        queue.postRunnable(() -> {
+            for (Map.Entry<String, Uri> e : onPhone().entrySet()) {
+                if (!e.getKey().startsWith("cryptogram-copy-")) {
+                    continue;
+                }
+                try {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, e.getKey().replace("cryptogram-copy-", "backup-"));
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER);
+                    ApplicationLoader.applicationContext.getContentResolver().update(e.getValue(), values, null, null);
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                }
+            }
+            try {
+                // does nothing if something is left inside
+                new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Cryptogram").delete();
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
 
     private static void saveToPhone(int account, boolean wipe, Done<Copy> callback) {
         if (isSending(account)) {
@@ -361,7 +395,7 @@ final class Backups {
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
             values.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Cryptogram");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER);
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
             uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             Uri target = uri;
@@ -416,19 +450,19 @@ final class Backups {
         java.util.TreeMap<String, Uri> byDate = new java.util.TreeMap<>(java.util.Collections.reverseOrder());
         try (Cursor c = ApplicationLoader.applicationContext.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME},
-                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'cryptogram-copy-%'", null, null)) {
+                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'backup-%' OR " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'cryptogram-copy-%'", null, null)) {
             while (c != null && c.moveToNext()) {
                 String name = c.getString(1);
                 if (name != null && NAME.matcher(name).matches()) {
                     // date first, then the series
-                    byDate.put(name.substring(25) + name, ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
+                    byDate.put(name.substring(name.length() - DATE) + name, ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
                 }
             }
         } catch (Throwable e) {
             FileLog.e(e);
         }
         for (Map.Entry<String, Uri> e : byDate.entrySet()) {
-            result.put(e.getKey().substring(e.getKey().indexOf("cryptogram-copy-")), e.getValue());
+            result.put(e.getKey().substring(DATE), e.getValue());
         }
         return result;
     }
@@ -492,7 +526,7 @@ final class Backups {
             p.callback = callback;
             pending.put(copy.file.getName(), p);
             watch(account);
-            String caption = "Резервная копия Cryptogram. Открыть её можно только в Cryptogram и только с вашим паролем или кодом. Не удаляйте этот файл.";
+            String caption = "Резервная копия. Не удаляйте этот файл.";
             SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of(Media.outgoing(account, copy.file, copy.file.getName()), null,
                     copy.file.getPath(), user(account), null, null, caption, null, null, null, false, 0, 0, 0, null, null, false));
         });

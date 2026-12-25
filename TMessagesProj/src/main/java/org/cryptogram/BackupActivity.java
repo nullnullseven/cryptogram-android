@@ -116,7 +116,7 @@ public class BackupActivity extends UniversalFragment {
             items.add(UItem.asButton(ENABLE, "Включить резервную копию").accent());
         }
         items.add(UItem.asShadow("В копии только тексты открытых вами сообщений и ключи к фото и файлам, поэтому она маленькая. Сами файлы хранит Telegram в зашифрованном виде. "
-                + "Без вашего пароля (или кода) копию не открыть, восстановить его нельзя.\n\nНа телефоне она лежит в «Загрузки» → «Cryptogram». Перед сменой телефона перенесите на новый всю эту папку, а на случай потери держите её и на компьютере."));
+                + "Без вашего пароля (или кода) копию не открыть, восстановить его нельзя.\n\nНа телефоне она лежит в «Загрузки» → «Backup». Перед сменой телефона перенесите на новый всю эту папку, а на случай потери держите её и на компьютере."));
 
         items.add(UItem.asHeader("Восстановление"));
         items.add(UItem.asButton(RESTORE, "Вернуть переписку из копии"));
@@ -629,7 +629,7 @@ public class BackupActivity extends UniversalFragment {
 
     private String place() {
         int where = Backups.where(currentAccount);
-        return where == Backups.PHONE ? "в «Загрузки» → «Cryptogram»" : where == Backups.SAVED ? "в «Избранном»" : "в «Загрузки» → «Cryptogram» и в «Избранном»";
+        return where == Backups.PHONE ? "в «Загрузки» → «Backup»" : where == Backups.SAVED ? "в «Избранном»" : "в «Загрузки» → «Backup» и в «Избранном»";
     }
 
     private void chooseWhere() {
@@ -722,11 +722,11 @@ public class BackupActivity extends UniversalFragment {
                         return;
                     }
                     try {
-                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, "Отметьте все файлы cryptogram-copy", android.widget.Toast.LENGTH_LONG).show());
+                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, "Отметьте все файлы backup (или cryptogram-copy)", android.widget.Toast.LENGTH_LONG).show());
                         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         if (android.os.Build.VERSION.SDK_INT >= 26) {
                             intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
-                                    android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/Cryptogram"));
+                                    android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/Backup"));
                         }
                         startActivityForResult(intent, OPEN_REQUEST);
                     } catch (Exception e) {
