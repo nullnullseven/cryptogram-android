@@ -173,7 +173,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN);
+                return navigationBarHeight + (org.cryptogram.Extras.simpleLook() ? 0 : dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN));
             }
         };
 
@@ -365,6 +365,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public View createView(Context context) {
+        if (org.cryptogram.Extras.simpleLook()) {
+            initialFragmentPosition = getStartPosition(); // without the panel there is only the list of chats
+        }
         super.createView(context);
         tabletLayout = false;
 
@@ -463,6 +466,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         updateLayout();
         checkUnreadCount(false);
+        checkUi_tabsPosition();
+        checkUi_fadeView();
         return contentView;
     }
 
@@ -985,6 +990,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean canScrollInternal(MotionEvent ev, boolean forward) {
+        if (org.cryptogram.Extras.simpleLook()) {
+            return false;
+        }
         final BaseFragment fragment = getCurrentVisibleFragment();
         if (fragment instanceof TabFragmentDelegate) {
             final TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
@@ -1229,6 +1237,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    /** Cryptogram: the panel stays hidden in the simple look. */
+    private float tabsFactor() {
+        return org.cryptogram.Extras.simpleLook() ? 0f : animatorTabsVisible.getFloatValue();
+    }
+
     private void checkUi_fadeView() {
         if (viewPager == null || fadeView == null) {
             return;
@@ -1237,7 +1250,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float animatedPosition = viewPager.getPositionAnimated();
         final float isProfile = 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
         final float hide = 1f - AndroidUtilities.getNavigationBarThirdButtonsFactor(0, 1f, navigationBarHeight);
-        float alpha = (1f - isProfile * hide) * animatorTabsVisible.getFloatValue();
+        float alpha = (1f - isProfile * hide) * tabsFactor();
         if (tabletLayout) {
             alpha = 0.0f;
         }
@@ -1253,9 +1266,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int normalY = -(updateLayoutHeight);
         final int hiddenY = normalY + dp(40);
 
-        final float factor = animatorTabsVisible.getFloatValue();
+        final float factor = tabsFactor();
         final float scale = lerp(0.85f, 1f, factor);
 
+        tabsViewWrapper.setVisibility(org.cryptogram.Extras.simpleLook() ? View.GONE : View.VISIBLE); // it takes touches even when empty
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
         tabsView.setClickable(factor > 1);
         tabsView.setEnabled(factor > 1);
@@ -1278,6 +1292,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         @Override
         public void setTabsVisible(boolean visible) {
             animatorTabsVisible.setValue(visible, true);
+        }
+
+        @Override
+        public void openAccounts(View button) {
+            openAccountSelector(button);
         }
     }
 
@@ -1326,7 +1345,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean accountSwitchHintShown;
 
     private void showAccountChangeHint() {
-        if (accountSwitchHintShown) return;
+        if (accountSwitchHintShown || org.cryptogram.Extras.simpleLook()) return;
 
         if (accountSwitchHint == null && HintsController.Hint.AccountSwitchHint.show()) {
             AndroidUtilities.runOnUIThread(() -> {

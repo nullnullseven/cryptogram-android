@@ -217,6 +217,9 @@ public class LiteMode {
         if (!isBlurSupported()) {
             flag &= ~FLAG_CHAT_BLUR;
         }
+        if (org.cryptogram.Extras.simpleLook()) {
+            flag &= ~(FLAG_CHAT_BLUR | FLAG_LIQUID_GLASS);
+        }
         return (getValue() & preprocessFlag(flag)) > 0;
     }
 

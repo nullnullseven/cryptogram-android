@@ -44,6 +44,23 @@ public final class Extras {
         prefs().edit().putBoolean("show_stories", value).apply();
     }
 
+    private static volatile Boolean simpleLook;
+
+    /** No bottom panel, no glass and blur. Off with the spare passcode: there it has to be the usual Telegram. Called for every frame. */
+    public static boolean simpleLook() {
+        Boolean value = simpleLook;
+        if (value == null) {
+            simpleLook = value = prefs().getBoolean("simple_look", false);
+        }
+        return value && !Duress.isActive();
+    }
+
+    /** The screens have to be built again after it. */
+    public static void setSimpleLook(boolean value) {
+        simpleLook = value;
+        prefs().edit().putBoolean("simple_look", value).apply();
+    }
+
     /** Ask before opening any link, see {@link Links}. */
     public static boolean confirmLinks() {
         return prefs().getBoolean("confirm_links", true);

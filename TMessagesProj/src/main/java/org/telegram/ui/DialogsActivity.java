@@ -1114,7 +1114,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     blurredView.draw(canvas);
                 }
             }
-            if (!hasMainTabs && communityId == 0) {
+            if ((!hasMainTabs || org.cryptogram.Extras.simpleLook()) && communityId == 0) {
                 AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
             }
             wasDrawn = true;
@@ -2885,10 +2885,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         BirthdayController.getInstance(currentAccount).check();
-        additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
-        additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
+        checkTabsHeight();
 
         return true;
+    }
+
+    private void checkTabsHeight() {
+        final boolean panel = hasMainTabs && !org.cryptogram.Extras.simpleLook();
+        additionNavigationBarHeight = panel ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        additionFloatingButtonOffset = panel ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
     }
 
     public static void loadDialogs(AccountInstance accountInstance) {
@@ -3121,6 +3126,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public View createView(final Context context) {
+        checkTabsHeight();
         searching = false;
         searchWas = false;
         wasDrawn = false;
@@ -13679,7 +13685,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (getMessagesController().callsTabShown()) {
+        final boolean simpleLook = hasMainTabs && org.cryptogram.Extras.simpleLook();
+        if (simpleLook) {
+            if (mainTabsActivityController != null) {
+                // after this menu has closed
+                io.add(R.drawable.msg_addbot, getString(R.string.SettingsAccounts), () -> AndroidUtilities.runOnUIThread(() -> {
+                    if (getParentActivity() != null && fragmentView != null && !isPaused) {
+                        mainTabsActivityController.openAccounts(optionsItem);
+                    }
+                }, 200));
+            }
+            io.add(R.drawable.msg_openprofile, getString(R.string.MyProfile), () -> {
+                Bundle args = new Bundle();
+                args.putLong("user_id", getUserConfig().getClientUserId());
+                args.putBoolean("my_profile", true);
+                presentFragment(new ProfileActivity(args));
+            });
+        }
+        if (simpleLook || getMessagesController().callsTabShown()) {
             io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
                 presentFragment(new SettingsActivity());
             });
