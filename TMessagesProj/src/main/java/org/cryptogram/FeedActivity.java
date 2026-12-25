@@ -54,6 +54,17 @@ public class FeedActivity extends UniversalFragment {
         MessageObject message; // the first of an album
         CharSequence text;
         int count = 1;
+        boolean revealed;
+
+        /** The author's spoiler: a tap shows it. */
+        boolean hasSpoiler() {
+            return !revealed && message.messageOwner.media != null && message.messageOwner.media.spoiler;
+        }
+
+        /** Adult or paid: only Telegram itself, in the channel, decides whether to show it. Follows the user's Telegram settings. */
+        boolean isClosed() {
+            return message.isHiddenSensitive() || message.needDrawBluredPreview();
+        }
     }
 
     private final ArrayList<Long> queue = new ArrayList<>();
@@ -336,7 +347,13 @@ public class FeedActivity extends UniversalFragment {
                 update();
             }
         } else if (item.object instanceof Post) {
-            final MessageObject message = ((Post) item.object).message;
+            final Post post = (Post) item.object;
+            if (post.hasSpoiler() && !post.isClosed() && view instanceof Cell && ((Cell) view).isPicture(y)) {
+                post.revealed = true;
+                ((Cell) view).set(post);
+                return;
+            }
+            final MessageObject message = post.message;
             final Bundle args = new Bundle();
             args.putLong("chat_id", -message.getDialogId());
             args.putInt("message_id", message.getId());
@@ -408,8 +425,8 @@ public class FeedActivity extends UniversalFragment {
             time.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             time.setText(LocaleController.formatDateAudio(message.messageOwner.date, true));
 
-            final boolean hidden = message.hasMediaSpoilers() || message.isSensitive();
-            final boolean shown = !hidden && setPicture(message);
+            final boolean closed = post.isClosed(), spoiler = post.hasSpoiler();
+            final boolean shown = setPicture(message, closed || spoiler);
             picture.setVisibility(shown ? VISIBLE : GONE);
             if (!shown) {
                 picture.setImageDrawable(null);
@@ -417,8 +434,10 @@ public class FeedActivity extends UniversalFragment {
 
             final boolean media = !(MessageObject.getMedia(message.messageOwner) == null || MessageObject.getMedia(message.messageOwner) instanceof TLRPC.TL_messageMediaEmpty || message.isWebpage());
             String what = null;
-            if (hidden) {
-                what = "Картинка скрыта, откройте пост";
+            if (closed) {
+                what = "Скрыто Telegram, откройте пост";
+            } else if (spoiler) {
+                what = shown ? "Скрыто автором, нажмите на картинку" : "Скрыто автором, откройте пост";
             } else if (post.count > 1) {
                 what = "Альбом: " + post.count;
             } else if (message.isVideo()) {
@@ -436,8 +455,13 @@ public class FeedActivity extends UniversalFragment {
             text.setText(post.text == null ? "" : Emoji.replaceEmoji(post.text, text.getPaint().getFontMetricsInt(), false));
         }
 
+        /** The picture together with the line under it. */
+        boolean isPicture(float y) {
+            return picture.getVisibility() == VISIBLE && y >= picture.getTop() && y <= Math.max(picture.getBottom(), label.getBottom());
+        }
+
         /** Videos are never loaded, only their still picture; big photos follow the user's auto-download settings. */
-        private boolean setPicture(MessageObject message) {
+        private boolean setPicture(MessageObject message, boolean hidden) {
             if (message.photoThumbs == null || !(message.isPhoto() || message.isVideo() || message.isGif() || message.isWebpage())) {
                 return false;
             }
@@ -454,10 +478,16 @@ public class FeedActivity extends UniversalFragment {
             final int height = (int) (width * Math.max(0.4f, Math.min(1.2f, big.h / (float) big.w)));
             picture.getLayoutParams().height = height;
             picture.requestLayout();
+            final ColorDrawable empty = new ColorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+            if (hidden) {
+                // the tiny blurred thumbnail that comes with the post, nothing is loaded
+                picture.setImageDrawable(message.strippedThumb != null ? message.strippedThumb : empty);
+                return true;
+            }
             final String filter = (int) (width / AndroidUtilities.density) + "_" + (int) (height / AndroidUtilities.density);
             picture.setImage(ImageLocation.getForObject(big, message.photoThumbsObject), filter,
                     small == null || small == big ? null : ImageLocation.getForObject(small, message.photoThumbsObject), filter + "_b",
-                    new ColorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)), null, null, 0, message);
+                    empty, null, null, 0, message);
             return true;
         }
 
