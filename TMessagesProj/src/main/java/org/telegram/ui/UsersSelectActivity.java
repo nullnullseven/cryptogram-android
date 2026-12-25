@@ -110,6 +110,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
     AnimatedAvatarContainer animatedAvatarContainer;
 
     public boolean noChatTypes;
+    public String customTitle;
     public boolean allowSelf;
     public boolean allowBots;
     public boolean doNotNewChats;
@@ -461,7 +462,9 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         if (type == TYPE_FILTER || type == TYPE_PRIVATE) {
-            if (isInclude) {
+            if (customTitle != null) {
+                actionBar.setTitle(customTitle);
+            } else if (isInclude) {
                 actionBar.setTitle(getString(R.string.FilterAlwaysShow));
             } else {
                 actionBar.setTitle(getString(R.string.FilterNeverShow));

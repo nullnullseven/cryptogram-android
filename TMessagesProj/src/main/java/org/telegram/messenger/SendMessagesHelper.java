@@ -2244,7 +2244,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         long monoForumPeerId,
         MessageSuggestionParams suggestionParams
     ) {
-        if (messages == null || messages.isEmpty()) {
+        if (messages == null || messages.isEmpty() || org.cryptogram.Groups.interceptForward(currentAccount, messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate,
+                replyToTopMsg, payStars, monoForumPeerId != 0 || suggestionParams != null)) {
             return 0;
         }
         int sendResult = 0;
@@ -3056,7 +3057,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void editMessage(MessageObject messageObject, TLRPC.TL_inputPollAnswer pollToAddOptionMessageObject, TLRPC.TL_photo photo, VideoEditedInfo videoEditedInfo, TLRPC.TL_document document, String path, TLRPC.PhotoSize cover, HashMap<String, String> params, boolean retry, boolean hasMediaSpoilers, Object parentObject) {
-        if (messageObject == null) {
+        if (messageObject == null || org.cryptogram.Groups.refuseIfLocked(currentAccount, messageObject.getDialogId())) {
             return;
         }
         if (params == null) {
@@ -3589,7 +3590,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int editMessage(MessageObject messageObject, String message, boolean searchLinks, final BaseFragment fragment, ArrayList<TLRPC.MessageEntity> entities, int scheduleDate, int scheduleRepeatPeriod) {
-        if (fragment == null || fragment.getParentActivity() == null) {
+        if (fragment == null || fragment.getParentActivity() == null || org.cryptogram.Groups.refuseIfLocked(currentAccount, messageObject.getDialogId())) {
             return 0;
         }
 
@@ -4439,6 +4440,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        if (org.cryptogram.Groups.interceptSend(currentAccount, sendMessageParams)) {
+            return;
+        }
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
                 sendMessageParams.sendMessageChatArguments : SendMessageChatArguments.EMPTY;
         String message = sendMessageParams.message;

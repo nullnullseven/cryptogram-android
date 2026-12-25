@@ -1270,6 +1270,39 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         switchingAccount = false;
     }
 
+    /** Cryptogram: after the passcode mode has changed nothing opened before may stay on the screen. */
+    private void closeStaleScreens() {
+        if (!org.cryptogram.Duress.takeScreensStale() || !UserConfig.getInstance(currentAccount).isClientActivated()) {
+            return;
+        }
+        for (Dialog dialog : new ArrayList<>(visibleDialogs)) {
+            if (dialog != passcodeDialog) {
+                dialog.dismiss();
+            }
+        }
+        for (INavigationLayout sheet : new ArrayList<>(sheetFragmentsStack)) {
+            // hidden at once, otherwise the closing animation would show the old screen
+            sheet.getView().setVisibility(View.INVISIBLE);
+            if (sheet.getBottomSheet() != null) {
+                sheet.getBottomSheet().dismiss();
+            }
+        }
+        if (AndroidUtilities.isTablet()) {
+            if (layersActionBarLayout != null) {
+                layersActionBarLayout.removeAllFragments();
+                layersActionBarLayout.getView().setVisibility(View.GONE);
+            }
+            if (rightActionBarLayout != null) {
+                rightActionBarLayout.removeAllFragments();
+            }
+        }
+        actionBarLayout.removeAllFragments();
+        // shared by all chat lists: a shift left by the old list would push the new one down
+        DialogsActivity.viewOffset = 0;
+        actionBarLayout.addFragmentToStack(new MainTabsActivity(), INavigationLayout.FORCE_ATTACH_VIEW_AS_FIRST);
+        actionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+    }
+
     private void switchToAvailableAccountOrLogout() {
         int account = -1;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -1502,6 +1535,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         SharedConfig.isWaitingForPasscodeEnter = true;
         PasscodeView.PasscodeViewDelegate delegate = view -> {
             SharedConfig.isWaitingForPasscodeEnter = false;
+            closeStaleScreens();
             if (passcodeSaveIntent != null) {
                 handleIntent(passcodeSaveIntent, passcodeSaveIntentIsNew, passcodeSaveIntentIsRestore, true, null, false, true);
                 passcodeSaveIntent = null;
@@ -7259,6 +7293,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         checkFreeDiscSpace(0);
         MediaController.checkGallery();
         onPasscodeResume();
+        if (!SharedConfig.appLocked) {
+            closeStaleScreens();
+        }
         if (passcodeDialog == null || passcodeDialog.passcodeView.getVisibility() != View.VISIBLE) {
             actionBarLayout.onResume();
             if (AndroidUtilities.isTablet()) {

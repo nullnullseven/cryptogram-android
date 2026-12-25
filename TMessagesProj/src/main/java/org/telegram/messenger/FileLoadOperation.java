@@ -282,6 +282,8 @@ public class FileLoadOperation {
     private volatile boolean writingToFilePartsStream, closeFilePartsStreamOnWriteEnd;
 
     private boolean ungzip;
+    /** Cryptogram: what is downloaded is encrypted and must be opened at the end */
+    private org.cryptogram.Media.Doc sealed;
 
     private int currentType;
     public FilePathDatabase.PathData pathSaveData;
@@ -464,6 +466,11 @@ public class FileLoadOperation {
                 }
             }
             ungzip = "application/x-tgsticker".equals(documentLocation.mime_type) || "application/x-tgwallpattern".equals(documentLocation.mime_type);
+            sealed = org.cryptogram.Media.docOf(documentLocation);
+            if (sealed != null) {
+                ungzip = false;
+                supportsPreloading = false;
+            }
             totalBytesCount = documentLocation.size;
             if (key != null) {
                 int toAdd = 0;
@@ -1050,7 +1057,7 @@ public class FileLoadOperation {
             }
         }
         boolean finalFileExist = cacheFileFinalReady = cacheFileFinal.exists();
-        if (finalFileExist && (parentObject instanceof TLRPC.TL_theme || (totalBytesCount != 0 && !ungzip && totalBytesCount != cacheFileFinal.length())) && !delegate.isLocallyCreatedFile(cacheFileFinal.toString())) {
+        if (finalFileExist && (parentObject instanceof TLRPC.TL_theme || (totalBytesCount != 0 && !ungzip && sealed == null && totalBytesCount != cacheFileFinal.length())) && !delegate.isLocallyCreatedFile(cacheFileFinal.toString())) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("debug_loading: delete existing file cause file size mismatch " + cacheFileFinal.getName() + " totalSize=" + totalBytesCount + " existingFileSize=" + cacheFileFinal.length());
             }
@@ -1628,6 +1635,16 @@ public class FileLoadOperation {
                     cacheFilePreloadFinal.delete();
                 }
                 File cacheFileTempLocal = cacheFileTempFinal;
+                if (sealed != null && cacheFileTempLocal != null) {
+                    final boolean opened = org.cryptogram.Media.open(sealed, cacheFileTempLocal);
+                    cacheFileTempLocal.delete();
+                    cacheFileTempLocal = null;
+                    if (!opened) {
+                        Utilities.stageQueue.postRunnable(() -> onFail(false, 0));
+                        return;
+                    }
+                    cacheFileFinalReady = true;
+                }
                 if (cacheFileTempLocal != null) {
                     if (ungzip) {
                         try {

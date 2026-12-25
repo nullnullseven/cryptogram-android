@@ -1111,7 +1111,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 onPasscodeError();
                 return;
             }
-            if (!SharedConfig.checkPasscode(password)) {
+            if (!(isAppLock() ? org.cryptogram.Duress.unlock(password) : org.cryptogram.Duress.confirm(password))) {
                 SharedConfig.increaseBadPasscodeTries();
                 if (SharedConfig.passcodeRetryInMs > 0) {
                     checkRetryTextView();
@@ -1430,6 +1430,10 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
     }
 
     protected boolean hasFingerprint() {
+        if (org.cryptogram.Duress.isConfigured()) {
+            // a finger cannot tell which of the two passcodes is meant
+            return false;
+        }
         Activity parentActivity = AndroidUtilities.findActivity(getContext());
         if (Build.VERSION.SDK_INT >= 23 && parentActivity != null && SharedConfig.useFingerprintLock) {
             try {

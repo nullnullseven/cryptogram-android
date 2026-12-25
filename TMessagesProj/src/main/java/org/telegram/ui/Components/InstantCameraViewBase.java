@@ -27,6 +27,11 @@ public abstract class InstantCameraViewBase extends FrameLayout {
         int getClassGuid();
         long getDialogId();
 
+        /** The video must not be uploaded while it is being recorded: it has to be encrypted first. */
+        default boolean isEncryptedGroup() {
+            return false;
+        }
+
         default boolean isSecretChat() {
             return false;
         }

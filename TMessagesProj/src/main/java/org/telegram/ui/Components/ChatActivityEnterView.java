@@ -8711,6 +8711,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void openAiEditor() {
+        if (parentFragment != null && org.cryptogram.Groups.refuseAi(currentAccount, parentFragment.getDialogId())) return;
         MessagesController.getGlobalMainSettings().edit().putInt("aihintshown", 3).apply();
         MessagesController.getInstance(currentAccount).getTonesController().load();
         final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
@@ -8746,6 +8747,7 @@ public class ChatActivityEnterView extends FrameLayout implements
      *  AI button (also for All Styles on the Enhance island, which used to get a sheet without Send / Always) */
     private void openAiEditorFor(CharSequence src, Utilities.Callback<CharSequence> onUse) {
         if (messageEditText == null) return;
+        if (parentFragment != null && org.cryptogram.Groups.refuseAi(currentAccount, parentFragment.getDialogId())) return;
         final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
         final boolean wasAuto = AiAlways.get(currentAccount, aiDialogId()) != null; // [AI-REWRITE-MENU]
         final AIEditorAlert sheet = new AIEditorAlert(getContext(), resourcesProvider);
@@ -11247,6 +11249,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (overrideHint != null) {
             messageEditText.setHintText(overrideHint, animated);
             messageEditText.setHintText2(overrideHint2, animated);
+            return;
+        }
+        if (parentFragment != null && parentFragment.getChatMode() == 0 && sendPlainEnabled && !isEditingMessage() && org.cryptogram.Groups.isLocked(currentAccount, parentFragment.getDialogId())) {
+            messageEditText.setEnabled(true);
+            messageEditText.setHintText("Зашифрованное сообщение", animated);
+            messageEditText.setHintText2(null, animated);
+            updateSendButtonPaid();
             return;
         }
         if (!sendPlainEnabled && !isEditingMessage()) {

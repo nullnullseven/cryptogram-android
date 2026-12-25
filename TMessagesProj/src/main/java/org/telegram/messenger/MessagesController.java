@@ -4950,6 +4950,9 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chat == null) {
             return;
         }
+        if (chat.migrated_to != null) {
+            org.cryptogram.Groups.onMigrated(currentAccount, chat);
+        }
         TLRPC.Chat oldChat = chats.get(chat.id);
         if (oldChat == chat) {
             return;
@@ -7772,7 +7775,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public ArrayList<TLRPC.Dialog> getAllDialogs() {
-        return allDialogs;
+        return org.cryptogram.Duress.visible(currentAccount, allDialogs);
+    }
+
+    public void addToAllDialogs(TLRPC.Dialog dialog) {
+        allDialogs.add(dialog);
     }
 
     public void putDialogsEndReachedAfterRegistration() {
@@ -7793,7 +7800,14 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean hasHiddenArchive() {
-        return SharedConfig.archiveHidden && dialogs_dict.get(DialogObject.makeFolderDialogId(1)) != null;
+        return SharedConfig.archiveHidden && hasArchiveRow();
+    }
+
+    /** Cryptogram: with the second passcode the archive may be known but not present in the list. */
+    private volatile boolean archiveRowRemoved;
+
+    public boolean hasArchiveRow() {
+        return !archiveRowRemoved && dialogs_dict.get(DialogObject.makeFolderDialogId(1)) != null;
     }
 
 
@@ -20469,7 +20483,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void maybeSaveFilterCache(DialogFilter filter, ArrayList<TLRPC.Dialog> dialogs) {
-        if (!filterCachePreloaded || filter == null || filter.isDefault() || dialogs == null || dialogs.isEmpty()) {
+        if (org.cryptogram.Duress.isActive() || !filterCachePreloaded || filter == null || filter.isDefault() || dialogs == null || dialogs.isEmpty()) {
             return;
         }
         int limit = Math.min(50, dialogs.size());
@@ -20675,6 +20689,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 for (int a = 0, N = allDialogs.size(); a < N; a++) {
                     final TLRPC.Dialog d = allDialogs.get(a);
+                    if (org.cryptogram.Duress.hides(currentAccount, d.id)) {
+                        continue;
+                    }
                     final boolean isCommunity = d instanceof TLRPC.TL_dialogCommunity;
                     if (d instanceof TLRPC.TL_dialog || isCommunity) {
                         long dialogId = d.id;
@@ -20717,6 +20734,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         for (int a = 0, N = allDialogs.size(); a < N; a++) {
             TLRPC.Dialog d = allDialogs.get(a);
+            if (org.cryptogram.Duress.hides(currentAccount, d.id)) {
+                continue;
+            }
             if (d instanceof TLRPC.TL_dialog) {
                 ArrayList<MessageObject> messageObjects = dialogMessage.get(d.id);
                 if (messageObjects != null) {
@@ -20757,6 +20777,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (chatsDict != null) {
                             TLRPC.Chat chat = chatsDict.get(-d.id);
                             if (chat != null && chat.migrated_to != null) {
+                                org.cryptogram.Duress.onMigrated(currentAccount, chat);
                                 allDialogs.remove(a);
                                 a--;
                                 N--;
@@ -20847,6 +20868,11 @@ public class MessagesController extends BaseController implements NotificationCe
         }
 
         hasArchivedChats = dialogsByFolder.get(1, null) != null;
+        archiveRowRemoved = org.cryptogram.Duress.isActive() && !hasArchivedChats;
+        if (archiveRowRemoved && dialogsByFolder.get(0) != null) {
+            // an archive row with nothing inside would give the hidden chats away
+            dialogsByFolder.get(0).removeIf(d -> d instanceof TLRPC.TL_dialogFolder);
+        }
 
         for (int b = 0; b < selectedDialogFilter.length; b++) {
             final DialogFilter filter = selectedDialogFilter[b];

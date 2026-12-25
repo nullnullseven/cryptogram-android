@@ -8150,6 +8150,21 @@ public class MediaDataController extends BaseController {
             }
         }
 
+        if (org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
+            // kept in memory only: neither the cloud nor the settings file may see an unencrypted draft
+            if (threads == null) {
+                drafts.put(dialogId, threads = new LongSparseArray<>());
+            }
+            if (draftMessage instanceof TLRPC.TL_draftMessageEmpty) {
+                threads.remove(threadId);
+            } else {
+                threads.put(threadId, draftMessage);
+            }
+            getMessagesController().sortDialogs(null);
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+            return;
+        }
+
         saveDraft(dialogId, threadId, draftMessage, replyToMessage, false);
 
         if (threadId == 0 || ChatObject.isForum(chat) || ChatObject.isMonoForum(chat)) {

@@ -136,6 +136,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private int passcodeSetStep = 0;
     private String firstPassword;
 
+    /** Cryptogram: the setup screen is creating the second passcode, not the main one. */
+    private boolean duressSetup;
+    private int duressPasscodeRow = -1;
+    private int duressChatsRow = -1;
+    private int duressInfoRow = -1;
+
     private int utyanRow;
     private int hintRow;
 
@@ -174,6 +180,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     public PasscodeActivity(@PasscodeActivityType int type) {
         super();
         this.type = type;
+    }
+
+    private static PasscodeActivity createDuressSetup() {
+        PasscodeActivity activity = new PasscodeActivity(TYPE_SETUP_CODE);
+        activity.duressSetup = true;
+        // the lock screen shows one kind of input, so both passcodes have to be of the same kind
+        activity.currentPasswordType = SharedConfig.passcodeType;
+        return activity;
     }
 
     @Override
@@ -314,6 +328,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                                 .setPositiveButton(LocaleController.getString(R.string.DisablePasscodeTurnOff), (dialog, which) -> {
                                     SharedConfig.passcodeHash = "";
+                                    org.cryptogram.Duress.removePasscode();
                                     SharedConfig.appLocked = false;
                                     SharedConfig.saveConfig();
                                     getMediaDataController().buildShortcuts();
@@ -332,7 +347,31 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         alertDialog.show();
                         ThemeBind.textColor((TextView)alertDialog.getButton(Dialog.BUTTON_POSITIVE), Theme.key_text_RedBold);
                     } else if (position == changePasscodeRow) {
-                        presentFragment(new PasscodeActivity(TYPE_SETUP_CODE));
+                        // in the hidden mode "change passcode" quietly changes the passcode that was entered
+                        presentFragment(org.cryptogram.Duress.isActive() ? createDuressSetup() : new PasscodeActivity(TYPE_SETUP_CODE));
+                    } else if (position == duressPasscodeRow) {
+                        if (!org.cryptogram.Duress.isConfigured()) {
+                            presentFragment(createDuressSetup());
+                        } else {
+                            showDialog(new AlertDialog.Builder(getParentActivity())
+                                    .setTitle("Запасной код")
+                                    .setMessage("Изменить запасной код или отключить его? Список скрытых чатов сохранится.")
+                                    .setPositiveButton("Изменить", (dialog, which) -> presentFragment(createDuressSetup()))
+                                    .setNegativeButton("Отключить", (dialog, which) -> {
+                                        org.cryptogram.Duress.removePasscode();
+                                        updateRows();
+                                        listAdapter.notifyDataSetChanged();
+                                    })
+                                    .setNeutralButton(LocaleController.getString(R.string.Cancel), null)
+                                    .create());
+                        }
+                    } else if (position == duressChatsRow) {
+                        UsersSelectActivity select = new UsersSelectActivity(true, org.cryptogram.Duress.getHidden(currentAccount), 0);
+                        select.noChatTypes = true;
+                        select.allowSelf = false;
+                        select.customTitle = "Скрытые чаты";
+                        select.setDelegate((ids, flags) -> org.cryptogram.Duress.setHidden(currentAccount, ids));
+                        presentFragment(select);
                     } else if (position == autoLockRow) {
                         if (getParentActivity() == null) {
                             return;
@@ -426,7 +465,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     ActionBarMenu menu = actionBar.createMenu();
 
                     ActionBarMenuSubItem switchItem;
-                    if (type == TYPE_SETUP_CODE) {
+                    if (type == TYPE_SETUP_CODE && !duressSetup) {
                         otherItem = menu.addItem(0, R.drawable.ic_ab_other);
                         switchItem = otherItem.addSubItem(ID_SWITCH_TYPE, R.drawable.msg_permissions, LocaleController.getString(R.string.PasscodeSwitchToPassword));
                     } else switchItem = null;
@@ -476,7 +515,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
                 titleTextView.setTypeface(AndroidUtilities.bold());
                 if (type == TYPE_SETUP_CODE) {
-                    if (!SharedConfig.passcodeHash.isEmpty()) {
+                    if (duressSetup && !org.cryptogram.Duress.isActive()) {
+                        titleTextView.setText("Запасной код");
+                    } else if (!SharedConfig.passcodeHash.isEmpty()) {
                         titleTextView.setText(LocaleController.getString(R.string.EnterNewPasscode));
                     } else {
                         titleTextView.setText(LocaleController.getString(R.string.CreatePasscode));
@@ -884,7 +925,17 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         captureHeaderRow = rowCount++;
         captureRow = rowCount++;
         captureDetailRow = rowCount++;
-        disablePasscodeRow = rowCount++;
+        duressPasscodeRow = -1;
+        duressChatsRow = -1;
+        duressInfoRow = -1;
+        disablePasscodeRow = -1;
+        if (!org.cryptogram.Duress.isActive()) {
+            duressPasscodeRow = rowCount++;
+            duressChatsRow = rowCount++;
+            duressInfoRow = rowCount++;
+            // hidden in the second mode: turning the lock off there would leave no way back to the hidden chats
+            disablePasscodeRow = rowCount++;
+        }
     }
 
     @Override
@@ -990,7 +1041,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         }
         String password = isPinCode() ? codeFieldContainer.getCode() : passwordEditText.getText().toString();
         if (type == TYPE_SETUP_CODE) {
-            if (!firstPassword.equals(password)) {
+            if (!firstPassword.equals(password) || (duressSetup ? SharedConfig.checkPasscode(password) : org.cryptogram.Duress.matches(password))) {
                 AndroidUtilities.updateViewVisibilityAnimated(passcodesDoNotMatchTextView, true);
                 for (CodeNumberField f : codeFieldContainer.codeField) {
                     f.setText("");
@@ -1010,7 +1061,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
 
             boolean isFirst = SharedConfig.passcodeHash.isEmpty();
-            try {
+            if (duressSetup) {
+                org.cryptogram.Duress.setPasscode(password);
+            } else try {
                 SharedConfig.passcodeSalt = new byte[16];
                 Utilities.random.nextBytes(SharedConfig.passcodeSalt);
                 byte[] passcodeBytes = firstPassword.getBytes(StandardCharsets.UTF_8);
@@ -1022,9 +1075,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            SharedConfig.allowScreenCapture = true;
-            SharedConfig.passcodeType = currentPasswordType;
-            SharedConfig.saveConfig();
+            if (!duressSetup) {
+                if (org.cryptogram.Duress.isConfigured() && SharedConfig.passcodeType != currentPasswordType) {
+                    org.cryptogram.Duress.removePasscode();
+                    Toast.makeText(getParentActivity(), "Тип кода изменился: задайте запасной код заново", Toast.LENGTH_LONG).show();
+                }
+                SharedConfig.allowScreenCapture = true;
+                SharedConfig.passcodeType = currentPasswordType;
+                SharedConfig.saveConfig();
+            }
 
             passwordEditText.clearFocus();
             AndroidUtilities.hideKeyboard(passwordEditText);
@@ -1062,7 +1121,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 onPasscodeError();
                 return;
             }
-            if (!SharedConfig.checkPasscode(password)) {
+            if (!org.cryptogram.Duress.confirm(password)) {
                 SharedConfig.increaseBadPasscodeTries();
                 passwordEditText.setText("");
                 for (CodeNumberField f : codeFieldContainer.codeField) {
@@ -1155,7 +1214,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == fingerprintRow || position == autoLockRow || position == captureRow ||
+            return position == duressPasscodeRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == captureRow ||
                     position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
         }
 
@@ -1231,6 +1290,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
+                    } else if (position == duressPasscodeRow || position == duressChatsRow) {
+                        if (position == duressPasscodeRow) {
+                            textCell.setTextAndValue("Запасной код", org.cryptogram.Duress.isConfigured() ? "Вкл." : "Выкл.", true);
+                        } else {
+                            textCell.setTextAndValue("Скрытые чаты", Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), false);
+                        }
+                        textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
+                        ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     } else if (position == disablePasscodeRow) {
                         textCell.setText(LocaleController.getString(R.string.DisablePasscode), false);
                         textCell.setTag(Theme.key_text_RedBold);
@@ -1256,7 +1323,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 }
                 case VIEW_TYPE_INFO: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == hintRow) {
+                    if (position == duressInfoRow) {
+                        cell.setText("Если открыть приложение запасным кодом, выбранные чаты исчезнут. Чтобы вернуть их, заблокируйте приложение и введите обычный код. Пока запасной код включён, вход по отпечатку не работает. Список чатов свой у каждого аккаунта.");
+                        cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+                    } else if (position == hintRow) {
                         cell.setText(LocaleController.getString(R.string.PasscodeScreenHint));
                         cell.setBackground(null);
                         cell.getTextView().setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1279,9 +1349,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         public int getItemViewType(int position) {
             if (position == fingerprintRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
                 return VIEW_TYPE_CHECK;
-            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow) {
+            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow) {
                 return VIEW_TYPE_SETTING;
-            } else if (position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
+            } else if (position == duressInfoRow || position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
                 return VIEW_TYPE_INFO;
             } else if (position == captureHeaderRow || position == walletHeaderRow) {
                 return VIEW_TYPE_HEADER;

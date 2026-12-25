@@ -144,6 +144,12 @@ public class RichMediaUploader implements NotificationCenter.NotificationCenterD
 
     private void beginUpload(String filePath) {
         if (cancelled || finished) return;
+        if (org.cryptogram.Groups.encryptedChatOpen()) {
+            // would go to the server unencrypted while the text is still being written
+            finished = true;
+            if (listener != null) listener.onError();
+            return;
+        }
         uploadPath = filePath;
         NotificationCenter nc = NotificationCenter.getInstance(currentAccount);
         nc.addObserver(this, NotificationCenter.fileUploaded);

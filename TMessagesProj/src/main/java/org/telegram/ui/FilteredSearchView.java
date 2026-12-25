@@ -737,6 +737,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     }
                     totalCount = res.count;
                     currentDataQuery = finalQuery;
+                    org.cryptogram.Duress.removeHiddenMessages(currentAccount, messageObjects);
                     int n = messageObjects.size();
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = messageObjects.get(i);

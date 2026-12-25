@@ -66,8 +66,11 @@ final class TelegramRoundVideoUpload implements
     private final boolean encrypted;
     private final Map<Long, Generation> generations = new HashMap<>();
     private boolean released;
+    /** nothing is uploaded, only the finished file is reported */
+    private final boolean localOnly;
 
-    TelegramRoundVideoUpload(int currentAccount, boolean encrypted) {
+    TelegramRoundVideoUpload(int currentAccount, boolean encrypted, boolean localOnly) {
+        this.localOnly = localOnly;
         this.currentAccount = currentAccount;
         this.encrypted = encrypted;
         NotificationCenter.getInstance(currentAccount).addObserver(
@@ -90,7 +93,7 @@ final class TelegramRoundVideoUpload implements
             long length
     ) {
         Generation generation = generations.get(outputId);
-        if (released || generation == null || generation.invalidated) return;
+        if (released || localOnly || generation == null || generation.invalidated) return;
         startUpload(generation);
         generation.availableSize = Math.max(generation.availableSize, offset + length);
         FileLoader.getInstance(currentAccount).checkUploadNewDataAvailable(
@@ -126,7 +129,7 @@ final class TelegramRoundVideoUpload implements
             boolean hasAudio
     ) {
         Generation generation = generations.get(outputId);
-        if (released || generation == null || generation.invalidated) return;
+        if (released || localOnly || generation == null || generation.invalidated) return;
         startUpload(generation);
         generation.availableSize = Math.max(generation.availableSize, finalSize);
         generation.finalSize = finalSize;

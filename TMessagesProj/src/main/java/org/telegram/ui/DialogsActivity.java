@@ -3607,7 +3607,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
-                    return getMessagesController().getDialogFilters().get(tabId).unreadCount;
+                    return org.cryptogram.Duress.isActive() ? 0 : getMessagesController().getDialogFilters().get(tabId).unreadCount;
                 }
 
                 @Override
@@ -13736,6 +13736,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         statusBarHeight = systemInsets.top;
+        if (navigationBarHeight != systemInsets.bottom && viewPages != null) {
+            // the space under the last chat is computed while measuring
+            for (ViewPage page : viewPages) {
+                if (page != null && page.listView != null) {
+                    page.listView.requestLayout();
+                }
+            }
+        }
         navigationBarHeight = systemInsets.bottom;
         final int imeInsetHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         if (this.imeInsetHeight != imeInsetHeight) {

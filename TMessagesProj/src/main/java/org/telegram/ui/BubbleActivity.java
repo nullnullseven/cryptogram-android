@@ -129,6 +129,10 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
         SharedConfig.isWaitingForPasscodeEnter = true;
         passcodeView.setDelegate(view -> {
             SharedConfig.isWaitingForPasscodeEnter = false;
+            if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+                finish();
+                return;
+            }
             if (passcodeSaveIntent != null) {
                 handleIntent(passcodeSaveIntent, passcodeSaveIntentIsNew, passcodeSaveIntentIsRestore, true, passcodeSaveIntentAccount, passcodeSaveIntentState);
                 passcodeSaveIntent = null;
@@ -166,6 +170,10 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
             } else {
                 dialogId = -chatId;
                 args.putLong("chat_id", chatId);
+            }
+            if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+                finish();
+                return false;
             }
             chatActivity = new ChatActivity(args);
             chatActivity.setInBubbleMode(true);

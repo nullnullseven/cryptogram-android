@@ -1687,6 +1687,9 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_options = -2;
     private final static int clear_history = 15;
     private final static int delete_chat = 16;
+    private final static int cryptogram_test = 9001;
+    private final static int cryptogram_lock = 9002;
+    private final static int cryptogram_backup = 9003;
     private final static int share_contact = 17;
     private final static int mute = 18;
     private final static int report = 21;
@@ -2293,7 +2296,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if (!loading) {
                 if (mentionContainer != null) {
-                    mentionContainer.getAdapter().setNeedBotContext(true);
+                    mentionContainer.getAdapter().setNeedBotContext(!org.cryptogram.Groups.isLocked(currentAccount, dialog_id));
                 }
                 if (editingMessageObject != null) {
                     AndroidUtilities.runOnUIThread(() -> hideFieldPanel(true), 30);
@@ -3943,6 +3946,19 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     }
                     showDialog(AlertsCreator.createTTLAlert(getParentActivity(), currentEncryptedChat, themeDelegate).create());
+                } else if (id == cryptogram_lock) {
+                    org.cryptogram.Groups.onLockClick(ChatActivity.this);
+                } else if (id == cryptogram_backup) {
+                    presentFragment(new org.cryptogram.BackupActivity());
+                } else if (id == cryptogram_test) {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    AlertDialog.Builder cryptogramDialog = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+                    cryptogramDialog.setTitle("Криптограм");
+                    cryptogramDialog.setMessage(org.cryptogram.CryptoSelfTest.run());
+                    cryptogramDialog.setPositiveButton(LocaleController.getString(R.string.OK), null);
+                    showDialog(cryptogramDialog.create());
                 } else if (id == clear_history || id == delete_chat || id == auto_delete_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4370,6 +4386,9 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
+            if (chatMode == 0 && currentChat != null && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
+                menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id)).setContentDescription(org.cryptogram.Groups.isLocked(currentAccount, dialog_id) ? "Шифрование включено" : "Шифрование выключено");
+            }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4489,6 +4508,12 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            if (currentUser != null && currentEncryptedChat == null && !currentUser.bot) {
+                headerItem.lazilyAddSubItem(cryptogram_test, R.drawable.msg_secret, "Проверка шифрования");
+            }
+            if (chatMode == 0 && org.cryptogram.Groups.isLocked(currentAccount, dialog_id) && !org.cryptogram.Duress.isActive()) {
+                headerItem.lazilyAddSubItem(cryptogram_backup, R.drawable.msg_secret, "Копия и очистка");
+            }
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
             }
@@ -7459,7 +7484,7 @@ public class ChatActivity extends BaseFragment implements
         mentionContainer.getAdapter().setParentFragment(this);
         mentionContainer.getAdapter().setChatInfo(chatInfo);
         mentionContainer.getAdapter().setNeedUsernames(currentChat != null);
-        mentionContainer.getAdapter().setNeedBotContext(true);
+        mentionContainer.getAdapter().setNeedBotContext(!org.cryptogram.Groups.isLocked(currentAccount, dialog_id));
         mentionContainer.getAdapter().setBotsCount(currentChat != null ? botsCount : 1);
         mentionContainer.getListView().setOnItemClickListener(mentionsOnItemClickListener = (view, position) -> {
             if (position == 0 || mentionContainer.getAdapter().isBannedInline()) {
@@ -7477,6 +7502,7 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (object instanceof QuickRepliesController.QuickReply) {
+                if (org.cryptogram.Groups.refuseIfLocked(currentAccount, dialog_id)) return;
                 if (!getUserConfig().isPremium()) {
                     showDialog(new PremiumFeatureBottomSheet(this, getContext(), currentAccount, true, PremiumPreviewFragment.PREMIUM_FEATURE_BUSINESS_QUICK_REPLIES, false, null));
                     return;
@@ -14887,6 +14913,10 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void searchLinks(final CharSequence charSequence, final boolean force) {
+        if (org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+            // a link preview is made by Telegram from the text being typed
+            return;
+        }
         if (currentEncryptedChat != null && getMessagesController().secretWebpagePreview == 0 || editingMessageObject != null && (!editingMessageObject.isWebpage() || editingMessageObject.messageOwner.media.webpage instanceof TLRPC.TL_webPagePending)) {
             return;
         }
@@ -35773,6 +35803,7 @@ public class ChatActivity extends BaseFragment implements
             }
             case OPTION_EDIT_TODO:
             case OPTION_ADD_TO_TODO: {
+                if (org.cryptogram.Groups.refuseIfLocked(currentAccount, dialog_id)) break;
                 if (!getUserConfig().isPremium()) {
                     showDialog(new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_TODO, false));
                 } else {
@@ -37116,6 +37147,10 @@ public class ChatActivity extends BaseFragment implements
 
     public boolean isEditingMessageMedia() {
         return chatAttachAlert != null && chatAttachAlert.getEditingMessageObject() != null;
+    }
+
+    public boolean isEncryptedGroup() {
+        return org.cryptogram.Groups.isLocked(currentAccount, dialog_id);
     }
 
     public boolean isSecretChat() {

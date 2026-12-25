@@ -768,7 +768,7 @@ public class QuickRepliesController {
     }
 
     public void sendQuickReplyTo(long dialogId, QuickRepliesController.QuickReply reply) {
-        if (reply == null) return;
+        if (reply == null || org.cryptogram.Groups.refuseIfLocked(currentAccount, dialogId)) return;
 
         TLRPC.TL_messages_sendQuickReplyMessages req = new TLRPC.TL_messages_sendQuickReplyMessages();
         req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);

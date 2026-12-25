@@ -97,7 +97,7 @@ public class DictationAi {
 
     public void apply(Style style, String text, Result result) {
         cancel();
-        if (!style.enhance && style.tone == null && !style.proofread && style.translateLang == null) {
+        if (org.cryptogram.Groups.encryptedChatOpen() || !style.enhance && style.tone == null && !style.proofread && style.translateLang == null) {
             AndroidUtilities.runOnUIThread(() -> result.done(null, null));
             return;
         }

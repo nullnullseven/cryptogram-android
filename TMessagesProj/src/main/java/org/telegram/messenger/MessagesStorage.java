@@ -173,11 +173,11 @@ public class MessagesStorage extends BaseController {
     }
 
     public int getMainUnreadCount() {
-        return mainUnreadCount;
+        return org.cryptogram.Duress.isActive() ? 0 : mainUnreadCount;
     }
 
     public int getArchiveUnreadCount() {
-        return archiveUnreadCount;
+        return org.cryptogram.Duress.isActive() ? 0 : archiveUnreadCount;
     }
 
     public void setLastPtsValue(int value) {
@@ -5212,6 +5212,9 @@ public class MessagesStorage extends BaseController {
                     if (lastMid != 0) {
                         return;
                     }
+                }
+                if (messagesOnly != 2) {
+                    org.cryptogram.Groups.onDeleting(currentAccount, database, did, null);
                 }
                 if (DialogObject.isEncryptedDialog(did) || messagesOnly == 2) {
                     cursor = database.queryFinalized("SELECT data FROM messages_v2 WHERE uid = " + did);
@@ -11021,6 +11024,10 @@ public class MessagesStorage extends BaseController {
         return result[0] != null ? result : null;
     }
 
+    public void updateWidgetsOf(ArrayList<Long> dids) {
+        storageQueue.postRunnable(() -> updateWidgets(dids));
+    }
+
     private void updateWidgets(long did) {
         ArrayList<Long> dids = new ArrayList<>();
         dids.add(did);
@@ -11105,7 +11112,7 @@ public class MessagesStorage extends BaseController {
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT did FROM shortcut_widget WHERE id = %d ORDER BY ord ASC", widgetId));
                 while (cursor.next()) {
                     long id = cursor.longValue(0);
-                    if (id == -1) {
+                    if (id == -1 || org.cryptogram.Duress.hides(currentAccount, id)) {
                         continue;
                     }
                     dids.add(id);
@@ -11190,7 +11197,7 @@ public class MessagesStorage extends BaseController {
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT did FROM shortcut_widget WHERE id = %d ORDER BY ord ASC", widgetId));
                 while (cursor.next()) {
                     long id = cursor.longValue(0);
-                    if (id == -1) {
+                    if (id == -1 || org.cryptogram.Duress.hides(currentAccount, id)) {
                         continue;
                     }
                     dids.add(id);
@@ -11206,6 +11213,9 @@ public class MessagesStorage extends BaseController {
                     cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT did FROM chat_hints WHERE type = 0 ORDER BY rating DESC LIMIT 4");
                     while (cursor.next()) {
                         long dialogId = cursor.longValue(0);
+                        if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+                            continue;
+                        }
                         dids.add(dialogId);
                         if (DialogObject.isUserDialog(dialogId)) {
                             usersToLoad.add(dialogId);
@@ -15465,6 +15475,9 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {
+        if (mode == 0) {
+            org.cryptogram.Groups.onDeleting(currentAccount, database, dialogId, "mid IN(" + TextUtils.join(",", messages) + ")");
+        }
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -16277,6 +16290,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private ArrayList<Long> markMessagesAsDeletedInternal(long channelId, int mid, boolean deleteFiles) {
+        org.cryptogram.Groups.onDeleting(currentAccount, database, -channelId, "mid <= " + mid);
         SQLiteCursor cursor = null;
         SQLitePreparedStatement state = null;
         try {
@@ -19666,7 +19680,7 @@ public class MessagesStorage extends BaseController {
             ArrayList<DialogsSearchAdapter.DialogSearchResult> searchResults = new ArrayList<>(resultCount);
             for (int a = 0; a < dialogsResult.size(); a++) {
                 DialogsSearchAdapter.DialogSearchResult dialogSearchResult = dialogsResult.valueAt(a);
-                if (dialogSearchResult.object != null && dialogSearchResult.name != null) {
+                if (dialogSearchResult.object != null && dialogSearchResult.name != null && !org.cryptogram.Duress.hidesObject(currentAccount, dialogSearchResult.object)) {
                     searchResults.add(dialogSearchResult);
                 }
             }
@@ -19690,7 +19704,7 @@ public class MessagesStorage extends BaseController {
                 cursor = getDatabase().queryFinalized("SELECT u.data, u.status, u.name, u.uid FROM contacts as c CROSS JOIN users as u ON u.uid = c.uid");
                 while (cursor.next()) {
                     long uid = cursor.longValue(3);
-                    if (dialogsResult.indexOfKey(uid) >= 0) {
+                    if (dialogsResult.indexOfKey(uid) >= 0 || org.cryptogram.Duress.hides(currentAccount, uid)) {
                         continue;
                     }
                     String name = cursor.stringValue(2);

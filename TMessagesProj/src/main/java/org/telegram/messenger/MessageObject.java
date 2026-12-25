@@ -2020,7 +2020,7 @@ public class MessageObject {
         currentAccount = accountNum;
         localName = name;
         localUserName = userName;
-        messageText = formattedMessage;
+        messageText = org.cryptogram.Groups.cleanPush(formattedMessage);
         messageOwner = message;
         localChannel = isChannel;
         localSupergroup = supergroup;
@@ -2076,7 +2076,7 @@ public class MessageObject {
         this.searchType = searchType;
 
         currentAccount = accountNum;
-        messageOwner = message;
+        messageOwner = message = org.cryptogram.Media.wrap(accountNum, message);
         replyMessageObject = replyToMessage;
         eventId = eid;
         wasUnread = !messageOwner.out && messageOwner.unread;
@@ -3892,7 +3892,7 @@ public class MessageObject {
             if (type == TYPE_ARTICLE) {
                 generateLayout(null);
             } else {
-                applyNewText(messageOwner.message);
+                applyNewText(shownMessage());
                 generateCaption();
             }
             return replyUpdated || true;
@@ -3915,7 +3915,7 @@ public class MessageObject {
             final boolean wasTranslated = translated || summarized;
             translated = false;
             summarized = false;
-            applyNewText(messageOwner.message);
+            applyNewText(shownMessage());
             if (wasTranslated) {
                 updateTranslation(false);
             }
@@ -3951,7 +3951,7 @@ public class MessageObject {
     public void applyNewText() {
         translated = false;
         summarized = false;
-        applyNewText(messageOwner.message);
+        applyNewText(shownMessage());
     }
 
     public void applyNewText(CharSequence text) {
@@ -4803,6 +4803,14 @@ public class MessageObject {
             chat = MessagesController.getInstance(currentAccount).getChat(chatId);
         }
         return chat;
+    }
+
+    /** Cryptogram: what is shown instead of an encrypted message; messageOwner keeps the original. */
+    private CharSequence cryptogramText;
+
+    /** The text for places that read messageOwner.message directly. */
+    public String shownMessage() {
+        return cryptogramText != null ? cryptogramText.toString() : org.cryptogram.Groups.isOurs(messageOwner) ? "" : messageOwner.message;
     }
 
     public void updateMessageText() {
@@ -6356,6 +6364,10 @@ public class MessageObject {
             }
         }
 
+        cryptogramText = org.cryptogram.Groups.show(currentAccount, messageOwner);
+        if (cryptogramText != null) {
+            messageText = cryptogramText;
+        }
         if (messageText == null) {
             messageText = "";
         }
@@ -6885,6 +6897,12 @@ public class MessageObject {
         int oldType = type;
         type = 1000;
         isRoundVideoCached = 0;
+        final int cryptogramLine = org.cryptogram.Groups.lineType(currentAccount, messageOwner);
+        if (cryptogramLine != 0) {
+            contentType = cryptogramLine == 1 ? 1 : -1;
+            type = cryptogramLine == 1 ? TYPE_DATE : -1;
+            return;
+        }
         if (isSponsored()) {
             type = TYPE_TEXT;
         } else if (channelJoined) {
@@ -7895,8 +7913,8 @@ public class MessageObject {
             return;
         }
         captionLinksHidden = hideLinks;
-        String text = messageOwner.message;
-        ArrayList<TLRPC.MessageEntity> entities = messageOwner.entities;
+        String text = org.cryptogram.Groups.caption(currentAccount, messageOwner);
+        ArrayList<TLRPC.MessageEntity> entities = org.cryptogram.Groups.isOurs(messageOwner) ? new ArrayList<>() : messageOwner.entities;
         boolean forceManualEntities = false;
         if (type == TYPE_STORY) {
             if (messageOwner.media != null && messageOwner.media.storyItem != null) {
@@ -8263,6 +8281,10 @@ public class MessageObject {
 
     public ArrayList<TLRPC.MessageEntity> getEntities() {
         if (messageOwner == null) return null;
+        if (cryptogramText != null || org.cryptogram.Groups.isOurs(messageOwner)) {
+            // formatting that Telegram found inside the ciphertext does not belong to the real text
+            return new ArrayList<>();
+        }
         if (summarized) {
             if (translated && messageOwner.translatedSummaryText != null) {
                 return messageOwner.translatedSummaryText.entities;
@@ -10439,7 +10461,7 @@ public class MessageObject {
     public boolean canStreamVideo() {
         if (hasVideoQualities()) return true;
         TLRPC.Document document = getDocument();
-        if (document == null || document instanceof TLRPC.TL_documentEncrypted) {
+        if (document == null || document instanceof TLRPC.TL_documentEncrypted || org.cryptogram.Media.docOf(document) != null) {
             return false;
         }
         if (SharedConfig.streamAllVideo) {
@@ -12054,6 +12076,10 @@ public class MessageObject {
     }
 
     public static boolean canEditMessage(int currentAccount, TLRPC.Message message, TLRPC.Chat chat, boolean scheduled) {
+        if (org.cryptogram.Groups.isOurs(message)) {
+            // an edit would go to Telegram as plain text
+            return false;
+        }
         if (scheduled && message.date < ConnectionsManager.getInstance(currentAccount).getCurrentTime() - 60) {
             return false;
         }
@@ -13895,7 +13921,7 @@ public class MessageObject {
     }
 
     public CharSequence getMessageTextToTranslate(GroupedMessages groupedMessages, int[] messageIdToTranslate) {
-        if (translated || isRestrictedMessage) {
+        if (translated || isRestrictedMessage || org.cryptogram.Groups.isOurs(messageOwner)) {
             return null;
         }
         if (summarized) {

@@ -288,6 +288,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     }
 
     public void translateSelected() {
+        if (org.cryptogram.Groups.refuseServer()) return;
         int start, end;
         if (selectionStart >= 0 && selectionEnd >= 0) {
             start = selectionStart;

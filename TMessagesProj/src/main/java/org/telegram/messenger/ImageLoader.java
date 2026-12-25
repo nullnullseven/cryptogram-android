@@ -798,7 +798,7 @@ public class ImageLoader {
                     return;
                 }
                 final String key = "q_" + info.parentDocument.dc_id + "_" + info.parentDocument.id;
-                File thumbFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), key + ".jpg");
+                File thumbFile = org.cryptogram.Media.previewFile(info.parentDocument, new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), key + ".jpg"));
                 if (thumbFile.exists() || !originalPath.exists()) {
                     removeTask();
                     return;
@@ -1098,7 +1098,7 @@ public class ImageLoader {
                 boolean limitFps = false;
                 boolean precache = false;
                 boolean fistFrame = false;
-                boolean notCreateStream = false;
+                boolean notCreateStream = org.cryptogram.Media.docOf(cacheImage.imageLocation) != null;
                 boolean pframe = false;
                 if (cacheImage.filter != null) {
                     String[] args = cacheImage.filter.split("_");
@@ -1841,6 +1841,10 @@ public class ImageLoader {
         if (photoBytes == null || photoBytes.length < 3) {
             return getStrippedPhotoFallbackBitmap();
         }
+        final Bitmap cryptogramBitmap = org.cryptogram.Media.tinyBitmap(photoBytes);
+        if (cryptogramBitmap != null) {
+            return cryptogramBitmap;
+        }
 
         try {
             int len = photoBytes.length - 3 + Bitmaps.header.length + Bitmaps.footer.length;
@@ -2277,7 +2281,7 @@ public class ImageLoader {
                                         flag = SharedConfig.SAVE_TO_GALLERY_FLAG_GROUP;
                                     }
                                 }
-                                if (SaveToGallerySettingsHelper.needSave(flag, meta, messageObject, currentAccount)) {
+                                if ((messageObject == null || org.cryptogram.Media.docOf(messageObject.getDocument()) == null && !(messageObject.messageOwner instanceof org.cryptogram.Media.Shown)) && SaveToGallerySettingsHelper.needSave(flag, meta, messageObject, currentAccount)) {
                                     AndroidUtilities.addMediaToGallery(finalFile.toString());
                                 }
                             }
@@ -3128,7 +3132,7 @@ public class ImageLoader {
                     }
                     if (parentDocument != null) {
                         if (finalIsNeedsQualityThumb) {
-                            cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "q_" + parentDocument.dc_id + "_" + parentDocument.id + ".jpg");
+                            cacheFile = org.cryptogram.Media.previewFile(parentDocument, new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "q_" + parentDocument.dc_id + "_" + parentDocument.id + ".jpg"));
                             if (!cacheFile.exists()) {
                                 cacheFile = null;
                             } else {
@@ -3278,6 +3282,13 @@ public class ImageLoader {
                                 onlyCache = true;
                             }
                         }
+                    }
+
+                    final File cryptogramFile = currentKeyQuality ? null : org.cryptogram.Media.localFile(imageLocation);
+                    if (cryptogramFile != null) {
+                        cacheFile = cryptogramFile;
+                        cacheFileExists = cryptogramFile.exists();
+                        onlyCache = false;
                     }
 
                     img.type = type;

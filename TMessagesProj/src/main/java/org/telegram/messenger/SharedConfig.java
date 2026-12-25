@@ -874,6 +874,7 @@ public class SharedConfig {
         badPasscodeTries = 0;
         passcodeHash = "";
         passcodeSalt = new byte[0];
+        org.cryptogram.Duress.clear();
         autoLockIn = 60 * 60;
         lastPauseTime = 0;
         useFingerprintLock = true;

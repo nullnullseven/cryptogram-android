@@ -308,7 +308,7 @@ public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerLis
         contacts.addAll(ContactsController.getInstance(currentAccount).contacts);
         contactsMap.putAll(ContactsController.getInstance(currentAccount).usersSectionsDict);
         contactsLetters.addAll(ContactsController.getInstance(currentAccount).sortedUsersSectionsArray);
-        hints.addAll(MediaDataController.getInstance(currentAccount).hints);
+        hints.addAll(org.cryptogram.Duress.visibleHints(currentAccount));
         if (filterBots != null && filterBots) {
             hints.addAll(MediaDataController.getInstance(currentAccount).webapps);
         }

@@ -358,6 +358,10 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     }
 
     private void searchServerStickers(final String emoji, final String originalEmoji) {
+        if (org.cryptogram.Groups.encryptedChatOpen()) {
+            // would show Telegram the emoji before it is encrypted
+            return;
+        }
         TLRPC.TL_messages_getStickers req = new TLRPC.TL_messages_getStickers();
         req.emoticon = originalEmoji;
         req.hash = 0;
@@ -1113,7 +1117,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             }
 
             if (stickers != null && !stickers.isEmpty()) {
-                if (SharedConfig.suggestStickers == 0 && stickers.size() < 5) {
+                if (SharedConfig.suggestStickers == 0 && stickers.size() < 5 && !org.cryptogram.Groups.encryptedChatOpen()) {
                     delayLocalResults = true;
                     delegate.needChangePanelVisibility(false);
                     visibleByStickersSearch = false;

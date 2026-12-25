@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.telegram.build-app-plugin'
 
 repositories {
+    maven { url 'https://build-artifacts.signal.org/libraries/maven/' }
     mavenCentral()
     google()
 }
@@ -61,7 +62,11 @@ android {
     }
 
     packaging {
+        resources {
+            excludes += ['libsignal_jni*.dylib', 'signal_jni*.dll']
+        }
         jniLibs {
+            excludes += ['**/libsignal_jni_testing.so']
             useLegacyPackaging = true
         }
     }

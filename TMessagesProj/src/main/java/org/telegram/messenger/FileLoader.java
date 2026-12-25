@@ -839,6 +839,21 @@ public class FileLoader extends BaseController {
             FileLog.e(new RuntimeException("cant get hash from " + document));
             return null;
         }
+        final org.cryptogram.Media.Doc sealed = org.cryptogram.Media.docOf(document != null ? document : location);
+        if (sealed != null) {
+            if (cacheType == 10) {
+                return null;
+            }
+            if (org.cryptogram.Media.cannotLoad(document != null ? document : location)) {
+                loadOperationPathsUI.remove(fileName);
+                if (delegate != null) {
+                    delegate.fileDidFailedLoad(fileName, 0);
+                }
+                return null;
+            }
+            // it can be read only when it is complete and checked
+            stream = null;
+        }
         if (cacheType != 10 && !TextUtils.isEmpty(fileName) && !fileName.contains("" + Integer.MIN_VALUE)) {
             loadOperationPathsUI.put(fileName, new LoadOperationUIObject());
         }
@@ -884,7 +899,7 @@ public class FileLoader extends BaseController {
         } else if (location != null) {
             documentId = location.volume_id;
             dcId = location.dc_id + (location.local_id << 16);
-            operation = new FileLoadOperation(imageLocation, parentObject, locationExt, locationSize);
+            operation = sealed != null ? new FileLoadOperation(sealed, parentObject) : new FileLoadOperation(imageLocation, parentObject, locationExt, locationSize);
             type = MEDIA_DIR_IMAGE;
         } else if (document != null) {
             operation = new FileLoadOperation(document, parentObject);
@@ -981,6 +996,11 @@ public class FileLoader extends BaseController {
             }
         } else if (cacheType == ImageLoader.CACHE_TYPE_ENCRYPTED) {
             operation.setEncryptFile(true);
+        }
+        if (sealed != null) {
+            storeDir = org.cryptogram.Media.localFile(sealed).getParentFile();
+            storeFileName = org.cryptogram.Media.localFile(sealed).getName();
+            operation.pathSaveData = null;
         }
         operation.setPaths(currentAccount, fileName, loaderQueue, storeDir, tempDir, storeFileName);
         if (cacheType == 10) {
@@ -1345,6 +1365,10 @@ public class FileLoader extends BaseController {
      * Return real file name. Used before file.exist()
      */
     public File getPathToAttach(TLObject attach, String size, String ext, boolean forceCache, boolean useFileDatabaseQueue) {
+        final File cryptogramFile = org.cryptogram.Media.localFile(attach);
+        if (cryptogramFile != null) {
+            return cryptogramFile;
+        }
         File dir = null;
         long documentId = 0;
         int dcId = 0;

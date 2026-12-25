@@ -97,3 +97,6 @@
 # Use -keep to explicitly keep any other classes shrinking would remove
 #-dontoptimize
 #-dontobfuscate
+
+# Cryptogram: libsignal is called from native code
+-keep class org.signal.libsignal.** { *; }

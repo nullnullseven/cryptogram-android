@@ -3278,7 +3278,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     ArrayList<Object> searchResults = new ArrayList<>(resultCount);
                     for (int a = 0; a < dialogsResult.size(); a++) {
                         DialogSearchResult dialogSearchResult = dialogsResult.valueAt(a);
-                        if (dialogSearchResult.object != null && dialogSearchResult.name != null) {
+                        if (dialogSearchResult.object != null && dialogSearchResult.name != null && !org.cryptogram.Duress.hidesObject(currentAccount, dialogSearchResult.object)) {
                             searchResults.add(dialogSearchResult);
                         }
                     }
@@ -3286,7 +3286,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     cursor = MessagesStorage.getInstance(currentAccount).getDatabase().queryFinalized("SELECT u.data, u.status, u.name, u.uid FROM contacts as c CROSS JOIN users as u ON u.uid = c.uid");
                     while (cursor.next()) {
                         long uid = cursor.longValue(3);
-                        if (dialogsResult.indexOfKey(uid) >= 0) {
+                        if (dialogsResult.indexOfKey(uid) >= 0 || org.cryptogram.Duress.hides(currentAccount, uid)) {
                             continue;
                         }
                         String name = cursor.stringValue(2);
@@ -3569,7 +3569,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                                 cell.setColors(Theme.key_voipgroup_nameText, Theme.key_voipgroup_inviteMembersBackground);
                             }
 
-                            TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+                            TLRPC.TL_topPeer peer = org.cryptogram.Duress.visibleHints(currentAccount).get(position);
                             TLRPC.Chat chat = null;
                             TLRPC.User user = null;
                             long did = 0;
@@ -3597,7 +3597,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     });
                     horizontalListView.setOnItemClickListener((view1, position) -> {
                         HintDialogCell cell = (HintDialogCell) view1;
-                        TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+                        TLRPC.TL_topPeer peer = org.cryptogram.Duress.visibleHints(currentAccount).get(position);
                         TLRPC.Dialog dialog = new TLRPC.TL_dialog();
                         TLRPC.Chat chat = null;
                         TLRPC.User user = null;
