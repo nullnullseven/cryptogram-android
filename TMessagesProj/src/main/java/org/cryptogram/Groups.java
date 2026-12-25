@@ -1112,24 +1112,24 @@ public final class Groups {
         return isLocked(account, dialogId) ? R.drawable.wallet_comment_locked : R.drawable.wallet_comment_unlocked;
     }
 
-    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. A tap is the same as a tap on the lock. */
+    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. A tap explains it; the lock is next to it, in the title. */
     public static android.view.View openChatWarning(ChatActivity chat) {
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать чат");
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать чат  ›");
         android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));
         text.setSpan(new org.telegram.ui.Components.ColoredImageSpan(icon, org.telegram.ui.Components.ColoredImageSpan.ALIGN_CENTER) {{ setOverrideColor(red); }}, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(text);
-        view.setContentDescription("Без шифрования: Telegram может прочитать чат. Нажмите, чтобы включить шифрование");
+        view.setContentDescription("Без шифрования: Telegram может прочитать чат. Нажмите, чтобы узнать подробнее");
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
         view.setTextColor(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteGrayText));
         view.setGravity(android.view.Gravity.CENTER);
         view.setSingleLine(true);
         view.setEllipsize(TextUtils.TruncateAt.END);
         view.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
-        view.setOnClickListener(v -> onLockClick(chat));
+        view.setOnClickListener(v -> chat.presentFragment(new Memo()));
         return view;
     }
 
