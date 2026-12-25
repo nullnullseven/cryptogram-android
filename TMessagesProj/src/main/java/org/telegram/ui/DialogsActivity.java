@@ -13642,6 +13642,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         io.add(R.drawable.msg_calls, getString(R.string.Calls), () -> {
             presentFragment(new CallLogActivity());
         });
+        if (!org.cryptogram.Duress.isActive()) {
+            io.add(R.drawable.msg_channel, "Лента каналов", () -> presentFragment(new org.cryptogram.FeedActivity()));
+        }
         io.addGap();
         io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {
             Bundle args = new Bundle();
