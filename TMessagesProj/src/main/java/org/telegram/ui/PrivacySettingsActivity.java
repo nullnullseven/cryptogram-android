@@ -774,7 +774,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         autoDeleteMesages = rowCount++;
         passcodeRow = rowCount++;
         cryptogramRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
-        memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         if (getMessagesController().config.settingsDisplayPasskeys.get() && Build.VERSION.SDK_INT >= 28 && BuildVars.SUPPORTS_PASSKEYS) {
             passkeysRow = rowCount++;
         }
@@ -813,6 +812,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         bioRow = rowCount++;
         musicRow = rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         lockedReactionsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1151,7 +1151,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     holder.itemView.setTag(position);
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     textCell.setBetterLayout(true);
-                    if (position == webSessionsRow) {
+                    if (position == memoRow) {
+                        textCell.setText("Что видно снаружи", true);
+                    } else if (position == webSessionsRow) {
                         textCell.setText(getString("WebSessionsTitle", R.string.WebSessionsTitle), false);
                     } else if (position == phoneNumberRow) {
                         if (getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_PHONE)) {
@@ -1442,8 +1444,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == cryptogramRow) {
                         textCell2.setTextAndValueAndIcon("Копия и очистка", "", true, R.drawable.msg2_data, true);
-                    } else if (position == memoRow) {
-                        textCell2.setTextAndValueAndIcon("Что видно снаружи", "", true, R.drawable.msg_info, true);
                     } else if (position == passcodeRow) {
                         int icon;
                         if (SharedConfig.passcodeHash.length() != 0) {
@@ -1485,7 +1485,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;
-            } else if (position == autoDeleteMesages || position == sessionsRow || position == emailLoginRow || position == passwordRow || position == passkeysRow || position == passcodeRow || position == cryptogramRow || position == memoRow || position == blockedRow) {
+            } else if (position == autoDeleteMesages || position == sessionsRow || position == emailLoginRow || position == passwordRow || position == passkeysRow || position == passcodeRow || position == cryptogramRow || position == blockedRow) {
                 return 5;
             }
             return 0;

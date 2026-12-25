@@ -1993,7 +1993,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 return false;
             }
-            return messageObject != null && !messageObject.isDateObject && !messageObject.isSending() && messageObject.canSetReaction() && !messageObject.isEditing() && !actionBar.isActionModeShowed() && !isSecretChat() && !isInScheduleMode() && !messageObject.isSponsored();
+            return messageObject != null && !messageObject.isDateObject && !messageObject.isSending() && messageObject.canSetReaction() && !messageObject.isEditing() && !actionBar.isActionModeShowed() && !isSecretChat() && !isInScheduleMode() && !messageObject.isSponsored() && !org.cryptogram.Groups.reactionsOff(messageObject);
         }
 
         @Override
@@ -34553,7 +34553,7 @@ public class ChatActivity extends BaseFragment implements
             AccountFrozenAlert.show(currentAccount);
             return;
         }
-        if (visibleReaction != null && (visibleReaction.isStar || !primaryMessage.hasChosenReaction(visibleReaction)) && org.cryptogram.Groups.refuseReaction(primaryMessage)) {
+        if (visibleReaction != null && (visibleReaction.isStar || !primaryMessage.hasChosenReaction(visibleReaction)) && org.cryptogram.Groups.reactionsOff(primaryMessage)) {
             return; // taking a reaction back is allowed
         }
         if (visibleReaction != null && visibleReaction.isStar) {

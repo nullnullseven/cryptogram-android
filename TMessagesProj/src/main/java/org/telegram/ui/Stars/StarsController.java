@@ -2162,7 +2162,7 @@ public class StarsController {
         boolean checkBalance,
         Long peer
     ) {
-        if (org.cryptogram.Groups.refuseReaction(messageObject)) return null;
+        if (org.cryptogram.Groups.reactionsOff(messageObject)) return null;
         final MessageId key = MessageId.from(messageObject);
         final StarsController s = StarsController.getInstance(currentAccount);
         final long totalStars = amount;
