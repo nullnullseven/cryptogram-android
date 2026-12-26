@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -83,6 +84,8 @@ final class Backups {
 
     static final class Restored {
         int files, added, otherCode, failed;
+        /** made in other accounts */
+        int foreign;
         /** which secret the closed files ask for */
         boolean needPassword, needCode;
         long time;
@@ -451,6 +454,47 @@ final class Backups {
         return !onPhone().isEmpty();
     }
 
+    /** A file of ours, also one that a file manager has copied: "backup-....bin", "backup-... (1).bin", "backup-....bin.bin". */
+    static boolean isCopy(String name) {
+        return name != null && name.matches("(?i)(backup|cryptogram-copy)-[0-9a-f]{8}-[0-9]{8}-[0-9]{6}\\D.*") && !name.endsWith(".part");
+    }
+
+    /**
+     * After the app was installed again Android hides the earlier copies from it, although they lie where they were.
+     * They become visible when the user shows the folder. Not on the main thread.
+     */
+    static List<Opener> filesIn(Uri folder) {
+        List<Opener> list = new ArrayList<>();
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder));
+        try (Cursor c = ApplicationLoader.applicationContext.getContentResolver().query(children,
+                new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                if (isCopy(c.getString(1))) {
+                    list.add(opener(DocumentsContract.buildDocumentUriUsingTree(folder, c.getString(0))));
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return list;
+    }
+
+    static void find(Uri folder, Done<List<Opener>> callback) {
+        queue.postRunnable(() -> {
+            List<Opener> files = filesIn(folder);
+            AndroidUtilities.runOnUIThread(() -> callback.done(files, files.isEmpty() ? t("err.noFiles") : null));
+        });
+    }
+
+    /** Is there anything in this file? Then a copy must not be written over it: it may be the only one with the old messages. */
+    static boolean isTaken(Opener file) {
+        try (InputStream in = file.open()) {
+            return in.read() >= 0;
+        } catch (Throwable e) {
+            return false; // a new document of some clouds cannot be read before it is written
+        }
+    }
+
     static List<Opener> phoneFiles() {
         List<Opener> list = new ArrayList<>();
         for (Uri uri : onPhone().values()) {
@@ -586,6 +630,8 @@ final class Backups {
                 sum.files++;
                 sum.added += one.added;
                 sum.time = Math.max(sum.time, one.time);
+            } else if (one != null && one.foreign > 0) {
+                sum.foreign++;
             } else if (one != null) {
                 sum.otherCode++;
                 sum.needPassword |= one.needPassword;
@@ -636,6 +682,7 @@ final class Backups {
                 result.needCode = !e.password;
                 error = t("err.secret");
             } catch (IllegalArgumentException e) {
+                result.foreign = 1;
                 error = t("err.account");
             } catch (GeneralSecurityException e) {
                 error = t("err.damaged");
@@ -644,7 +691,7 @@ final class Backups {
                 error = t("err.notCopy");
             }
             String problem = error;
-            AndroidUtilities.runOnUIThread(() -> callback.done(problem == null || result.otherCode > 0 ? result : null, problem));
+            AndroidUtilities.runOnUIThread(() -> callback.done(problem == null || result.otherCode > 0 || result.foreign > 0 ? result : null, problem));
         });
     }
 

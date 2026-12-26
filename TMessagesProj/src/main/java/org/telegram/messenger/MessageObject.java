@@ -7958,7 +7958,11 @@ public class MessageObject {
                 hasEntities = !entities.isEmpty();
             }
 
-            boolean useManualParse = forceManualEntities || !hasEntities && (
+            final boolean cryptogramLinks = org.cryptogram.Groups.isOurs(messageOwner);
+            if (cryptogramLinks) {
+                caption = org.cryptogram.TextLinks.mark(caption);
+            }
+            boolean useManualParse = !cryptogramLinks && (forceManualEntities || !hasEntities && (
                 eventId != 0 ||
                 getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPhoto_old ||
                 getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPhoto_layer68 ||
@@ -7968,7 +7972,7 @@ public class MessageObject {
                 getMedia(messageOwner) instanceof TLRPC.TL_messageMediaDocument_layer74 ||
                 isOut() && messageOwner.send_state != MESSAGE_SEND_STATE_SENT ||
                 messageOwner.id < 0
-            );
+            ));
 
             if (useManualParse) {
                 if (containsUrls(caption)) {
@@ -8900,7 +8904,12 @@ public class MessageObject {
             hasEntities = !getEntities().isEmpty();
         }
 
-        boolean useManualParse = !hasEntities && (
+        // the server cannot mark links in an encrypted text, so Cryptogram does it, whether the message has been sent or received
+        final boolean cryptogramLinks = org.cryptogram.Groups.isOurs(messageOwner);
+        if (cryptogramLinks) {
+            messageText = org.cryptogram.TextLinks.mark(messageText);
+        }
+        boolean useManualParse = !cryptogramLinks && !hasEntities && (
             eventId != 0 ||
             messageOwner instanceof TLRPC.TL_message_old ||
             messageOwner instanceof TLRPC.TL_message_old2 ||

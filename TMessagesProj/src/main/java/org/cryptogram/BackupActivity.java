@@ -47,7 +47,7 @@ public class BackupActivity extends UniversalFragment {
 
     static final int ENABLE = 1, TO_FILE = 4;
     private static final int NOW = 2, AUTO = 3, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, MONTHLY = 13, GROUP = 1000;
-    private static final int SAVE_REQUEST = 7301, OPEN_REQUEST = 7302;
+    private static final int SAVE_REQUEST = 7301, OPEN_REQUEST = 7302, FOLDER_REQUEST = 7303;
 
     private Backups.Sizes sizes;
     private final List<Long> groups = new ArrayList<>();
@@ -237,7 +237,20 @@ public class BackupActivity extends UniversalFragment {
 
     // ---- the code ----
 
+    /** After the app was installed again a new copy would be almost empty, and the user would take it for the old one. So the old one comes first. */
     private void enable() {
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(t("before.title"))
+                .setMessage(t("before.text"))
+                .setPositiveButton(t("before.yes"), (d, w) -> AndroidUtilities.runOnUIThread(this::restore, 200))
+                .setNegativeButton(t("before.no"), (d, w) -> AndroidUtilities.runOnUIThread(this::enableNew, 200))
+                .create());
+    }
+
+    private void enableNew() {
+        if (getParentActivity() == null) {
+            return;
+        }
         Backup.Secret other = Backups.secretOfOtherAccount(currentAccount);
         if (other != null) {
             Backups.setSecret(currentAccount, other);
@@ -722,23 +735,31 @@ public class BackupActivity extends UniversalFragment {
     }
 
     private void restore() {
+        if (getParentActivity() == null) {
+            return;
+        }
         boolean here = Backups.hasOnPhone();
-        String choose = t("restore.choose");
+        List<CharSequence> places = new ArrayList<>(java.util.Arrays.asList(t("restore.folder"), t("restore.choose")));
+        if (here) {
+            places.add(t("restore.phone"));
+        }
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle(t("restore.from"))
-                .setItems(here ? new CharSequence[]{t("restore.phone"), choose} : new CharSequence[]{choose}, (d, index) -> {
-                    if (here && index == 0) {
+                .setItems(places.toArray(new CharSequence[0]), (d, index) -> {
+                    if (index == 2) {
                         restore(Backups.phoneFiles());
                         return;
                     }
+                    final boolean folder = index == 0;
                     try {
-                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, t("restore.mark"), android.widget.Toast.LENGTH_LONG).show());
-                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, t(folder ? "restore.folderMark" : "restore.mark"), android.widget.Toast.LENGTH_LONG).show());
+                        Intent intent = folder ? new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         if (android.os.Build.VERSION.SDK_INT >= 26) {
                             intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
                                     android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/Backup"));
                         }
-                        startActivityForResult(intent, OPEN_REQUEST);
+                        startActivityForResult(intent, folder ? FOLDER_REQUEST : OPEN_REQUEST);
                     } catch (Exception e) {
                         FileLog.e(e);
                         message(t("copy.failed"), t("copy.noFiles"), null);
@@ -777,7 +798,7 @@ public class BackupActivity extends UniversalFragment {
             }
             closeChats();
             measure();
-            message(t("restore.done"), t("restore.added", result.added, LocaleController.formatDateAudio(result.time / 1000, true))
+            message(t(result.added > 0 ? "restore.done" : "restore.nothing"), (result.added > 0 ? t("restore.added", result.added, LocaleController.formatDateAudio(result.time / 1000, true)) : t("restore.nothingText"))
                     + (result.failed > 0 ? "\n\n" + t("restore.unread", result.failed) : "")
                     + (result.otherCode > 0 ? "\n\n" + t("restore.others", result.otherCode) : "")
                     + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
@@ -788,7 +809,17 @@ public class BackupActivity extends UniversalFragment {
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         Uri uri = resultCode == Activity.RESULT_OK && data != null ? data.getData() : null;
-        if (requestCode == OPEN_REQUEST && resultCode == Activity.RESULT_OK && data != null) {
+        if (requestCode == FOLDER_REQUEST && uri != null) {
+            busy(true);
+            Backups.find(uri, (files, error) -> {
+                busy(false);
+                if (error != null) {
+                    message(t("copy.failed"), t("restore.emptyFolder"), null);
+                } else {
+                    AndroidUtilities.runOnUIThread(() -> restore(files), 300);
+                }
+            });
+        } else if (requestCode == OPEN_REQUEST && resultCode == Activity.RESULT_OK && data != null) {
             List<Backups.Opener> files = new ArrayList<>();
             if (data.getClipData() != null) {
                 for (int i = 0; i < data.getClipData().getItemCount(); i++) {
@@ -810,6 +841,14 @@ public class BackupActivity extends UniversalFragment {
             busy(true);
             Utilities.globalQueue.postRunnable(() -> {
                 boolean ok = false;
+                if (Backups.isTaken(Backups.opener(uri))) {
+                    copy.file.delete();
+                    AndroidUtilities.runOnUIThread(() -> {
+                        busy(false);
+                        message(t("file.notSaved"), t("file.taken"), null);
+                    });
+                    return;
+                }
                 try {
                     try (InputStream in = new FileInputStream(copy.file);
                          OutputStream out = ApplicationLoader.applicationContext.getContentResolver().openOutputStream(uri, "w")) {
