@@ -657,7 +657,7 @@ public class FeedActivity extends UniversalFragment {
         final boolean loading = this.loading && !quiet;
         items.add(UItem.asButton(REFRESH, loading ? t("feed.loading") : t("feed.refresh")));
         items.add(UItem.asButton(CHANNELS, t("feed.choose"), hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
-        String note = t("feed.note");
+        String note = t("feed.note") + "\n\n" + t("feed.why");
         if (!loading) {
             note += "\n\n" + t("feed.found", subscribed, fresh);
         }

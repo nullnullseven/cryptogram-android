@@ -121,6 +121,7 @@ feed.choose=选择频道
 feed.all=全部
 feed.removed=已移除：{0}
 feed.note=您的频道最近两天的帖子。点按帖子可在频道中打开。长按可将该频道从动态流中移除。
+feed.why=我们添加此动态流时，Telegram 尚未向所有用户开放其自有动态流，仅限 Premium 订阅者使用。
 feed.found=找到频道：{0}，其中有新帖子：{1}。
 feed.failed=没有响应的频道：{0}（{1}）。请稍后再刷新。
 feed.empty=没有新帖子。

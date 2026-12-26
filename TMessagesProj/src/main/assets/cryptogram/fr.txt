@@ -121,6 +121,7 @@ feed.choose=Choisir les canaux
 feed.all=tous
 feed.removed=retirés : {0}
 feed.note=Les publications de vos canaux des deux derniers jours. Touchez une publication pour l’ouvrir dans son canal. Un appui long retire le canal du fil.
+feed.why=Nous avons ajouté ce fil avant que Telegram n’ouvre le sien à tous les utilisateurs, et pas seulement aux abonnés Premium.
 feed.found=Canaux trouvés : {0}, avec de nouvelles publications : {1}.
 feed.failed=Canaux sans réponse : {0} ({1}). Réessayez un peu plus tard.
 feed.empty=Aucune nouvelle publication.

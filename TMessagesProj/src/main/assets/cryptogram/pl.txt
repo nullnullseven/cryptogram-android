@@ -121,6 +121,7 @@ feed.choose=Wybierz kanały
 feed.all=wszystkie
 feed.removed=usunięte: {0}
 feed.note=Wpisy z Twoich kanałów z ostatnich dwóch dni. Dotknij wpisu, aby otworzyć go w kanale. Długie przytrzymanie usuwa kanał z tej listy.
+feed.why=Dodaliśmy tę listę, zanim Telegram udostępnił własną wszystkim użytkownikom, a nie tylko subskrybentom Premium.
 feed.found=Znalezione kanały: {0}, z nowymi wpisami: {1}.
 feed.failed=Kanały bez odpowiedzi: {0} ({1}). Spróbuj odświeżyć trochę później.
 feed.empty=Brak nowych wpisów.

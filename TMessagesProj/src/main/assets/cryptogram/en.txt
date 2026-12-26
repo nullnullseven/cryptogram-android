@@ -121,6 +121,7 @@ feed.choose=Choose channels
 feed.all=all
 feed.removed=removed: {0}
 feed.note=Posts from your channels over the last two days. Tap a post to open it in its channel. Press and hold to remove the channel from the feed.
+feed.why=We added this feed before Telegram opened its own to all users, not just Premium subscribers.
 feed.found=Channels found: {0}, with new posts: {1}.
 feed.failed=Channels that did not reply: {0} ({1}). Try refreshing a little later.
 feed.empty=No new posts.

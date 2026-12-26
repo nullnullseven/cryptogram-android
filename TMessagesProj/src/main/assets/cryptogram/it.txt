@@ -121,6 +121,7 @@ feed.choose=Scegli i canali
 feed.all=tutti
 feed.removed=rimossi: {0}
 feed.note=I post dei tuoi canali degli ultimi due giorni. Tocca un post per aprirlo nel canale. Tieni premuto per togliere il canale dal feed.
+feed.why=Abbiamo aggiunto questo feed prima che Telegram aprisse il proprio a tutti gli utenti, non solo agli abbonati Premium.
 feed.found=Canali trovati: {0}, con nuovi post: {1}.
 feed.failed=Canali che non hanno risposto: {0} ({1}). Riprova ad aggiornare un po’ più tardi.
 feed.empty=Nessun nuovo post.

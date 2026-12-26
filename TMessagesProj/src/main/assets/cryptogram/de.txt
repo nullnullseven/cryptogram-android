@@ -121,6 +121,7 @@ feed.choose=Kanäle auswählen
 feed.all=alle
 feed.removed=entfernt: {0}
 feed.note=Beiträge deiner Kanäle aus den letzten zwei Tagen. Tippe auf einen Beitrag, um ihn im Kanal zu öffnen. Langes Drücken entfernt den Kanal aus dem Feed.
+feed.why=Wir haben diesen Feed hinzugefügt, bevor Telegram seinen eigenen für alle Nutzer und nicht nur für Premium-Abonnenten geöffnet hat.
 feed.found=Gefundene Kanäle: {0}, davon mit neuen Beiträgen: {1}.
 feed.failed=Kanäle ohne Antwort: {0} ({1}). Versuche es etwas später noch einmal.
 feed.empty=Keine neuen Beiträge.
