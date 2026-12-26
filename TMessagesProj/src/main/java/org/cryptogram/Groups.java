@@ -87,11 +87,17 @@ public final class Groups {
             synchronized (cryptos) {
                 crypto = cryptos.get(userId);
                 if (crypto == null) {
+                    long since = android.os.SystemClock.elapsedRealtime() - storeFailed;
+                    if (storeFailed != 0 && since < 10_000) {
+                        return null; // every message on the screen asks
+                    }
                     try {
                         crypto = new GroupCrypto(CryptoDb.open(ApplicationLoader.applicationContext, userId), userId);
                         cryptos.put(userId, crypto);
+                        storeFailed = 0;
                     } catch (Throwable e) {
                         FileLog.e(e);
+                        storeFailed = android.os.SystemClock.elapsedRealtime();
                         return null;
                     }
                 }
@@ -99,6 +105,9 @@ public final class Groups {
         }
         return crypto;
     }
+
+    /** When the keys could not be opened last time; under the lock of "cryptos". */
+    private static long storeFailed;
 
     private static long now(int account) {
         return ConnectionsManager.getInstance(account).getCurrentTime();
@@ -478,6 +487,7 @@ public final class Groups {
                 break;
             case HELLO_CHANGED:
                 crypto.setFlag("changed/" + digest(text), true);
+                AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
                 break;
             case HELLO_BLOCKED:
                 crypto.setFlag("blocked/" + digest(text), true);
@@ -1028,6 +1038,7 @@ public final class Groups {
             callback.done(t("key.asChannel"));
             return;
         }
+        int autoDelete = autoDelete(account, dialogId);
         loadMembers(account, dialogId, (ids, error) -> {
             if (error != null) {
                 callback.done(error);
@@ -1043,7 +1054,7 @@ public final class Groups {
                     } else if (!crypto.isJoined(dialogId)) {
                         problem = t("key.notJoined");
                     } else {
-                        messages = crypto.prepare(dialogId, ids, now(account));
+                        messages = crypto.prepare(dialogId, ids, now(account), autoDelete);
                     }
                 } catch (GroupCrypto.NobodyException e) {
                     problem = DialogObject.isUserDialog(dialogId) ? t("key.otherNotJoined")
@@ -1063,6 +1074,15 @@ public final class Groups {
                 });
             });
         });
+    }
+
+    /** Seconds; 0 if messages are not deleted. Main thread. */
+    private static int autoDelete(int account, long dialogId) {
+        MessagesController controller = MessagesController.getInstance(account);
+        TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+        TLRPC.UserFull user = dialogId > 0 ? controller.getUserFull(dialogId) : null;
+        TLRPC.ChatFull chat = dialogId < 0 ? controller.getChatFull(-dialogId) : null;
+        return Math.max(dialog == null ? 0 : dialog.ttl_period, user != null ? user.ttl_period : chat != null ? chat.ttl_period : 0);
     }
 
     private static void deliver(int account, long dialogId, List<GroupCrypto.Outgoing> messages, int index, Callback callback) {
@@ -1471,6 +1491,47 @@ public final class Groups {
         });
     }
 
+    /** The chat is on the screen. */
+    public static void onChatOpened(ChatActivity chat) {
+        int account = chat.getCurrentAccount();
+        long dialogId = chat.getDialogId();
+        if (!Duress.isActive() && !isSafe(account, dialogId) && isLocked(account, dialogId)) {
+            AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
+        }
+    }
+
+    /** Somebody's key has changed: says so until the user has agreed, even if the line in the chat was missed or is gone. */
+    private static void tellChanged(int account, long dialogId) {
+        queue.postRunnable(() -> {
+            GroupCrypto crypto = crypto(account);
+            Map<Long, String> changed = crypto == null ? new HashMap<>() : crypto.changedKeys(dialogId);
+            if (changed.isEmpty()) {
+                return;
+            }
+            List<Long> users = new ArrayList<>(changed.keySet());
+            AndroidUtilities.runOnUIThread(() -> {
+                org.telegram.ui.ActionBar.BaseFragment screen = BackupHints.screen(true);
+                if (screen == null || screen.getCurrentAccount() != account || ((ChatActivity) screen).getDialogId() != dialogId || !isLocked(account, dialogId)) {
+                    return; // when the chat is opened next time
+                }
+                StringBuilder names = new StringBuilder();
+                for (int i = 0; i < Math.min(5, users.size()); i++) {
+                    names.append(i == 0 ? "" : ", ").append(name(account, users.get(i)));
+                }
+                screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                        .setTitle(t("key.newTitle"))
+                        .setMessage(t("key.newText", names + (users.size() > 5 ? "…" : "")))
+                        .setPositiveButton(org.telegram.messenger.LocaleController.getString(R.string.OK), (d, w) -> queue.postRunnable(() -> {
+                            crypto.seenChanged(dialogId, changed);
+                            handOut(account, dialogId);
+                            tellChanged(account, dialogId);
+                        }))
+                        .setNeutralButton(t("lock.compare"), (d, w) -> showMembers((ChatActivity) screen))
+                        .create());
+            });
+        });
+    }
+
     private static String name(int account, long userId) {
         TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
         return user == null ? t("msg.memberId", userId) : UserObject.getUserName(user);
@@ -1495,6 +1556,7 @@ public final class Groups {
                         + "\n\n" + t("lock.compareText"))
                 .setPositiveButton(t("lock.match"), (d, w) -> {
                     crypto.verify(dialogId, member.userId, code);
+                    handOut(account, dialogId);
                     toast(t("lock.confirmed"));
                     if (member.blocked) {
                         // what was refused because of the unconfirmed key deserves another try

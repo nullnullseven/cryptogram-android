@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
 
-    private static final String ALIAS = "cryptogram_master";
+    private static final String ALIAS = "cryptogram_master", PROBE = "cryptogram_probe";
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKey master;
@@ -36,19 +36,43 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
         keyStore.load(null);
         String name = "cryptogram_" + userId + ".db";
         if (!keyStore.containsAlias(ALIAS)) {
-            // a database without its Keystore key (restored from a backup of another phone) can never be read
+            List<String> old = new ArrayList<>();
             for (String file : context.databaseList()) {
                 if (file.startsWith("cryptogram_") && file.endsWith(".db")) {
-                    context.deleteDatabase(file);
+                    old.add(file);
                 }
             }
-            KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-            generator.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256).build());
-            generator.generateKey();
+            if (!old.isEmpty() && !isGone(keyStore)) {
+                throw new IllegalStateException("Keystore does not answer properly, trying again later");
+            }
+            // a database without its Keystore key (restored from a backup of another phone) can never be read
+            for (String file : old) {
+                context.deleteDatabase(file);
+            }
+            generate(ALIAS);
         }
         return new CryptoDb(context, name, (SecretKey) keyStore.getKey(ALIAS, null));
+    }
+
+    private static void generate(String alias) throws Exception {
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build());
+        generator.generateKey();
+    }
+
+    /**
+     * Android says "there is no such key" after any error inside Keystore too, and a mistake here would cost all keys and texts.
+     * So Keystore first has to show that it works: it must make another key and find it.
+     */
+    private static boolean isGone(KeyStore keyStore) throws Exception {
+        generate(PROBE);
+        boolean works = keyStore.containsAlias(PROBE);
+        boolean gone = !keyStore.containsAlias(ALIAS);
+        works &= keyStore.containsAlias(PROBE);
+        keyStore.deleteEntry(PROBE);
+        return works && gone;
     }
 
     private CryptoDb(Context context, String name, SecretKey wrap) throws Exception {

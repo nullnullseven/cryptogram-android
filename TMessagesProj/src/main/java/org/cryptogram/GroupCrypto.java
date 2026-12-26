@@ -329,6 +329,8 @@ public final class GroupCrypto {
         }
         saveDevice(group, from, record);
         store.put("g/" + group + "/newcomer", new byte[]{1});
+        // the line in the chat can be missed, or deleted by the server: this stays until the user has seen it
+        store.put("g/" + group + "/notice/" + from, key);
         return Kind.HELLO_CHANGED;
     }
 
@@ -495,6 +497,16 @@ public final class GroupCrypto {
 
     /** What has to be posted first so that everyone who joined and is still in the group can read us. */
     public synchronized List<Outgoing> prepare(long group, Collection<Long> participants, long now) throws NobodyException {
+        return prepare(group, participants, now, 0);
+    }
+
+    /** With auto-delete the handout disappears too, and whoever has not been online until then would have no key: it is renewed more often. */
+    static long maxAge(long autoDelete) {
+        return autoDelete <= 0 ? ROTATE_SENDER_KEY_SEC : Math.max(3600, Math.min(ROTATE_SENDER_KEY_SEC, autoDelete / 4));
+    }
+
+    /** @param autoDelete after how many seconds Telegram deletes the messages of this chat, 0 if never */
+    public synchronized List<Outgoing> prepare(long group, Collection<Long> participants, long now, long autoDelete) throws NobodyException {
         Set<Long> inGroup = new LinkedHashSet<>(participants);
         Map<String, byte[]> readers = new HashMap<>();
         List<byte[]> direct = new ArrayList<>();
@@ -548,7 +560,7 @@ public final class GroupCrypto {
             ByteBuffer in = ByteBuffer.wrap(state);
             in.position(16);
             long age = now - in.getLong();
-            if (early == null && (age > ROTATE_SENDER_KEY_SEC || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
+            if (early == null && (age > maxAge(autoDelete) || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
                 // somebody has left (or it is simply time): the key they know must not open anything new
                 expired = state;
                 state = null;
@@ -673,7 +685,8 @@ public final class GroupCrypto {
             return false;
         }
         byte[] record = store.get("g/" + group + "/dev/" + group);
-        return record != null && usable(group, group, record, java.util.Collections.singleton(group));
+        // if the key has changed before we gave anything, let the user see that first
+        return record != null && store.get("g/" + group + "/notice/" + group) == null && usable(group, group, record, java.util.Collections.singleton(group));
     }
 
     public synchronized List<Long> waitingChats() {
@@ -906,6 +919,7 @@ public final class GroupCrypto {
         }
         store.transaction(() -> {
             store.put("verified/" + user, identityOf(latest(group, user)));
+            store.delete("g/" + group + "/notice/" + user);
             byte[] pending = store.get("g/" + group + "/pending/" + user);
             if (pending != null) {
                 saveDevice(group, user, pending);
@@ -913,6 +927,25 @@ public final class GroupCrypto {
             }
             distrustOthers(user, store.get("verified/" + user));
         });
+    }
+
+    /** Whose key has changed without the user having seen it, and the name of the new key. */
+    public synchronized Map<Long, String> changedKeys(long group) {
+        Map<Long, String> result = new java.util.TreeMap<>();
+        for (String path : store.keys("g/" + group + "/notice/")) {
+            result.put(Long.parseLong(path.substring(path.lastIndexOf('/') + 1)), hex(store.get(path)));
+        }
+        return result;
+    }
+
+    /** Only what was shown: the key may have changed once more in the meantime. */
+    public synchronized void seenChanged(long group, Map<Long, String> shown) {
+        Map<Long, String> now = changedKeys(group);
+        for (Map.Entry<Long, String> e : shown.entrySet()) {
+            if (e.getValue().equals(now.get(e.getKey()))) {
+                store.delete("g/" + group + "/notice/" + e.getKey());
+            }
+        }
     }
 
     private byte[] latest(long group, long user) {
