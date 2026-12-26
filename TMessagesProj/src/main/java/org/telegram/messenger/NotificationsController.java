@@ -1094,6 +1094,7 @@ public class NotificationsController extends BaseController implements Notificat
 
         org.cryptogram.Duress.removeHiddenMessages(currentAccount, messageObjects);
         org.cryptogram.Groups.removeService(messageObjects);
+        org.cryptogram.KeepAlive.removeMine(currentAccount, messageObjects);
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {
                 final MessageObject messageObject = messageObjects.get(i);
@@ -1588,6 +1589,10 @@ public class NotificationsController extends BaseController implements Notificat
 
         notificationsQueue.postRunnable(() -> {
             org.cryptogram.Duress.removeHiddenUnread(currentAccount, dialogs, messages, push, storyPushes);
+            org.cryptogram.KeepAlive.removeMine(currentAccount, push);
+            if (messages != null) {
+                messages.removeIf(message -> org.cryptogram.KeepAlive.isMine(currentAccount, message));
+            }
             pushDialogs.clear();
             pushMessages.clear();
             pushMessagesDict.clear();

@@ -28,15 +28,19 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LaunchActivity;
+
+import java.util.ArrayList;
 
 /**
  * Notifications on a phone without Google services: nobody wakes the app there, so it has to stay connected itself.
@@ -229,6 +233,27 @@ public final class KeepAlive {
                 .setShowWhen(false)
                 .setOngoing(true)
                 .build();
+    }
+
+    // ---- my own messages ----
+
+    /** Written by the user from another account on this phone: to this account it is an incoming message, but not news to the user. */
+    public static boolean isMine(int account, TLRPC.Message message) {
+        if (message == null || message.from_id == null || message.from_id.user_id == 0) {
+            return false;
+        }
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != account && UserConfig.getInstance(a).isClientActivated() && UserConfig.getInstance(a).getClientUserId() == message.from_id.user_id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void removeMine(int account, ArrayList<MessageObject> messages) {
+        if (messages != null) {
+            messages.removeIf(message -> message != null && isMine(account, message.messageOwner));
+        }
     }
 
     // ---- battery ----
