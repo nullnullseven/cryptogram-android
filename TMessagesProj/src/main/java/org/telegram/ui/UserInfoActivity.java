@@ -432,7 +432,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
             }
             if (!UserConfig.hasPremiumOnAccounts()) {
-                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
+                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - org.cryptogram.Duress.shownAccounts());
                 items.add(UItem.asShadow(moreAccounts > 0 ? LocaleController.formatPluralStringComma("AddAccountInfo1", moreAccounts) : null));
             } else {
                 items.add(UItem.asShadow(null));

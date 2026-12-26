@@ -523,11 +523,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     info.append(LocaleController.getString(R.string.FilterBots));
                 }
             }
-            if (!filter.alwaysShow.isEmpty() || !filter.neverShow.isEmpty()) {
+            if (!org.cryptogram.Duress.visibleIds(currentAccount, filter.alwaysShow).isEmpty() || !org.cryptogram.Duress.visibleIds(currentAccount, filter.neverShow).isEmpty()) {
                 if (info.length() != 0) {
                     info.append(", ");
                 }
-                info.append(LocaleController.formatPluralString("Exception", filter.alwaysShow.size() + filter.neverShow.size()));
+                info.append(LocaleController.formatPluralString("Exception", org.cryptogram.Duress.visibleIds(currentAccount, filter.alwaysShow).size() + org.cryptogram.Duress.visibleIds(currentAccount, filter.neverShow).size()));
             }
             if (info.length() == 0) {
                 info.append(LocaleController.getString(R.string.FilterNoChats));

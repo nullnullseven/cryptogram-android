@@ -10328,6 +10328,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     profileActivity.getMessagesController().putChats(res.chats, false);
                     endReached = res.chats.isEmpty() || res.chats.size() != count;
                     chats.addAll(res.chats);
+                    org.cryptogram.Duress.removeHidden(profileActivity.getCurrentAccount(), chats, chat -> -chat.id);
                 } else {
                     endReached = true;
                 }

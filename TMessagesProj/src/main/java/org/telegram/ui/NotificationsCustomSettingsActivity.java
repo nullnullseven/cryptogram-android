@@ -184,7 +184,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
     }
 
     private static boolean isTop5Peer(int currentAccount, long did) {
-        ArrayList<TLRPC.TL_topPeer> topPeers = new ArrayList<>(MediaDataController.getInstance(currentAccount).hints);
+        ArrayList<TLRPC.TL_topPeer> topPeers = new ArrayList<>(org.cryptogram.Duress.visibleHints(currentAccount));
         Collections.sort(topPeers, Comparator.comparingDouble(a -> a.rating));
         int index = -1;
         for (int i = 0; i < topPeers.size(); ++i) {
@@ -1113,7 +1113,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         final ArrayList<TLRPC.TL_topPeer> topPeers;
         if (currentType == TYPE_STORIES) {
             MediaDataController.getInstance(currentAccount).loadHints(true);
-            topPeers = new ArrayList<>(MediaDataController.getInstance(currentAccount).hints);
+            topPeers = new ArrayList<>(org.cryptogram.Duress.visibleHints(currentAccount));
         } else {
             topPeers = null;
         }
@@ -1142,7 +1142,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     key = key.replace("notify2_", "");
 
                     long did = Utilities.parseLong(key);
-                    if (did != 0 && did != selfId) {
+                    if (did != 0 && did != selfId && !org.cryptogram.Duress.hides(currentAccount, did)) {
                         NotificationsSettingsActivity.NotificationException exception = new NotificationsSettingsActivity.NotificationException();
                         exception.did = did;
                         exception.hasCustom = preferences.getBoolean("custom_" + did, false);
@@ -1204,7 +1204,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     key = key.substring(8);
                     try {
                         long did = Utilities.parseLong(key);
-                        if (did != 0 && did != selfId) {
+                        if (did != 0 && did != selfId && !org.cryptogram.Duress.hides(currentAccount, did)) {
                             NotificationsSettingsActivity.NotificationException exception = new NotificationsSettingsActivity.NotificationException();
                             exception.did = did;
                             exception.story = true;

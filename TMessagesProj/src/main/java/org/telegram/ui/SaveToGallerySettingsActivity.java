@@ -349,6 +349,9 @@ public class SaveToGallerySettingsActivity extends BaseFragment {
             items.add(new Item(VIEW_TYPE_ADD_EXCEPTION));
             boolean added = false;
             for (int i = 0; i < exceptionsDialogs.size(); i++) {
+                if (org.cryptogram.Duress.hides(currentAccount, exceptionsDialogs.valueAt(i).dialogId)) {
+                    continue;
+                }
                 items.add(new Item(VIEW_TYPE_CHAT, exceptionsDialogs.valueAt(i)));
                 added = true;
             }

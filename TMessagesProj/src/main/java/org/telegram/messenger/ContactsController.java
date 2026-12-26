@@ -1661,6 +1661,9 @@ public class ContactsController extends BaseController {
                         contactsByPhonesShortDict.put(user.phone.substring(Math.max(0, user.phone.length() - 7)), value);
                     }
 
+                    if (org.cryptogram.Duress.hides(currentAccount, value.user_id)) {
+                        continue;
+                    }
                     String key = UserObject.getFirstName(user);
                     if (key.length() > 1) {
                         key = key.substring(0, 1);
@@ -1942,7 +1945,7 @@ public class ContactsController extends BaseController {
         for (int a = 0; a < contacts.size(); a++) {
             TLRPC.TL_contact value = contacts.get(a);
             TLRPC.User user = getMessagesController().getUser(value.user_id);
-            if (user == null) {
+            if (user == null || org.cryptogram.Duress.hides(currentAccount, value.user_id)) {
                 continue;
             }
 

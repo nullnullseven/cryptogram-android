@@ -55,7 +55,7 @@ public final class Extras {
 
     /** The circles with stories above the list of chats. */
     public static boolean showStories() {
-        return prefs().getBoolean("show_stories", false);
+        return prefs().getBoolean("show_stories", false) && !Duress.isActive(); // the circles would show who is hidden
     }
 
     public static void setShowStories(boolean value) {

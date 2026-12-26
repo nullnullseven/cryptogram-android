@@ -516,7 +516,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
 
     private void initContacts(boolean needUpdate) {
         if (contacts.isEmpty()) {
-            contacts.addAll(ContactsController.getInstance(currentAccount).contacts);
+            contacts.addAll(org.cryptogram.Duress.visibleContacts(currentAccount));
             contactsMap.putAll(ContactsController.getInstance(currentAccount).usersSectionsDict);
             contactsLetters.addAll(ContactsController.getInstance(currentAccount).sortedUsersSectionsArray);
             if (needUpdate) {

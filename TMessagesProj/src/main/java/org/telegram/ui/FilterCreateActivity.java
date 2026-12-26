@@ -315,14 +315,15 @@ public class FilterCreateActivity extends BaseFragment {
             items.add(ItemInner.asChat(true, LocaleController.getString(R.string.FilterBots), "bots", MessagesController.DIALOG_FILTER_FLAG_BOTS));
         }
 
-        if (!newAlwaysShow.isEmpty()) {
-            int count = includeExpanded || newAlwaysShow.size() < 8 ? newAlwaysShow.size() : Math.min(5, newAlwaysShow.size());
+        final ArrayList<Long> shownAlways = org.cryptogram.Duress.visibleIds(currentAccount, newAlwaysShow);
+        if (!shownAlways.isEmpty()) {
+            int count = includeExpanded || shownAlways.size() < 8 ? shownAlways.size() : Math.min(5, shownAlways.size());
             for (int i = 0; i < count; ++i) {
-                items.add(ItemInner.asChat(true, newAlwaysShow.get(i)));
+                items.add(ItemInner.asChat(true, shownAlways.get(i)));
             }
-            if (count != newAlwaysShow.size()) {
+            if (count != shownAlways.size()) {
                 items.add(
-                    ItemInner.asButton(R.drawable.arrow_more, LocaleController.formatPluralString("FilterShowMoreChats", newAlwaysShow.size() - 5), false)
+                    ItemInner.asButton(R.drawable.arrow_more, LocaleController.formatPluralString("FilterShowMoreChats", shownAlways.size() - 5), false)
                         .whenClicked(v -> {
                             includeExpanded = true;
                             updateRows();
@@ -343,14 +344,15 @@ public class FilterCreateActivity extends BaseFragment {
             if ((newFilterFlags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) != 0) {
                 items.add(ItemInner.asChat(false, LocaleController.getString(R.string.FilterArchived), "archived", MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED));
             }
-            if (!newNeverShow.isEmpty()) {
-                int count = excludeExpanded || newNeverShow.size() < 8 ? newNeverShow.size() : Math.min(5, newNeverShow.size());
+            final ArrayList<Long> shownNever = org.cryptogram.Duress.visibleIds(currentAccount, newNeverShow);
+            if (!shownNever.isEmpty()) {
+                int count = excludeExpanded || shownNever.size() < 8 ? shownNever.size() : Math.min(5, shownNever.size());
                 for (int i = 0; i < count; ++i) {
-                    items.add(ItemInner.asChat(false, newNeverShow.get(i)));
+                    items.add(ItemInner.asChat(false, shownNever.get(i)));
                 }
-                if (count != newNeverShow.size()) {
+                if (count != shownNever.size()) {
                     items.add(
-                        ItemInner.asButton(R.drawable.arrow_more, LocaleController.formatPluralString("FilterShowMoreChats", newNeverShow.size() - 5), false)
+                        ItemInner.asButton(R.drawable.arrow_more, LocaleController.formatPluralString("FilterShowMoreChats", shownNever.size() - 5), false)
                             .whenClicked(v -> {
                                 excludeExpanded = true;
                                 updateRows();
@@ -880,10 +882,11 @@ public class FilterCreateActivity extends BaseFragment {
 
     private void selectChatsFor(boolean include) {
         ArrayList<Long> arrayList = include ? newAlwaysShow : newNeverShow;
-        UsersSelectActivity fragment = new UsersSelectActivity(include, arrayList, newFilterFlags);
+        UsersSelectActivity fragment = new UsersSelectActivity(include, org.cryptogram.Duress.visibleIds(currentAccount, arrayList), newFilterFlags);
         fragment.noChatTypes = filter.isChatlist();
         fragment.setDelegate((ids, flags) -> {
             newFilterFlags = flags;
+            ids = org.cryptogram.Duress.keepHidden(currentAccount, arrayList, ids);
             if (include) {
                 onUpdate(true, newAlwaysShow, ids);
                 newAlwaysShow = ids;

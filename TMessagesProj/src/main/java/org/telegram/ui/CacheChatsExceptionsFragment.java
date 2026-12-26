@@ -216,6 +216,9 @@ public class CacheChatsExceptionsFragment extends BaseFragment {
         items.add(new Item(VIEW_TYPE_ADD_EXCEPTION, null));
         boolean added = false;
         for (CacheByChatsController.KeepMediaException exception : exceptionsDialogs) {
+            if (org.cryptogram.Duress.hides(currentAccount, exception.dialogId)) {
+                continue;
+            }
             items.add(new Item(VIEW_TYPE_CHAT, exception));
             added = true;
         }

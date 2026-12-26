@@ -243,7 +243,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
 
     public void loadExceptions(Runnable onDone) {
         MediaDataController.getInstance(currentAccount).loadHints(true);
-        final ArrayList<TLRPC.TL_topPeer> topPeers = new ArrayList<>(MediaDataController.getInstance(currentAccount).hints);
+        final ArrayList<TLRPC.TL_topPeer> topPeers = new ArrayList<>(org.cryptogram.Duress.visibleHints(currentAccount));
         MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
             ArrayList<NotificationException> usersResult = new ArrayList<>();
             ArrayList<NotificationException> chatsResult = new ArrayList<>();
@@ -273,7 +273,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     }
 
                     long did = Utilities.parseLong(key);
-                    if (did != 0 && did != selfId) {
+                    if (did != 0 && did != selfId && !org.cryptogram.Duress.hides(currentAccount, did)) {
                         NotificationException exception = new NotificationException();
                         exception.did = did;
                         exception.hasCustom = preferences.getBoolean("custom_" + did, false);
@@ -335,7 +335,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     key = key.substring(8);
                     try {
                         long did = Utilities.parseLong(key);
-                        if (did != 0 && did != selfId) {
+                        if (did != 0 && did != selfId && !org.cryptogram.Duress.hides(currentAccount, did)) {
                             NotificationsSettingsActivity.NotificationException exception = new NotificationsSettingsActivity.NotificationException();
                             exception.did = did;
                             exception.notify = ((Boolean) entry.getValue()) ? 0 : Integer.MAX_VALUE;

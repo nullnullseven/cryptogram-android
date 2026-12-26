@@ -2893,7 +2893,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
 
     private ArrayList<TLObject> getContacts() {
         final ArrayList<TLObject> chats = new ArrayList<>();
-        final ArrayList<TLRPC.TL_contact> contacts = ContactsController.getInstance(currentAccount).contacts;
+        final ArrayList<TLRPC.TL_contact> contacts = org.cryptogram.Duress.visibleContacts(currentAccount);
         if (contacts == null || contacts.isEmpty()) {
             ContactsController.getInstance(currentAccount).loadContacts(false, 0);
         }
@@ -2966,7 +2966,7 @@ public class StoryPrivacyBottomSheet extends BottomSheet implements Notification
         if (contacts != null) {
             for (Map.Entry<Long, TLRPC.TL_contact> e : contacts.entrySet()) {
                 long id = e.getKey();
-                if (!contains.containsKey(id)) {
+                if (!contains.containsKey(id) && !org.cryptogram.Duress.hides(currentAccount, id)) {
                     TLRPC.User user = messagesController.getUser(id);
                     if (user != null && !user.bot && user.id != 777000 && !UserObject.isUserSelf(user)) {
                         users.add(user);

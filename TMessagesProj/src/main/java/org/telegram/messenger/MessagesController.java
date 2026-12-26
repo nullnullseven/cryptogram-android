@@ -7858,7 +7858,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 final long dialogId = DialogObject.getPeerDialogId(peer.peer);
                 final TLRPC.Chat chat = getChat(-dialogId);
                 final TLRPC.User user = getUser(dialogId);
-                if (chat == null && user == null) {
+                if (chat == null && user == null || org.cryptogram.Duress.hides(currentAccount, dialogId)) {
                     continue;
                 }
 

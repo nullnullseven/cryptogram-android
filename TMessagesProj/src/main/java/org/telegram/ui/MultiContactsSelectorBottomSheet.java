@@ -305,7 +305,7 @@ public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerLis
         headerView.setText(getTitle());
         updateActionButton(false);
 
-        contacts.addAll(ContactsController.getInstance(currentAccount).contacts);
+        contacts.addAll(org.cryptogram.Duress.visibleContacts(currentAccount));
         contactsMap.putAll(ContactsController.getInstance(currentAccount).usersSectionsDict);
         contactsLetters.addAll(ContactsController.getInstance(currentAccount).sortedUsersSectionsArray);
         hints.addAll(org.cryptogram.Duress.visibleHints(currentAccount));

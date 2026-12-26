@@ -723,17 +723,12 @@ public class BackupActivity extends UniversalFragment {
 
     private void restore() {
         boolean here = Backups.hasOnPhone();
-        String choose = t("restore.choose"), saved = t("restore.saved");
+        String choose = t("restore.choose");
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle(t("restore.from"))
-                .setItems(here ? new CharSequence[]{t("restore.phone"), choose, saved} : new CharSequence[]{choose, saved}, (d, index) -> {
-                    int which = here ? index : index + 1;
-                    if (which == 0) {
+                .setItems(here ? new CharSequence[]{t("restore.phone"), choose} : new CharSequence[]{choose}, (d, index) -> {
+                    if (here && index == 0) {
                         restore(Backups.phoneFiles());
-                        return;
-                    }
-                    if (which == 2) {
-                        restore(null);
                         return;
                     }
                     try {
@@ -753,7 +748,7 @@ public class BackupActivity extends UniversalFragment {
                 .create());
     }
 
-    /** What this phone knows is tried first, the password is needed only on a new one. files == null: "Saved Messages". */
+    /** What this phone knows is tried first, the password is needed only on a new one. */
     private void restore(List<Backups.Opener> files) {
         restore(files, Backups.keyring(currentAccount, null, null), false);
     }
@@ -787,11 +782,7 @@ public class BackupActivity extends UniversalFragment {
                     + (result.otherCode > 0 ? "\n\n" + t("restore.others", result.otherCode) : "")
                     + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
         };
-        if (files == null) {
-            Backups.restoreFromSaved(currentAccount, keys, done);
-        } else {
-            Backups.restoreFromFiles(currentAccount, keys, files, done);
-        }
+        Backups.restoreFromFiles(currentAccount, keys, files, done);
     }
 
     @Override

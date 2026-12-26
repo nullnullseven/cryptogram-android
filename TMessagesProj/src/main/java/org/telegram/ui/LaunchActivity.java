@@ -1297,6 +1297,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         }
         org.cryptogram.Duress.closeWindows();
+        if (PhotoViewer.getPipInstance() != null) {
+            PhotoViewer.getPipInstance().destroyPhotoViewer(); // the small window with a video
+        }
         for (INavigationLayout sheet : new ArrayList<>(sheetFragmentsStack)) {
             // hidden at once, otherwise the closing animation would show the old screen
             sheet.getView().setVisibility(View.INVISIBLE);
@@ -6114,7 +6117,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private List<TLRPC.TL_contact> findContacts(String userName, String userPhone, boolean allowSelf) {
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         final ContactsController contactsController = ContactsController.getInstance(currentAccount);
-        final List<TLRPC.TL_contact> contacts = new ArrayList<>(contactsController.contacts);
+        final List<TLRPC.TL_contact> contacts = new ArrayList<>(org.cryptogram.Duress.visibleContacts(currentAccount));
         final List<TLRPC.TL_contact> foundContacts = new ArrayList<>();
 
         if (userPhone != null) {

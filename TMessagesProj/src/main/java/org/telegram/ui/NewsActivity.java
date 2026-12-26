@@ -1274,7 +1274,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private boolean addMessage(FeedState state, TLRPC.Message message, int index) {
-        if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null) return false;
+        if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null || org.cryptogram.Duress.hides(currentAccount, MessageObject.getDialogId(message))) return false;
         String key = MessageObject.getDialogId(message) + ":" + message.id;
         if (!state.messageKeys.add(key)) return false;
         MessageObject messageObject = new MessageObject(currentAccount, message, false, false);

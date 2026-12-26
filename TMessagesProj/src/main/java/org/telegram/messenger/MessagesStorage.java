@@ -11133,7 +11133,7 @@ public class MessagesStorage extends BaseController {
                         cursor = database.queryFinalized("SELECT did FROM dialogs WHERE folder_id = 0 ORDER BY pinned DESC, date DESC LIMIT 0,10");
                         while (cursor.next()) {
                             long dialogId = cursor.longValue(0);
-                            if (DialogObject.isFolderDialogId(dialogId)) {
+                            if (DialogObject.isFolderDialogId(dialogId) || org.cryptogram.Duress.hides(currentAccount, dialogId)) {
                                 continue;
                             }
                             dids.add(dialogId);
@@ -11151,6 +11151,9 @@ public class MessagesStorage extends BaseController {
                         cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT did FROM chat_hints WHERE type = 0 ORDER BY rating DESC LIMIT 4");
                         while (cursor.next()) {
                             long dialogId = cursor.longValue(0);
+                            if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+                                continue;
+                            }
                             dids.add(dialogId);
                             if (users != null && chats != null) {
                                 if (DialogObject.isUserDialog(dialogId)) {
@@ -11236,7 +11239,7 @@ public class MessagesStorage extends BaseController {
                 }
                 while (cursor.next()) {
                     long dialogId = cursor.longValue(0);
-                    if (DialogObject.isFolderDialogId(dialogId)) {
+                    if (DialogObject.isFolderDialogId(dialogId) || org.cryptogram.Duress.hides(currentAccount, dialogId)) {
                         continue;
                     }
                     if (add) {

@@ -141,7 +141,7 @@ public class BirthdayController {
     }
 
     public BirthdayState getState() {
-        if (state == null)
+        if (state == null || org.cryptogram.Duress.isActive()) // names of hidden people may be there
             return null;
         if (hiddenDays.contains(state.todayKey))
             return null;

@@ -262,6 +262,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				if (msg.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall) {
 					long fromId = msg.getFromChatId();
 					long userID = fromId == getUserConfig().getClientUserId() ? msg.messageOwner.peer_id.user_id : fromId;
+					if (org.cryptogram.Duress.hides(currentAccount, userID)) {
+						continue;
+					}
 					int callType = fromId == getUserConfig().getClientUserId() ? TYPE_OUT : TYPE_IN;
 					TLRPC.PhoneCallDiscardReason reason = msg.messageOwner.action.reason;
 					if (callType == TYPE_IN && (reason instanceof TLRPC.TL_phoneCallDiscardReasonMissed || reason instanceof TLRPC.TL_phoneCallDiscardReasonBusy)) {
@@ -294,6 +297,10 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					long fromId = msg.getFromChatId();
 					final Set<Long> userIds = action.other_participants.stream().map(DialogObject::getPeerDialogId).collect(Collectors.toSet());
 					userIds.add(fromId == getUserConfig().getClientUserId() ? msg.messageOwner.peer_id.user_id : fromId);
+					org.cryptogram.Duress.removeHidden(currentAccount, userIds, user_id -> user_id);
+					if (userIds.isEmpty()) {
+						continue;
+					}
 					int callType = fromId == getUserConfig().getClientUserId() ? TYPE_OUT : TYPE_IN;
 					if (callType == TYPE_IN && action.missed) {
 						callType = TYPE_MISSED_IN;
@@ -1202,6 +1209,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		simpleActionBar.setActionModeCount(selectedIds.size(), updateAnimated);
 	}
 
+	/** Cryptogram: where to go on if nothing of the loaded page may be shown. */
+	private int cryptogramNext;
+
 	private void getCalls(int max_id, final int count) {
 		if (loading) {
 			return;
@@ -1226,6 +1236,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
 				endReached = msgs.messages.isEmpty();
 				CallLogRow currentRow = !calls.isEmpty() ? calls.get(calls.size() - 1) : null;
+				cryptogramNext = org.cryptogram.Duress.isActive() && !endReached ? msgs.messages.get(msgs.messages.size() - 1).id : 0;
 				for (int a = 0; a < msgs.messages.size(); a++) {
 					TLRPC.Message msg = msgs.messages.get(a);
 					if (msg.action == null || msg.action instanceof TLRPC.TL_messageActionHistoryClear) {
@@ -1233,12 +1244,17 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					}
 					long fromId = MessageObject.getFromChatId(msg);
 					long userID = fromId == getUserConfig().getClientUserId() ? msg.peer_id.user_id : fromId;
+					if (org.cryptogram.Duress.hides(currentAccount, userID)) {
+						continue;
+					}
+					cryptogramNext = 0; // something of this page is shown
 					final Set<Long> userIds = new HashSet<>();
 					int callType = MessageObject.getFromChatId(msg) == getUserConfig().getClientUserId() ? TYPE_OUT : TYPE_IN;
 					if (msg.action instanceof TLRPC.TL_messageActionConferenceCall) {
 						final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) msg.action;
 						userIds.add(userID);
 						userIds.addAll(action.other_participants.stream().map(DialogObject::getPeerDialogId).collect(Collectors.toSet()));
+						org.cryptogram.Duress.removeHidden(currentAccount, userIds, user_id -> user_id);
 						if (callType == TYPE_IN && action.missed) {
 							callType = TYPE_MISSED_IN;
 						}
@@ -1330,8 +1346,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				}
 			} else {
 				endReached = true;
+				cryptogramNext = 0;
 			}
 			loading = false;
+			if (cryptogramNext != 0) {
+				getCalls(cryptogramNext, 100); // the whole page was hidden, and scrolling would ask for it again
+				return;
+			}
 			if (!firstLoaded) {
 				resumeDelayedFragmentAnimation();
 			}

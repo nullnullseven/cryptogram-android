@@ -185,7 +185,9 @@ public class KeepMediaPopupView extends ActionBarPopupWindow.ActionBarPopupWindo
             description.setVisibility(View.VISIBLE);
         }
         exceptions = cacheByChatsController.getKeepMediaExceptions(type);
-        if (exceptions.isEmpty()) {
+        final ArrayList<CacheByChatsController.KeepMediaException> shown = new ArrayList<>(exceptions);
+        org.cryptogram.Duress.removeHidden(parentFragment.getCurrentAccount(), shown, exception -> exception.dialogId);
+        if (shown.isEmpty()) {
             exceptionsView.titleView.setText(LocaleController.getString(R.string.AddAnException));
             exceptionsView.titleView.setRightPadding(AndroidUtilities.dp(8));
             exceptionsView.avatarsImageView.setObject(0, parentFragment.getCurrentAccount(), null);
@@ -193,11 +195,11 @@ public class KeepMediaPopupView extends ActionBarPopupWindow.ActionBarPopupWindo
             exceptionsView.avatarsImageView.setObject(2, parentFragment.getCurrentAccount(), null);
             exceptionsView.avatarsImageView.commitTransition(false);
         } else {
-            int count = Math.min(3, exceptions.size());
+            int count = Math.min(3, shown.size());
             exceptionsView.titleView.setRightPadding(AndroidUtilities.dp(64 + Math.max(0, count - 1) * 12));
-            exceptionsView.titleView.setText(LocaleController.formatPluralString("ExceptionShort", exceptions.size(), exceptions.size()));
+            exceptionsView.titleView.setText(LocaleController.formatPluralString("ExceptionShort", shown.size(), shown.size()));
             for (int i = 0; i < count; i++) {
-                exceptionsView.avatarsImageView.setObject(i, parentFragment.getCurrentAccount(), parentFragment.getMessagesController().getUserOrChat(exceptions.get(i).dialogId));
+                exceptionsView.avatarsImageView.setObject(i, parentFragment.getCurrentAccount(), parentFragment.getMessagesController().getUserOrChat(shown.get(i).dialogId));
             }
             exceptionsView.avatarsImageView.commitTransition(false);
         }

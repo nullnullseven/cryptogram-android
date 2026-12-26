@@ -12,6 +12,7 @@ import android.view.View;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatsWidgetProvider;
+import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.ContactsWidgetProvider;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FeedWidgetProvider;
@@ -27,6 +28,8 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.support.LongSparseIntArray;
+import org.telegram.messenger.voip.VoIPService;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -199,6 +202,11 @@ public final class Duress {
         if (value) {
             // music or a voice message from a hidden chat would keep showing its name
             MediaController.getInstance().cleanupPlayer(true, true);
+            // and so would the panel of a call that is going on
+            VoIPService call = VoIPService.getSharedInstance();
+            if (call != null && (hidesAccount(call.getAccount()) || hides(call.getAccount(), call.getCallerId()))) {
+                call.hangUp();
+            }
         }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
@@ -233,6 +241,8 @@ public final class Duress {
         // rebuilds notifications and the unread counter from the database
         MessagesStorage.getInstance(account).loadUnreadMessages();
         MessagesStorage.getInstance(account).updateWidgetsOf(concealed(account));
+        // the alphabetical lists of contacts are built without the hidden people
+        ContactsController.getInstance(account).loadContacts(true, 0);
     }
 
     /** An encrypted message has come to a chat that had none before: with the spare passcode the chat has to go. */
@@ -562,6 +572,61 @@ public final class Duress {
         for (int i = 0; i < hints.size(); i++) {
             if (!hides(account, DialogObject.getPeerDialogId(hints.get(i).peer))) {
                 result.add(hints.get(i));
+            }
+        }
+        return result;
+    }
+
+    /** For screens with lists of their own (calls, storage, exceptions): whatever belongs to a hidden chat goes. */
+    public static <T> void removeHidden(int account, Collection<T> list, java.util.function.ToLongFunction<T> dialogId) {
+        if (active && list != null) {
+            list.removeIf(item -> hides(account, dialogId.applyAsLong(item)));
+        }
+    }
+
+    public static ArrayList<TLRPC.TL_contact> visibleContacts(int account) {
+        ArrayList<TLRPC.TL_contact> contacts = ContactsController.getInstance(account).contacts;
+        if (!active || contacts == null) {
+            return contacts;
+        }
+        contacts = new ArrayList<>(contacts);
+        removeHidden(account, contacts, contact -> contact.user_id);
+        return contacts;
+    }
+
+    public static LongSparseIntArray visibleBlocked(int account) {
+        LongSparseIntArray blocked = MessagesController.getInstance(account).blockePeers;
+        if (!active) {
+            return blocked;
+        }
+        LongSparseIntArray result = new LongSparseIntArray();
+        for (int i = 0; i < blocked.size(); i++) {
+            if (!hides(account, blocked.keyAt(i))) {
+                result.put(blocked.keyAt(i), blocked.valueAt(i));
+            }
+        }
+        return result;
+    }
+
+    /** What is shown of a saved list (a folder, an exception of privacy); after editing it needs {@link #keepHidden}. */
+    public static ArrayList<Long> visibleIds(int account, ArrayList<Long> ids) {
+        if (!active || ids == null) {
+            return ids;
+        }
+        ArrayList<Long> result = new ArrayList<>(ids);
+        removeHidden(account, result, id -> id);
+        return result;
+    }
+
+    /** The edited list with the hidden chats of the old one: they must not get lost because nobody saw them. */
+    public static ArrayList<Long> keepHidden(int account, ArrayList<Long> before, ArrayList<Long> edited) {
+        if (!active || before == null) {
+            return edited;
+        }
+        ArrayList<Long> result = new ArrayList<>(edited);
+        for (Long id : before) {
+            if (hides(account, id) && !result.contains(id)) {
+                result.add(id);
             }
         }
         return result;

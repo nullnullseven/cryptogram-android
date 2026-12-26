@@ -69,6 +69,8 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
     private boolean isGroup;
     private ArrayList<Long> uidArray;
+    /** Cryptogram: with the hidden people, who are not shown but must not be lost. */
+    private ArrayList<Long> cryptogramAll;
     private boolean isAlwaysShare;
     public int rulesType;
 
@@ -97,7 +99,8 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
     public PrivacyUsersActivity(int type, ArrayList<Long> users, boolean group, boolean always) {
         super();
-        uidArray = users;
+        uidArray = org.cryptogram.Duress.visibleIds(currentAccount, users);
+        cryptogramAll = users;
         isAlwaysShare = always;
         isGroup = group;
         blockedUsersActivity = false;
@@ -199,7 +202,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                             updateRows();
                             finishFragment();
                             if (delegate != null) {
-                                delegate.didUpdateUserList(uidArray, true);
+                                delegate.didUpdateUserList(org.cryptogram.Duress.keepHidden(currentAccount, cryptogramAll, uidArray), true);
                             }
                         }, null).create();
                 alert.show();
@@ -230,7 +233,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                         }
                         updateRows();
                         if (delegate != null) {
-                            delegate.didUpdateUserList(uidArray, true);
+                            delegate.didUpdateUserList(org.cryptogram.Duress.keepHidden(currentAccount, cryptogramAll, uidArray), true);
                         }
                     });
                     presentFragment(fragment);
@@ -238,7 +241,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
             } else if (position >= usersStartRow && position < usersEndRow) {
                 if (currentType == TYPE_BLOCKED) {
                     Bundle args = new Bundle();
-                    args.putLong("user_id", getMessagesController().blockePeers.keyAt(position - usersStartRow));
+                    args.putLong("user_id", org.cryptogram.Duress.visibleBlocked(currentAccount).keyAt(position - usersStartRow));
                     presentFragment(new ProfileActivity(args));
                 } else {
                     Bundle args = new Bundle();
@@ -256,7 +259,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
         listView.setOnItemLongClickListener((view, position) -> {
             if (position >= usersStartRow && position < usersEndRow) {
                 if (currentType == TYPE_BLOCKED) {
-                    showUnblockAlert(getMessagesController().blockePeers.keyAt(position - usersStartRow), view);
+                    showUnblockAlert(org.cryptogram.Duress.visibleBlocked(currentAccount).keyAt(position - usersStartRow), view);
                 } else {
                     showUnblockAlert(uidArray.get(position - usersStartRow), view);
                 }
@@ -309,7 +312,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                 uidArray.remove(uid);
                 updateRows();
                 if (delegate != null) {
-                    delegate.didUpdateUserList(uidArray, false);
+                    delegate.didUpdateUserList(org.cryptogram.Duress.keepHidden(currentAccount, cryptogramAll, uidArray), false);
                 }
                 if (uidArray.isEmpty()) {
                     finishFragment();
@@ -333,7 +336,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
             int count;
             if (currentType == TYPE_BLOCKED) {
-                count = getMessagesController().blockePeers.size();
+                count = org.cryptogram.Duress.visibleBlocked(currentAccount).size();
             } else {
                 count = uidArray.size();
             }
@@ -458,7 +461,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                     ManageChatUserCell userCell = (ManageChatUserCell) holder.itemView;
                     long uid;
                     if (currentType == TYPE_BLOCKED) {
-                        uid = getMessagesController().blockePeers.keyAt(position - usersStartRow);
+                        uid = org.cryptogram.Duress.visibleBlocked(currentAccount).keyAt(position - usersStartRow);
                     } else {
                         uid = uidArray.get(position - usersStartRow);
                     }

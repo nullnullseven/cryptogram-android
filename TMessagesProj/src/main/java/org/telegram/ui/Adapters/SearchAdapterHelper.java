@@ -279,7 +279,7 @@ public class SearchAdapterHelper {
             phonesSearch.clear();
             phoneSearchMap.clear();
             String phone = PhoneFormat.stripExceptNumbers(query);
-            ArrayList<TLRPC.TL_contact> arrayList = ContactsController.getInstance(currentAccount).contacts;
+            ArrayList<TLRPC.TL_contact> arrayList = org.cryptogram.Duress.visibleContacts(currentAccount);
             boolean hasFullMatch = false;
             for (int a = 0, N = arrayList.size(); a < N; a++) {
                 TLRPC.TL_contact contact = arrayList.get(a);
@@ -627,6 +627,6 @@ public class SearchAdapterHelper {
     }
 
     protected boolean filter(TLObject obj) {
-        return true;
+        return !org.cryptogram.Duress.hidesObject(currentAccount, obj);
     }
 }

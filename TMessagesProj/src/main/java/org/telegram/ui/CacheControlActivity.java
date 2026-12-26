@@ -608,6 +608,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     }
                 }
                 fileInfo.type = addToType;
+                if (org.cryptogram.Duress.hides(currentAccount, fileInfo.dialogId)) {
+                    continue;
+                }
 
                 if (fileInfo.dialogId != 0) {
                     DialogFileEntities dilogEntites = dilogsFilesEntities.get(fileInfo.dialogId, null);
@@ -2622,7 +2625,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     TextCell textCell2 = (TextCell) holder.itemView;
                     CacheByChatsController cacheByChatsController = getMessagesController().getCacheByChatsController();
                     int keepMediaType = item.keepMediaType;
-                    int exceptionsCount = cacheByChatsController.getKeepMediaExceptions(itemInners.get(position).keepMediaType).size();
+                    final ArrayList<CacheByChatsController.KeepMediaException> shownExceptions = cacheByChatsController.getKeepMediaExceptions(itemInners.get(position).keepMediaType);
+                    org.cryptogram.Duress.removeHidden(currentAccount, shownExceptions, exception -> exception.dialogId);
+                    int exceptionsCount = shownExceptions.size();
                     String subtitle = null;
                     if (exceptionsCount > 0) {
                         subtitle = LocaleController.formatPluralString("ExceptionShort", exceptionsCount, exceptionsCount);

@@ -16,17 +16,9 @@ import android.provider.MediaStore;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DispatchQueue;
-import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
-import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.NotificationCenter;
-import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.Utilities;
-import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -51,8 +43,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Backups on the phone (Downloads/Backup) or in any file, and cleaning of this phone. Earlier versions could also put them
- * into "Saved Messages": such copies can still be read, but new ones are never sent to Telegram.
+ * Backups on the phone (Downloads/Backup) or in any file, and cleaning of this phone. They are never sent to Telegram.
  *
  * A series: files with the same 8 letters in the name come from one phone, each newer one contains all of the older ones.
  * Only within a series may old files be removed. After the texts were wiped (or restored) a new series begins, so the file
@@ -62,7 +53,6 @@ final class Backups {
 
     private static final Pattern NAME = Pattern.compile("(?:backup|cryptogram-copy)-([0-9a-f]{8})-[0-9]{8}-[0-9]{6}\\.bin");
     private static final long DAY = 24 * 3600_000L;
-    private static final long MAX_BYTES = 500L * 1024 * 1024;
     private static final int KEEP = 2;
     /** length of "yyyyMMdd-HHmmss.bin" at the end of the name */
     private static final int DATE = 19;
@@ -224,7 +214,7 @@ final class Backups {
         return Build.VERSION.SDK_INT >= 29;
     }
 
-    /** When the last copy was written and checked, or confirmed by Telegram; 0 if never. */
+    /** When the last copy was written and checked; 0 if never. */
     static long lastTime(int account) {
         return prefs().getLong("backup_time_" + user(account), 0);
     }
@@ -479,14 +469,6 @@ final class Backups {
         };
     }
 
-    private static String name(TLRPC.Message message) {
-        if (message == null || message.media == null || message.media.document == null) {
-            return null;
-        }
-        String name = FileLoader.getDocumentFileName(message.media.document);
-        return name != null && NAME.matcher(name).matches() ? name : null;
-    }
-
     private static String series(String name) {
         Matcher matcher = NAME.matcher(name);
         return matcher.matches() ? matcher.group(1) : "";
@@ -585,108 +567,6 @@ final class Backups {
 
     // ---- restoring ----
 
-    /** Backup files in "Saved Messages", the newest first. */
-    private static void list(int account, Done<List<TLRPC.Message>> callback) {
-        page(account, 0, 20, new ArrayList<>(), callback);
-    }
-
-    private static void page(int account, int offset, int left, List<TLRPC.Message> found, Done<List<TLRPC.Message>> callback) {
-        TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
-        req.peer = new TLRPC.TL_inputPeerSelf();
-        req.q = "";
-        req.filter = new TLRPC.TL_inputMessagesFilterDocument();
-        req.offset_id = offset;
-        req.limit = 100;
-        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(response instanceof TLRPC.messages_Messages)) {
-                callback.done(null, t("err.saved"));
-                return;
-            }
-            ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
-            int oldest = offset;
-            for (TLRPC.Message message : messages) {
-                oldest = oldest == 0 ? message.id : Math.min(oldest, message.id);
-                // somebody else's file forwarded here is not ours
-                if (name(message) != null && message.fwd_from == null && message.media.document.size <= MAX_BYTES) {
-                    message.dialog_id = user(account);
-                    found.add(message);
-                }
-            }
-            if (messages.size() < 100 || left <= 1 || oldest == offset) {
-                found.sort((a, b) -> Integer.compare(b.id, a.id));
-                callback.done(found, null);
-            } else {
-                page(account, oldest, left - 1, found, callback);
-            }
-        }));
-    }
-
-    /** Main thread. All series are read, because after a cleaning the older texts are only in an older series. */
-    static void restoreFromSaved(int account, Backup.Keyring keys, Done<Restored> callback) {
-        list(account, (messages, error) -> {
-            if (error != null || messages.isEmpty()) {
-                callback.done(null, error != null ? error : t("err.noCopies"));
-                return;
-            }
-            nextFile(account, keys, messages, 0, new HashSet<>(), new Restored(), null, callback);
-        });
-    }
-
-    private static void nextFile(int account, Backup.Keyring keys, List<TLRPC.Message> messages, int index, Set<String> ready, Restored sum, String lastError, Done<Restored> callback) {
-        if (index >= messages.size()) {
-            if (sum.files > 0) {
-                finishRestore(account, keys, sum, callback);
-            } else {
-                callback.done(sum.otherCode > 0 ? sum : null, sum.otherCode > 0 ? t("err.secret") : lastError);
-            }
-            return;
-        }
-        TLRPC.Message message = messages.get(index);
-        String series = series(name(message));
-        if (ready.contains(series)) {
-            nextFile(account, keys, messages, index + 1, ready, sum, lastError, callback);
-            return;
-        }
-        download(account, message, file -> {
-            if (file == null) {
-                sum.failed++;
-                nextFile(account, keys, messages, index + 1, ready, sum, t("err.download"), callback);
-                return;
-            }
-            read(account, keys, () -> new FileInputStream(file), (one, error) -> {
-                if (error == null) {
-                    ready.add(series);
-                    sum.files++;
-                    sum.added += one.added;
-                    sum.time = Math.max(sum.time, one.time);
-                } else if (one != null) {
-                    ready.add(series);
-                    sum.otherCode++;
-                    sum.needPassword |= one.needPassword;
-                    sum.needCode |= one.needCode;
-                } else {
-                    sum.failed++;
-                }
-                nextFile(account, keys, messages, index + 1, ready, sum, error, callback);
-            });
-        });
-    }
-
-    private static void download(int account, TLRPC.Message message, Utilities.Callback<File> callback) {
-        FileLoader loader = FileLoader.getInstance(account);
-        TLRPC.Document document = message.media.document;
-        for (boolean cache : new boolean[]{false, true}) {
-            File file = loader.getPathToAttach(document, cache);
-            if (file != null && file.isFile() && file.length() == document.size) {
-                callback.run(file);
-                return;
-            }
-        }
-        MessageObject parent = new MessageObject(account, message, false, false);
-        new Media.Download(account, FileLoader.getAttachFileName(document), callback::run)
-                .start(() -> loader.loadFile(document, parent, FileLoader.PRIORITY_HIGH, 0));
-    }
-
     static void restoreFromFiles(int account, Backup.Keyring keys, List<Opener> files, Done<Restored> callback) {
         nextOpener(account, keys, files, 0, new Restored(), null, callback);
     }
@@ -707,8 +587,8 @@ final class Backups {
                 sum.time = Math.max(sum.time, one.time);
             } else if (one != null) {
                 sum.otherCode++;
-                    sum.needPassword |= one.needPassword;
-                    sum.needCode |= one.needCode;
+                sum.needPassword |= one.needPassword;
+                sum.needCode |= one.needCode;
             } else {
                 sum.failed++;
             }

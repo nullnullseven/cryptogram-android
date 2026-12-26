@@ -376,7 +376,7 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
             updateButton(false);
         }
 
-        contacts.addAll(ContactsController.getInstance(currentAccount).contacts);
+        contacts.addAll(org.cryptogram.Duress.visibleContacts(currentAccount));
         contactsMap.putAll(ContactsController.getInstance(currentAccount).usersSectionsDict);
         contactsLetters.addAll(ContactsController.getInstance(currentAccount).sortedUsersSectionsArray);
         hints.addAll(org.cryptogram.Duress.visibleHints(currentAccount));
@@ -956,7 +956,7 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         } else if (id == NotificationCenter.contactsDidLoad) {
             if (contacts.isEmpty()) {
                 final ContactsController contactsController = ContactsController.getInstance(currentAccount);
-                contacts.addAll(contactsController.contacts);
+                contacts.addAll(org.cryptogram.Duress.visibleContacts(currentAccount));
                 contactsMap.putAll(contactsController.usersSectionsDict);
                 contactsLetters.addAll(contactsController.sortedUsersSectionsArray);
                 adapter.update(true);
