@@ -245,7 +245,7 @@ public final class Groups {
 
     /**
      * Telegram turns a group into a supergroup with another id, sometimes just because of a changed setting. The lock must
-     * stay closed there, otherwise the next message would go out as plain text.
+     * stay closed there, otherwise the next message would go out as plain text. The keys move too, see GroupCrypto.move().
      */
     public static void onMigrated(int account, TLRPC.Chat chat) {
         if (chat.migrated_to == null || chat.migrated_to.channel_id == 0) {
@@ -258,6 +258,34 @@ public final class Groups {
         if (prefs().getBoolean(lockKey(account, -chat.id), false) && !prefs().contains(lockKey(account, next))) {
             setLocked(account, next, true);
         }
+        if (touched(account).contains(-chat.id) && prefs().getBoolean(lockKey(account, next), false) && moved.add(lockKey(account, next))) {
+            queue.postRunnable(() -> move(account, -chat.id, next));
+        }
+    }
+
+    /** Asked once per start of the app: Telegram shows us the old group again and again. */
+    private static final Set<String> moved = ConcurrentHashMap.newKeySet();
+
+    private static void move(int account, long from, long to) {
+        GroupCrypto crypto = crypto(account);
+        if (crypto == null) {
+            moved.remove(lockKey(account, to));
+            return;
+        }
+        if (!crypto.move(from, to)) {
+            return;
+        }
+        // what has come to the new group before is read once more, now with the keys
+        String chat = account + "/" + to + "/";
+        synchronized (shown) {
+            shown.keySet().removeIf(key -> key.startsWith(chat));
+        }
+        searched.keySet().removeIf(key -> key.startsWith(chat));
+        AndroidUtilities.runOnUIThread(() -> {
+            retryWaiting(account, to);
+            tellChanged(account, to);
+        });
+        handOut(account, to);
     }
 
     /**
@@ -498,7 +526,7 @@ public final class Groups {
                         : "🔒 " + t("msg.rejected") : "";
                 break;
             case NO_KEY:
-                if (!forwarded && crypto.isJoined(dialogId)) {
+                if (!forwarded && (crypto.isJoined(dialogId) || dialogId < 0 && isLocked(account, dialogId))) {
                     wait(account, dialogId, from, message);
                 }
                 return null;
@@ -516,7 +544,7 @@ public final class Groups {
         if (type == 'K') {
             AndroidUtilities.runOnUIThread(() -> retryWaiting(account, dialogId));
         }
-        if ((type == 'H' || type == 'K') && !forwarded && from == dialogId) {
+        if ((type == 'H' || type == 'K') && !forwarded && (from == dialogId || dialogId < 0)) {
             handOut(account, dialogId);
         }
         return opened;
@@ -572,6 +600,10 @@ public final class Groups {
             if (map.size() < 300) {
                 map.put(message.id, message);
             }
+        }
+        GroupCrypto crypto = crypto(account);
+        if (crypto == null || !crypto.isJoined(dialogId)) {
+            return; // the keys may still move here from the old group
         }
         String person = key + "/" + from;
         Long last = searched.get(person);
@@ -690,25 +722,30 @@ public final class Groups {
 
     private static final Set<String> handing = new HashSet<>();
 
-    /** Sends the key to the texts that are waiting for this person, if there are any. Does nothing in all other cases. */
+    /** Sends the key to the texts that are waiting for this person, or to a group that has moved. Does nothing in all other cases. */
     private static void handOut(int account, long dialogId) {
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
-            if (crypto == null || !crypto.canHandOut(dialogId)) {
+            if (crypto == null || !crypto.canHandOut(dialogId) || dialogId < 0 && !isLocked(account, dialogId)) {
                 return;
             }
             MessagesController controller = MessagesController.getInstance(account);
-            TLRPC.User stored = controller.getUser(dialogId) != null ? null : org.telegram.messenger.MessagesStorage.getInstance(account).getUserSync(dialogId);
+            TLRPC.Chat storedChat = dialogId > 0 || controller.getChat(-dialogId) != null ? null : org.telegram.messenger.MessagesStorage.getInstance(account).getChatSync(-dialogId);
+            TLRPC.User stored = dialogId < 0 || controller.getUser(dialogId) != null ? null : org.telegram.messenger.MessagesStorage.getInstance(account).getUserSync(dialogId);
             String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
             AndroidUtilities.runOnUIThread(() -> {
                 if (stored != null) {
                     controller.putUser(stored, true);
                 }
+                if (storedChat != null) {
+                    controller.putChat(storedChat, true);
+                }
                 if (controller.blockePeers.indexOfKey(dialogId) >= 0 || !handing.add(key)) {
                     return;
                 }
                 // if it fails, the next connection or the next text tries again
-                shareKeys(account, dialogId, error -> handing.remove(key));
+                // (in a group not at once: every key that comes from the others would ask again)
+                shareKeys(account, dialogId, error -> AndroidUtilities.runOnUIThread(() -> handing.remove(key), error != null && dialogId < 0 ? 60_000 : 0));
             });
         });
     }
@@ -722,6 +759,9 @@ public final class Groups {
             GroupCrypto crypto = crypto(account);
             if (crypto != null) {
                 for (long dialogId : crypto.waitingChats()) {
+                    handOut(account, dialogId);
+                }
+                for (long dialogId : crypto.chatsToGreet()) {
                     handOut(account, dialogId);
                 }
             }

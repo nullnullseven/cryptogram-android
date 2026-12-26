@@ -199,6 +199,98 @@ public final class GroupCrypto {
         return store.get("g/" + group + "/wrap") != null;
     }
 
+    // ---- the group has got another id ----
+
+    /** Instead of "who introduced": we knew this key in the group before it became a supergroup. Never comes from the network. */
+    private static final long MOVED = -1;
+
+    /**
+     * Telegram has turned a group into a supergroup. Every phone takes the keys it knows along, by itself:
+     * a friend's key was announced to us in the old group, and our own is signed anew for the new one. Sender Keys stay behind.
+     * Whoever was unknown in the old group is unknown in the new one. False if there is nothing to take or it is not needed.
+     *
+     * "greet" stays until we have posted our key in the new group, see canHandOut(). Newcomers would not know us otherwise, and
+     * whoever has missed that we have a new phone would go on writing to the old one.
+     */
+    public synchronized boolean move(long from, long to) {
+        String old = "g/" + from, now = "g/" + to;
+        byte[] mine = store.get(old + "/wrap"), other = store.get(now + "/other");
+        if (from >= 0 || to >= 0 || from == to || mine == null || isJoined(to)
+                // another device of mine is already there
+                || other != null && ByteBuffer.wrap(other).getLong() > created(Arrays.copyOfRange(mine, 32, mine.length))) {
+            return false;
+        }
+        store.transaction(() -> {
+            for (String slot : new String[]{"/wrap", "/wrapold"}) {
+                byte[] wrap = store.get(old + slot);
+                if (wrap != null) {
+                    byte[] unsigned = Arrays.copyOfRange(wrap, 32, 32 + BUNDLE - 64);
+                    store.put(now + slot, concat(Arrays.copyOf(wrap, 32), unsigned, identity.getPrivateKey().calculateSignature(signedPart("hello", to, unsigned))));
+                }
+            }
+            store.put(now + "/greet", new byte[]{1});
+            store.put(now + "/from", ByteBuffer.allocate(8).putLong(from).array());
+            for (String dir : new String[]{"/seen/", "/pending/", "/notice/"}) {
+                for (String path : store.keys(old + dir)) {
+                    String target = now + path.substring(old.length());
+                    if (store.get(target) == null) {
+                        store.put(target, store.get(path));
+                    }
+                }
+            }
+            for (String path : store.keys(old + "/dev/")) {
+                moveDevice(path, now + path.substring(old.length()), to);
+            }
+        });
+        return true;
+    }
+
+    /** The other person may already have written in the new group: then the same rules apply as in acceptBundle(). */
+    private void moveDevice(String path, String target, long to) {
+        byte[] known = store.get(path), there = store.get(target);
+        long user = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+        boolean direct = ByteBuffer.wrap(known).getLong() == 0;
+        if (direct) {
+            ByteBuffer.wrap(known).putLong(MOVED);
+        }
+        if (there == null) {
+            store.put(target, known);
+            return;
+        }
+        byte[] bundle = Arrays.copyOfRange(known, 8, known.length), newer = Arrays.copyOfRange(there, 8, there.length);
+        boolean thereDirect = ByteBuffer.wrap(there).getLong() == 0;
+        if (Arrays.equals(identityOf(bundle), identityOf(newer))) {
+            if (created(bundle) > created(newer)) {
+                store.put(target, known);
+            } else if (!thereDirect && direct) {
+                ByteBuffer.wrap(there).putLong(MOVED);
+                store.put(target, there);
+            }
+        } else if (thereDirect && (!direct || created(newer) > created(bundle))) {
+            // it looked like the first key of this person, but we know another one
+            store.put("g/" + to + "/notice/" + user, identityOf(newer));
+            store.put("g/" + to + "/newcomer", new byte[]{1});
+        } else {
+            store.put(target, known);
+            String seen = "/seen/" + user + "/" + name(identityOf(newer));
+            if (store.get(path.substring(0, path.indexOf("/dev/")) + seen) == null) {
+                // never announced to us as a change, so it must not even count as an older key of this person
+                store.delete("g/" + to + seen);
+            }
+        }
+    }
+
+    /** This person has a new wrap key and cannot open what we have sent to the old one. */
+    private void forgetHanded(long group, byte[] key) {
+        byte[] state = store.get("g/" + group + "/out"), name = Arrays.copyOf(sha(key), 16);
+        for (int i = 28; state != null && i < state.length; i += 16) {
+            if (Arrays.equals(Arrays.copyOfRange(state, i, i + 16), name)) {
+                store.put("g/" + group + "/out", concat(Arrays.copyOf(state, i), Arrays.copyOfRange(state, i + 16, state.length)));
+                return;
+            }
+        }
+    }
+
     /** Creates a fresh wrap key for this group; the returned hello has to be posted. */
     public synchronized String join(long group, long now) {
         byte[][] result = new byte[1][];
@@ -206,6 +298,23 @@ public final class GroupCrypto {
             byte[] old = store.get("g/" + group + "/wrap");
             if (old != null) {
                 store.put("g/" + group + "/wrapold", old);
+            }
+            byte[] moved = store.get("g/" + group + "/from");
+            if (moved != null) {
+                // the same keys lie in the old group for its history; they must not live longer there than here
+                boolean left = false;
+                for (String slot : new String[]{"/wrap", "/wrapold"}) {
+                    String path = "g/" + ByteBuffer.wrap(moved).getLong() + slot;
+                    byte[] there = store.get(path);
+                    if (there != null && old != null && Arrays.equals(Arrays.copyOf(there, 32), Arrays.copyOf(old, 32))) {
+                        left = true;
+                    } else {
+                        store.delete(path);
+                    }
+                }
+                if (!left) {
+                    store.delete("g/" + group + "/from");
+                }
             }
             ECPrivateKey key = ECPrivateKey.generate();
             byte[] unsigned = ByteBuffer.allocate(BUNDLE - 64).putLong(me).put(pub(identity.getPublicKey().getPublicKey()))
@@ -266,7 +375,7 @@ public final class GroupCrypto {
 
     private Kind acceptBundle(long group, long from, byte[] bundle, long relayedBy, long now) {
         long created = created(bundle);
-        if (ByteBuffer.wrap(bundle).getLong() != from || created > now + 86400) {
+        if (from <= 0 || ByteBuffer.wrap(bundle).getLong() != from || created > now + 86400) {
             return Kind.REJECTED;
         }
         byte[] key = identityOf(bundle);
@@ -286,6 +395,9 @@ public final class GroupCrypto {
                 store.put("g/" + group + "/wrapold", mine);
                 store.delete("g/" + group + "/wrap");
                 return Kind.HELLO_CHANGED;
+            }
+            if (relayedBy == 0 && otherDevice && mine == null) {
+                store.put("g/" + group + "/other", ByteBuffer.allocate(8).putLong(created).array());
             }
             return Kind.SERVICE;
         }
@@ -309,10 +421,20 @@ public final class GroupCrypto {
             return Kind.HELLO;
         }
         byte[] knownBundle = Arrays.copyOfRange(known, 8, known.length);
-        boolean knownRelayed = ByteBuffer.wrap(known).getLong() != 0;
+        boolean knownRelayed = ByteBuffer.wrap(known).getLong() != 0, knownMoved = ByteBuffer.wrap(known).getLong() == MOVED;
         if (Arrays.equals(identityOf(knownBundle), key)) {
             if (created > created(knownBundle) || relayedBy == 0 && knownRelayed && created == created(knownBundle)) {
+                if (knownMoved && relayedBy != 0) {
+                    ByteBuffer.wrap(record).putLong(MOVED);
+                }
                 saveDevice(group, from, record);
+                if (knownMoved && !Arrays.equals(Arrays.copyOfRange(knownBundle, 40, 72), Arrays.copyOfRange(bundle, 40, 72))) {
+                    // did not move like we did but joined anew
+                    forgetHanded(group, key);
+                    if (relayedBy == 0) {
+                        store.put("g/" + group + "/newcomer", new byte[]{1});
+                    }
+                }
             }
             return Kind.SERVICE;
         }
@@ -320,7 +442,7 @@ public final class GroupCrypto {
             // hearsay never replaces what we already have
             return Kind.SERVICE;
         }
-        if (!knownRelayed && created <= created(knownBundle)) {
+        if ((!knownRelayed || knownMoved) && created <= created(knownBundle)) {
             return Kind.SERVICE;
         }
         if (blocked) {
@@ -342,7 +464,8 @@ public final class GroupCrypto {
 
     private void receiveDirectory(long group, long from, byte[] data, long now) {
         // there is nobody to introduce in a private chat: it could only be a false key of the other person, slipped in without a trace
-        if (group > 0 || data.length % BUNDLE != 0) {
+        // an anonymous admin or a channel has no number, and 0 would count as "announced by the person"
+        if (group > 0 || from <= 0 || data.length % BUNDLE != 0) {
             return;
         }
         for (int i = 0; i < data.length; i += BUNDLE) {
@@ -627,6 +750,7 @@ public final class GroupCrypto {
             store.transaction(() -> {
                 store.put("g/" + group + "/out", concat(state, concat(message.recipients.toArray(new byte[0][]))));
                 store.delete("g/" + group + "/early");
+                store.delete("g/" + group + "/greet");
             });
         }
     }
@@ -679,8 +803,14 @@ public final class GroupCrypto {
         return early(group, store.get("g/" + group + "/out")) != null;
     }
 
-    /** They have joined: the key can be handed out without waiting for our next text. */
+    /**
+     * They have joined: the key can be handed out without waiting for our next text. In a group: once after
+     * it has moved.
+     */
     public synchronized boolean canHandOut(long group) {
+        if (group < 0) {
+            return isJoined(group) && store.get("g/" + group + "/greet") != null && store.keys("g/" + group + "/notice/").isEmpty();
+        }
         if (!isJoined(group) || !isWaiting(group)) {
             return false;
         }
@@ -694,6 +824,16 @@ public final class GroupCrypto {
         for (String key : store.keys("g/")) {
             if (key.endsWith("/early")) {
                 result.add(Long.parseLong(key.substring(2, key.length() - "/early".length())));
+            }
+        }
+        return result;
+    }
+
+    public synchronized List<Long> chatsToGreet() {
+        List<Long> result = new ArrayList<>();
+        for (String key : store.keys("g/-")) {
+            if (key.endsWith("/greet")) {
+                result.add(Long.parseLong(key.substring(2, key.length() - "/greet".length())));
             }
         }
         return result;
@@ -869,7 +1009,7 @@ public final class GroupCrypto {
     private boolean usable(long group, long user, byte[] record, Set<Long> inGroup) {
         long relayedBy = ByteBuffer.wrap(record).getLong();
         // an introduction is worth something only while the person who made it is in the group
-        return inGroup.contains(user) && (relayedBy == 0 || inGroup.contains(relayedBy)) && store.get("g/" + group + "/pending/" + user) == null;
+        return inGroup.contains(user) && (relayedBy == 0 || relayedBy == MOVED || inGroup.contains(relayedBy)) && store.get("g/" + group + "/pending/" + user) == null;
     }
 
     public synchronized List<Member> members(long group, Collection<Long> participants) {
@@ -890,7 +1030,7 @@ public final class GroupCrypto {
             Member m = new Member();
             m.userId = user;
             m.blocked = blocked;
-            m.relayedBy = record == null ? 0 : ByteBuffer.wrap(record).getLong();
+            m.relayedBy = record == null || ByteBuffer.wrap(record).getLong() == MOVED ? 0 : ByteBuffer.wrap(record).getLong();
             m.verified = !blocked && record != null && Arrays.equals(store.get("verified/" + user), identityOf(Arrays.copyOfRange(record, 8, record.length)));
             result.add(m);
         }
