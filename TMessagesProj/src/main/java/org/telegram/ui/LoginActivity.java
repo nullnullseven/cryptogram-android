@@ -3100,6 +3100,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         }
                         String userPhone = userConfig.getCurrentUser().phone;
                         if (PhoneNumberUtils.compare(phone, userPhone) && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
+                            if (org.cryptogram.Duress.hidesAccount(a)) {
+                                needHideProgress(false);
+                                needShowAlert(getString(R.string.AppName), getString(R.string.FloodWait));
+                                return;
+                            }
                             final int num = a;
                             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                             builder.setTitle(getString(R.string.AppName));
@@ -3648,6 +3653,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             continue;
                         }
                         if (userConfig.getClientUserId() == userId && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
+                            if (org.cryptogram.Duress.hidesAccount(a)) {
+                                needHideProgress(false);
+                                needShowAlert(getString(R.string.AppName), getString(R.string.FloodWait));
+                                return;
+                            }
                             if (UserConfig.selectedAccount != a) {
                                 ((LaunchActivity) getParentActivity()).switchToAccount(a, true);
                             }

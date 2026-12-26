@@ -416,6 +416,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         instance = this;
         ApplicationLoader.postInitApplication();
+        org.cryptogram.Duress.ensureAccount();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -1225,7 +1226,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void switchToAccount(int account, boolean removeAll, GenericProvider<Void, MainTabsActivity> dialogsActivityProvider) {
-        if (account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account)) {
+        if (account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account) || org.cryptogram.Duress.hidesAccount(account)) {
             return;
         }
         switchingAccount = true;
@@ -1272,7 +1273,22 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     /** Cryptogram: after the passcode mode has changed nothing opened before may stay on the screen. */
     private void closeStaleScreens() {
-        if (!org.cryptogram.Duress.takeScreensStale() || !UserConfig.getInstance(currentAccount).isClientActivated()) {
+        if (!org.cryptogram.Duress.takeScreensStale()) {
+            return;
+        }
+        final int previousAccount = currentAccount;
+        final boolean accountChanged = previousAccount != UserConfig.selectedAccount;
+        if (accountChanged) {
+            // the spare passcode shows one chosen account, the main one returns to the account that was open
+            ConnectionsManager.getInstance(previousAccount).setAppPaused(true, false);
+            checkCurrentAccount();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activeAccountChanged, currentAccount);
+        }
+        if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+            if (accountChanged) {
+                org.cryptogram.Duress.closeWindows();
+                switchToAvailableAccountOrLogout();
+            }
             return;
         }
         for (Dialog dialog : new ArrayList<>(visibleDialogs)) {
@@ -1302,12 +1318,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         DialogsActivity.viewOffset = 0;
         actionBarLayout.addFragmentToStack(new MainTabsActivity(), INavigationLayout.FORCE_ATTACH_VIEW_AS_FIRST);
         actionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+        if (accountChanged) {
+            if (!ApplicationLoader.mainInterfacePaused) {
+                ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
+            }
+            updateCurrentConnectionState(currentAccount);
+        }
     }
 
     private void switchToAvailableAccountOrLogout() {
         int account = -1;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
+            if (org.cryptogram.Duress.showsAccount(a)) {
                 account = a;
                 break;
             }
@@ -1585,6 +1607,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @SuppressLint("Range")
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
+        if (intent != null && intent.hasExtra("currentAccount") && org.cryptogram.Duress.hidesAccount(intent.getIntExtra("currentAccount", -1))) {
+            // an old notification, shortcut or widget of a hidden account just opens the app
+            return handleIntent(new Intent(Intent.ACTION_MAIN), isNew, restore, fromPassword, progress, rebuildFragments, openedTelegram);
+        }
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
             return true;
         }
@@ -2656,7 +2682,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 long wantUserId = Long.parseLong(accountUserID);
                                                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                                                     UserConfig cfg = UserConfig.getInstance(a);
-                                                    if (cfg.isClientActivated() && cfg.getClientUserId() == wantUserId) {
+                                                    if (cfg.isClientActivated() && cfg.getClientUserId() == wantUserId && !org.cryptogram.Duress.hidesAccount(a)) {
                                                         intentAccount[0] = a;
                                                         switchToAccount(a, true);
                                                         break;
@@ -2951,7 +2977,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
                                             for (int a = -1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                                                 int i = a == -1 ? intentAccount[0] : a;
-                                                if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
+                                                if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId && !org.cryptogram.Duress.hidesAccount(i)) {
                                                     intentAccount[0] = i;
                                                     switchToAccount(intentAccount[0], true);
                                                     break;
@@ -4190,7 +4216,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             progress.onCancel(() -> AndroidUtilities.cancelRunOnUIThread(runnable));
             AndroidUtilities.runOnUIThread(runnable, 7500);
             return;
-        } else if (state == 0 && UserConfig.getActivatedAccountsCount() >= 2 && auth != null) {
+        } else if (state == 0 && org.cryptogram.Duress.shownAccounts() >= 2 && auth != null) {
             AlertsCreator.createAccountSelectDialog(this, account -> {
                 if (account != intentAccount) {
                     switchToAccount(account, true);
@@ -8933,7 +8959,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
                 int account = -1;
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    if (UserConfig.getInstance(a).isClientActivated()) {
+                    if (org.cryptogram.Duress.showsAccount(a)) {
                         account = a;
                         break;
                     }
@@ -9006,7 +9032,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
                 int account = -1;
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    if (UserConfig.getInstance(a).isClientActivated()) {
+                    if (org.cryptogram.Duress.showsAccount(a)) {
                         account = a;
                         break;
                     }

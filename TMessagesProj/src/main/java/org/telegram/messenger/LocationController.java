@@ -968,6 +968,29 @@ public class LocationController extends BaseController implements NotificationCe
         });
     }
 
+    /** Cryptogram: for the screens; with the spare passcode hidden chats and accounts are left out. */
+    public static ArrayList<SharingLocationInfo> getShownLocations(int account) {
+        final ArrayList<SharingLocationInfo> all = LocationController.getInstance(account).sharingLocationsUI;
+        if (!org.cryptogram.Duress.isActive()) {
+            return all;
+        }
+        final ArrayList<SharingLocationInfo> shown = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            if (!org.cryptogram.Duress.hides(account, all.get(i).did)) {
+                shown.add(all.get(i));
+            }
+        }
+        return shown;
+    }
+
+    public static int getShownLocationsCount() {
+        int count = 0;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            count += getShownLocations(a).size();
+        }
+        return count;
+    }
+
     public static int getLocationsCount() {
         int count = 0;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

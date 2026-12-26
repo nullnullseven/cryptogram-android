@@ -257,12 +257,15 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
     }
 
     protected boolean handleIntent(final Intent intent, final boolean isNew, final boolean restore, final boolean fromPassword, final int intentAccount, int state) {
+        if (org.cryptogram.Duress.hidesAccount(intentAccount) && !org.cryptogram.Duress.hidesAccount(UserConfig.selectedAccount)) {
+            return handleIntent(intent, isNew, restore, fromPassword, UserConfig.selectedAccount, state);
+        }
         if (!checkPasscode(intent, isNew, restore, fromPassword, intentAccount, state)) {
             return false;
         }
         if ("org.telegram.passport.AUTHORIZE".equals(intent.getAction())) {
             if (state == 0) {
-                int activatedAccountsCount = UserConfig.getActivatedAccountsCount();
+                int activatedAccountsCount = org.cryptogram.Duress.shownAccounts();
                 if (activatedAccountsCount == 0) {
                     passcodeSaveIntent = intent;
                     passcodeSaveIntentIsNew = isNew;

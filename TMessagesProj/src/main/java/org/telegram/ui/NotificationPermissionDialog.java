@@ -133,7 +133,7 @@ public class NotificationPermissionDialog extends BottomSheet implements Notific
         int counter = 0;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; ++a) {
             MessagesStorage messagesStorage = MessagesStorage.getInstance(a);
-            if (messagesStorage != null) {
+            if (messagesStorage != null && !org.cryptogram.Duress.hidesAccount(a)) {
                 counter += messagesStorage.getMainUnreadCount();
             }
         }

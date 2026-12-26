@@ -2,6 +2,8 @@ package org.cryptogram;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Base64;
@@ -9,7 +11,10 @@ import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatsWidgetProvider;
+import org.telegram.messenger.ContactsWidgetProvider;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FeedWidgetProvider;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
@@ -18,6 +23,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -39,7 +45,8 @@ import androidx.collection.LongSparseArray;
 
 /**
  * The spare passcode opens the app as if it were the usual Telegram: chosen chats are hidden, and so is every trace of
- * Cryptogram: locks, warnings, settings and all chats where encryption has ever been used.
+ * Cryptogram: locks, warnings, settings and all chats where encryption has ever been used. If one account is chosen,
+ * the others are hidden too, with their notifications and calls.
  *
  * The mode survives a restart of the app and ends only when the main passcode is entered on the lock screen.
  * This protects against a person looking through the app. It does not protect against forensic analysis:
@@ -51,9 +58,13 @@ public final class Duress {
     private static final String KEY_SALT = "duress_salt";
     private static final String KEY_ACTIVE = "duress_active";
     private static final String KEY_HIDDEN = "duress_hidden_";
+    private static final String KEY_ACCOUNT = "duress_account"; // the only account to be shown, by user id; 0: all
+    private static final String KEY_OTHERS = "duress_others"; // while the mode is on: accounts that are not shown
+    private static final String KEY_BACK = "duress_back"; // the account to return to
 
     private static final ConcurrentHashMap<Long, Set<Long>> hidden = new ConcurrentHashMap<>();
     private static volatile boolean active;
+    private static volatile Set<Long> others = Collections.emptySet();
 
     static {
         SharedPreferences p = prefs();
@@ -68,6 +79,7 @@ public final class Duress {
             editor.remove("duress_mode").remove("duress_hash_clean").remove("duress_salt_clean").commit();
         }
         active = p.getBoolean(KEY_ACTIVE, false);
+        others = readIds(KEY_OTHERS);
     }
     private static volatile boolean screensStale;
 
@@ -108,6 +120,7 @@ public final class Duress {
         prefs().edit().clear().commit();
         Extras.forgetFeed();
         hidden.clear();
+        others = Collections.emptySet();
         if (active) {
             active = false;
             refreshColors();
@@ -171,8 +184,16 @@ public final class Duress {
         if (active == value) {
             return;
         }
+        if (value) {
+            hideOthers();
+        }
         active = value;
         prefs().edit().putBoolean(KEY_ACTIVE, value).commit();
+        if (value) {
+            ensureAccount();
+        } else {
+            showOthers();
+        }
         screensStale = true;
         refreshColors();
         if (value) {
@@ -185,6 +206,22 @@ public final class Duress {
                 Groups.refreshPreviews(a);
                 refresh(a);
             }
+        }
+        refreshWidgets();
+    }
+
+    /** Widgets on the home screen may belong to an account that has just been hidden or shown. */
+    private static void refreshWidgets() {
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(ApplicationLoader.applicationContext);
+            for (Class<?> type : new Class<?>[]{ChatsWidgetProvider.class, ContactsWidgetProvider.class, FeedWidgetProvider.class}) {
+                int[] ids = manager.getAppWidgetIds(new ComponentName(ApplicationLoader.applicationContext, type));
+                if (ids != null && ids.length > 0) {
+                    manager.notifyAppWidgetViewDataChanged(ids, R.id.list_view);
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 
@@ -244,6 +281,123 @@ public final class Duress {
             }
         }
         windows.clear();
+    }
+
+    // ---- the only account to be shown ----
+
+    /** User id of the account that stays with the spare passcode; 0: all accounts stay. */
+    public static long getAccount() {
+        return prefs().getLong(KEY_ACCOUNT, 0);
+    }
+
+    public static void setAccount(long userId) {
+        prefs().edit().putLong(KEY_ACCOUNT, userId).commit();
+    }
+
+    /** The slot where the user is logged in, or -1. */
+    public static int slotOf(long userId) {
+        for (int a = 0; userId != 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated() && UserConfig.getInstance(a).getClientUserId() == userId) {
+                return a;
+            }
+        }
+        return -1;
+    }
+
+    /** With the spare passcode this account must look as if it were not on the phone at all. */
+    public static boolean hidesAccount(int account) {
+        return active && !others.isEmpty() && account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT && others.contains(UserConfig.getInstance(account).getClientUserId());
+    }
+
+    /** For lists of accounts: logged in and not hidden. */
+    public static boolean showsAccount(int account) {
+        return UserConfig.getInstance(account).isClientActivated() && !hidesAccount(account);
+    }
+
+    public static int shownAccounts() {
+        int count = 0;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (showsAccount(a)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** The list is fixed here, so that an account added later, with the spare passcode, does not vanish at once. */
+    private static void hideOthers() {
+        long shown = getAccount(), current = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        Set<Long> ids = new HashSet<>();
+        if (shown != 0) {
+            if (slotOf(shown) < 0) {
+                shown = current; // the chosen account has logged out: at least the others must not appear
+            }
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                long id = UserConfig.getInstance(a).getClientUserId();
+                if (UserConfig.getInstance(a).isClientActivated() && id != shown) {
+                    ids.add(id);
+                }
+            }
+        }
+        HashSet<String> strings = new HashSet<>();
+        for (Long id : ids) {
+            strings.add(Long.toString(id));
+        }
+        prefs().edit().putStringSet(KEY_OTHERS, strings).putLong(KEY_BACK, current).commit();
+        others = ids;
+    }
+
+    private static void showOthers() {
+        int slot = slotOf(prefs().getLong(KEY_BACK, 0));
+        boolean nothingHidden = others.isEmpty();
+        others = Collections.emptySet();
+        prefs().edit().remove(KEY_OTHERS).remove(KEY_BACK).commit();
+        for (int a = 0; slot < 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()) {
+                slot = a; // the account that was open has logged out
+            }
+        }
+        if (!nothingHidden && slot >= 0) {
+            select(slot);
+        }
+    }
+
+    /** The app must never open on a hidden account. The screens follow in LaunchActivity.closeStaleScreens(). */
+    public static void ensureAccount() {
+        if (!hidesAccount(UserConfig.selectedAccount)) {
+            return;
+        }
+        int slot = slotOf(getAccount());
+        for (int a = 0; slot < 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (showsAccount(a)) {
+                slot = a;
+            }
+        }
+        for (int a = 0; slot < 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.getInstance(a).isClientActivated()) {
+                slot = a; // the shown account has logged out: the login screen
+            }
+        }
+        if (slot >= 0) {
+            select(slot);
+        }
+    }
+
+    private static void select(int account) {
+        UserConfig.selectedAccount = account;
+        UserConfig.getInstance(0).saveConfig(false);
+    }
+
+    private static Set<Long> readIds(String key) {
+        Set<Long> ids = new HashSet<>();
+        for (String s : prefs().getStringSet(key, Collections.emptySet())) {
+            try {
+                ids.add(Long.parseLong(s));
+            } catch (NumberFormatException e) {
+                FileLog.e(e);
+            }
+        }
+        return ids;
     }
 
     // ---- hidden chats ----
@@ -317,7 +471,7 @@ public final class Duress {
         if (!active || dialogId == 0) {
             return false;
         }
-        if (Groups.touched(account).contains(dialogId)) {
+        if (hidesAccount(account) || Groups.touched(account).contains(dialogId)) {
             return true;
         }
         Set<Long> set = hiddenSet(account);
@@ -367,6 +521,9 @@ public final class Duress {
     public static boolean blocks(BaseFragment fragment) {
         if (!active || fragment == null) {
             return false;
+        }
+        if (hidesAccount(fragment.getCurrentAccount())) {
+            return true;
         }
         Bundle args = fragment.getArguments();
         if (args == null) {

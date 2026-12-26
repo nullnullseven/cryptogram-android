@@ -134,7 +134,7 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public void onDataSetChanged() {
-        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated()) {
+        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated() || org.cryptogram.Duress.hides(accountInstance.getCurrentAccount(), dialogId)) {
             messages.clear();
             return;
         }

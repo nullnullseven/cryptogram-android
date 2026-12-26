@@ -168,7 +168,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         MessagesController.getInstance(currentAccount).loadSignUpNotificationsSettings();
         loadExceptions(null);
 
-        if (UserConfig.getActivatedAccountsCount() > 1) {
+        if (org.cryptogram.Duress.shownAccounts() > 1) {
             accountsSectionRow = rowCount++;
             accountsAllRow = rowCount++;
             accountsInfoRow = rowCount++;

@@ -803,11 +803,11 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 if (chatActivity != null) {
                     did = chatActivity.getDialogId();
                     account = fragment.getCurrentAccount();
-                } else if (LocationController.getLocationsCount() == 1) {
+                } else if (LocationController.getShownLocationsCount() == 1) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                        ArrayList<LocationController.SharingLocationInfo> arrayList = LocationController.getInstance(a).sharingLocationsUI;
+                        ArrayList<LocationController.SharingLocationInfo> arrayList = LocationController.getShownLocations(a);
                         if (!arrayList.isEmpty()) {
-                            LocationController.SharingLocationInfo info = LocationController.getInstance(a).sharingLocationsUI.get(0);
+                            LocationController.SharingLocationInfo info = LocationController.getShownLocations(a).get(0);
                             did = info.did;
                             account = info.messageObject.currentAccount;
                             break;
@@ -1096,7 +1096,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         boolean show = false;
         if (isLocation) {
             if (fragment instanceof DialogsActivity) {
-                show = LocationController.getLocationsCount() != 0;
+                show = LocationController.getShownLocationsCount() != 0;
             } else {
                 show = LocationController.getInstance(fragment.getCurrentAccount()).isSharingLocation(chatActivity.getDialogId());
             }
@@ -1647,7 +1647,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         boolean show;
         if (fragment instanceof DialogsActivity) {
-            show = LocationController.getLocationsCount() != 0;
+            show = LocationController.getShownLocationsCount() != 0;
         } else {
             show = LocationController.getInstance(fragment.getCurrentAccount()).isSharingLocation(chatActivity.getDialogId());
         }
@@ -1718,7 +1718,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 String str;
                 ArrayList<LocationController.SharingLocationInfo> infos = new ArrayList<>();
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    infos.addAll(LocationController.getInstance(a).sharingLocationsUI);
+                    infos.addAll(LocationController.getShownLocations(a));
                 }
                 if (infos.size() == 1) {
                     LocationController.SharingLocationInfo info = infos.get(0);

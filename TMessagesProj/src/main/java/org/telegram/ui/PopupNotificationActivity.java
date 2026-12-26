@@ -1204,7 +1204,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
             popupMessages.addAll(NotificationsController.getInstance(account).popupReplyMessages);
         } else {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated()) {
+                if (org.cryptogram.Duress.showsAccount(a)) {
                     popupMessages.addAll(NotificationsController.getInstance(a).popupMessages);
                 }
             }
@@ -1474,7 +1474,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
             if (!isReply) {
                 popupMessages.clear();
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    if (UserConfig.getInstance(a).isClientActivated()) {
+                    if (org.cryptogram.Duress.showsAccount(a)) {
                         popupMessages.addAll(NotificationsController.getInstance(a).popupMessages);
                     }
                 }

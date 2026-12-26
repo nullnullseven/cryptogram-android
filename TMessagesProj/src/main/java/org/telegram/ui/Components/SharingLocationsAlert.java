@@ -92,7 +92,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
                     height -= AndroidUtilities.statusBarHeight;
                 }
                 int measuredWidth = getMeasuredWidth();
-                int contentSize = AndroidUtilities.dp(48 + 8) + AndroidUtilities.dp(56) + 1 + LocationController.getLocationsCount() * AndroidUtilities.dp(54);
+                int contentSize = AndroidUtilities.dp(48 + 8) + AndroidUtilities.dp(56) + 1 + LocationController.getShownLocationsCount() * AndroidUtilities.dp(54);
 
                 int padding;
                 if (contentSize < (height / 5 * 3)) {
@@ -164,7 +164,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
         });
         listView.setOnItemClickListener((view, position) -> {
             position -= 1;
-            if (position < 0 || position >= LocationController.getLocationsCount()) {
+            if (position < 0 || position >= LocationController.getShownLocationsCount()) {
                 return;
             }
             delegate.didSelectLocation(getLocation(position));
@@ -222,7 +222,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.liveLocationsChanged) {
-            if (LocationController.getLocationsCount() == 0) {
+            if (LocationController.getShownLocationsCount() == 0) {
                 dismiss();
             } else {
                 adapter.notifyDataSetChanged();
@@ -232,7 +232,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
 
     private LocationController.SharingLocationInfo getLocation(int position) {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            ArrayList<LocationController.SharingLocationInfo> infos = LocationController.getInstance(a).sharingLocationsUI;
+            ArrayList<LocationController.SharingLocationInfo> infos = LocationController.getShownLocations(a);
             if (position >= infos.size()) {
                 position -= infos.size();
             } else {
@@ -258,7 +258,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
 
         @Override
         public int getItemCount() {
-            return LocationController.getLocationsCount() + 1;
+            return LocationController.getShownLocationsCount() + 1;
         }
 
         @Override
@@ -318,7 +318,7 @@ public class SharingLocationsAlert extends BottomSheet implements NotificationCe
                 }
                 case 1: {
                     if (textView != null) {
-                        textView.setText(LocaleController.formatString("SharingLiveLocationTitle", R.string.SharingLiveLocationTitle, LocaleController.formatPluralString("Chats", LocationController.getLocationsCount())));
+                        textView.setText(LocaleController.formatString("SharingLiveLocationTitle", R.string.SharingLiveLocationTitle, LocaleController.formatPluralString("Chats", LocationController.getShownLocationsCount())));
                     }
                     break;
                 }

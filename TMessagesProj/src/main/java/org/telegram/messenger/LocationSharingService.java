@@ -98,9 +98,16 @@ public class LocationSharingService extends Service implements NotificationCente
             return;
         }
         String param;
-        ArrayList<LocationController.SharingLocationInfo> infos = getInfos();
+        ArrayList<LocationController.SharingLocationInfo> infos = new ArrayList<>();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            infos.addAll(LocationController.getShownLocations(a));
+        }
         String str;
-        if (infos.size() == 1) {
+        if (infos.isEmpty()) {
+            // Cryptogram: all of them are hidden now, the notification names nobody
+            param = "";
+            str = "%1$s";
+        } else if (infos.size() == 1) {
             LocationController.SharingLocationInfo info = infos.get(0);
             long dialogId = info.messageObject.getDialogId();
             int currentAccount = info.messageObject.currentAccount;

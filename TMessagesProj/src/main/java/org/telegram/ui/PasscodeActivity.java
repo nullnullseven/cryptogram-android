@@ -56,6 +56,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
@@ -140,6 +141,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private boolean duressSetup;
     private int duressPasscodeRow = -1;
     private int duressChatsRow = -1;
+    private int duressAccountRow = -1;
     private int duressInfoRow = -1;
 
     private int utyanRow;
@@ -372,6 +374,25 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         select.customTitle = org.cryptogram.Lang.t("spare.chats");
                         select.setDelegate((ids, flags) -> org.cryptogram.Duress.setHidden(currentAccount, ids));
                         presentFragment(select);
+                    } else if (position == duressAccountRow) {
+                        final ArrayList<Long> ids = new ArrayList<>();
+                        final ArrayList<CharSequence> names = new ArrayList<>();
+                        ids.add(0L);
+                        names.add(org.cryptogram.Lang.t("spare.all"));
+                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            if (UserConfig.getInstance(a).isClientActivated()) {
+                                ids.add(UserConfig.getInstance(a).getClientUserId());
+                                names.add(UserObject.getUserName(UserConfig.getInstance(a).getCurrentUser()));
+                            }
+                        }
+                        showDialog(new AlertDialog.Builder(getParentActivity())
+                                .setTitle(org.cryptogram.Lang.t("spare.account"))
+                                .setItems(names.toArray(new CharSequence[0]), (dialog, which) -> {
+                                    org.cryptogram.Duress.setAccount(ids.get(which));
+                                    listAdapter.notifyDataSetChanged();
+                                })
+                                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                                .create());
                     } else if (position == autoLockRow) {
                         if (getParentActivity() == null) {
                             return;
@@ -927,11 +948,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         captureDetailRow = rowCount++;
         duressPasscodeRow = -1;
         duressChatsRow = -1;
+        duressAccountRow = -1;
         duressInfoRow = -1;
         disablePasscodeRow = -1;
         if (!org.cryptogram.Duress.isActive()) {
             duressPasscodeRow = rowCount++;
             duressChatsRow = rowCount++;
+            if (UserConfig.getActivatedAccountsCount() > 1) {
+                duressAccountRow = rowCount++;
+            }
             duressInfoRow = rowCount++;
             // hidden in the second mode: turning the lock off there would leave no way back to the hidden chats
             disablePasscodeRow = rowCount++;
@@ -1214,7 +1239,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == duressPasscodeRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == captureRow ||
+            return position == duressPasscodeRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == captureRow ||
                     position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
         }
 
@@ -1290,11 +1315,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
-                    } else if (position == duressPasscodeRow || position == duressChatsRow) {
+                    } else if (position == duressPasscodeRow || position == duressChatsRow || position == duressAccountRow) {
                         if (position == duressPasscodeRow) {
                             textCell.setTextAndValue(org.cryptogram.Lang.t("spare.title"), org.cryptogram.Duress.isConfigured() ? LocaleController.getString(R.string.PasswordOn) : LocaleController.getString(R.string.PasswordOff), true);
+                        } else if (position == duressAccountRow) {
+                            final long shown = org.cryptogram.Duress.getAccount();
+                            final int slot = org.cryptogram.Duress.slotOf(shown);
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.account"), shown == 0 ? org.cryptogram.Lang.t("spare.all") : slot < 0 ? org.cryptogram.Lang.t("spare.gone") : UserObject.getUserName(UserConfig.getInstance(slot).getCurrentUser()), false);
                         } else {
-                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.chats"), Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), false);
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.chats"), Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), duressAccountRow >= 0);
                         }
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
@@ -1349,7 +1378,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         public int getItemViewType(int position) {
             if (position == fingerprintRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
                 return VIEW_TYPE_CHECK;
-            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow) {
+            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressAccountRow) {
                 return VIEW_TYPE_SETTING;
             } else if (position == duressInfoRow || position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
                 return VIEW_TYPE_INFO;

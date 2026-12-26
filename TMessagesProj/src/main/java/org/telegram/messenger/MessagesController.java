@@ -14363,7 +14363,7 @@ public class MessagesController extends BaseController implements NotificationCe
             if (UserConfig.selectedAccount == currentAccount) {
                 int account = -1;
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    if (UserConfig.getInstance(a).isClientActivated()) {
+                    if (org.cryptogram.Duress.showsAccount(a)) {
                         account = a;
                         break;
                     }
@@ -18714,6 +18714,9 @@ public class MessagesController extends BaseController implements NotificationCe
                                     FileLog.d("ignoring too old call");
                                 }
                                 continue;
+                            }
+                            if (org.cryptogram.Duress.hides(currentAccount, call.participant_id == getUserConfig().getClientUserId() ? call.admin_id : call.participant_id)) {
+                                continue; // the ringing screen would show who is hidden
                             }
                             boolean notificationsDisabled = false;
                             if (!NotificationManagerCompat.from(ApplicationLoader.applicationContext).areNotificationsEnabled()) {
