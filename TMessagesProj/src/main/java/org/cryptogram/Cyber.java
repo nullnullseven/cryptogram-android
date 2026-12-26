@@ -3,8 +3,10 @@ package org.cryptogram;
 import android.util.SparseIntArray;
 
 import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeColors;
+import org.telegram.ui.MainTabsActivity;
 
 /**
  * The look "Cryptogram": Telegram's own night theme in calm violet and green colours.
@@ -22,6 +24,20 @@ public final class Cyber {
     private static volatile boolean broken;
 
     private Cyber() {}
+
+    /** On or off, at once on all screens. The chosen theme is neither changed nor saved. */
+    public static void switchTo(boolean on, INavigationLayout layout) {
+        Extras.setCyberLook(on);
+        Theme.refreshThemeColors();
+        if (layout != null) {
+            if (layout.getLastFragment() instanceof MainTabsActivity) {
+                ((MainTabsActivity) layout.getLastFragment()).clearAllHiddenFragments(); // built again in the new colours
+            }
+            final INavigationLayout.ThemeAnimationSettings repaint = new INavigationLayout.ThemeAnimationSettings(Theme.getActiveTheme(), -1, false, true);
+            repaint.applyTheme = repaint.applyTrulyTheme = false;
+            layout.animateThemedValues(repaint, null);
+        }
+    }
 
     public static boolean on() {
         return !broken && Extras.cyberLook();

@@ -55,7 +55,6 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -544,13 +543,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                             .create());
                 }
             } else if (position == cyberLookRow) {
-                org.cryptogram.Extras.setCyberLook(!org.cryptogram.Extras.cyberLook());
-                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.cyberLook());
-                Theme.refreshThemeColors();
-                // only repaints the screens: the chosen theme is neither changed nor saved
-                INavigationLayout.ThemeAnimationSettings repaint = new INavigationLayout.ThemeAnimationSettings(Theme.getActiveTheme(), -1, false, true);
-                repaint.applyTheme = repaint.applyTrulyTheme = false;
-                parentLayout.animateThemedValues(repaint, null);
+                final boolean cyber = !org.cryptogram.Extras.cyberLook();
+                ((TextCheckCell) view).setChecked(cyber);
+                org.cryptogram.Cyber.switchTo(cyber, parentLayout);
             } else if (position == simpleLookRow) {
                 org.cryptogram.Extras.setSimpleLook(!org.cryptogram.Extras.simpleLook());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.simpleLook());

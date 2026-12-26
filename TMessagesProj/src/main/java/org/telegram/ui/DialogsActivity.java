@@ -13605,6 +13605,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (switchingTheme) {
                 return;
             }
+            if (org.cryptogram.Extras.cyberLook()) { // Cryptogram: its theme lies over the others and is dark, so this is "to the day"
+                if (!Theme.getActiveTheme().isDark()) {
+                    org.cryptogram.Cyber.switchTo(false, getParentLayout());
+                    return;
+                }
+                org.cryptogram.Extras.setCyberLook(false);
+            }
             switchingTheme = true;
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
             String dayThemeName = preferences.getString("lastDayTheme", "Blue");
@@ -13635,6 +13642,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
             });
         });
+        if (!org.cryptogram.Duress.isActive()) {
+            final boolean cyber = org.cryptogram.Extras.cyberLook();
+            io.add(R.drawable.msg_theme, cyber ? "Обычная тема" : "Тема Cryptogram", () -> {
+                if (!switchingTheme) {
+                    org.cryptogram.Cyber.switchTo(!cyber, getParentLayout());
+                }
+            });
+        }
         io.addGap();
         io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
             presentFragment(new ContactsActivity(null));

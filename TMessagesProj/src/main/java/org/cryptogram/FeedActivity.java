@@ -35,6 +35,7 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.FeedRefreshLayout;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -60,7 +61,8 @@ public class FeedActivity extends UniversalFragment {
     private static final int PAGE = 100, MAX_PAGES = 10, MAX_POSTS = 5000;
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
     private static final int TOP_ITEMS = 5; // the button to the top is not needed there
-    private static final long PATIENCE = 20_000;
+    private static final int FIRST_POST = 3; // above it: two buttons and the note
+    private static final long PATIENCE = 20_000, EVERY = 10 * 60_000;
 
     private static class Post {
         MessageObject message; // the first of an album
@@ -89,6 +91,11 @@ public class FeedActivity extends UniversalFragment {
     private int generation, running, failed;
     private int subscribed, fresh; // channels: all, and with posts in the period
     private String reason; // why the last one failed
+    private final HashSet<Long> waiting = new HashSet<>(); // channels that have not answered in full
+    private final Runnable auto = this::renew;
+    private boolean quiet; // the feed renews itself: nothing on the screen shows it
+    private long renewed; // when the last loading ended
+    private FeedRefreshLayout pull;
     private boolean loading;
     private long answered; // when the last answer came
     private boolean toPlace = true; // after the first loading go to where the reading stopped
@@ -111,6 +118,7 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onFragmentDestroy() {
         generation++; // late answers are dropped
+        AndroidUtilities.cancelRunOnUIThread(auto);
         if (flagSecure != null) {
             flagSecure.detach();
         }
@@ -139,6 +147,9 @@ public class FeedActivity extends UniversalFragment {
             listView.stopScroll();
             listView.layoutManager.scrollToPositionWithOffset(0, 0);
         });
+        contentView.removeView(listView);
+        pull = new FeedRefreshLayout(context, listView, getResourceProvider(), this::refresh);
+        contentView.addView(pull, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         contentView.addView(topButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -167,9 +178,11 @@ public class FeedActivity extends UniversalFragment {
         if (!now.equals(hidden)) { // changed on the screen with the channels
             hidden = now;
             toPlace = true;
+            quiet = false;
             reload();
             update();
         }
+        planAuto();
         if (flagSecure != null) {
             flagSecure.attach();
         }
@@ -178,6 +191,7 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onPause() {
         super.onPause();
+        AndroidUtilities.cancelRunOnUIThread(auto);
         savePlace();
         if (flagSecure != null) {
             flagSecure.detach();
@@ -214,7 +228,7 @@ public class FeedActivity extends UniversalFragment {
     }
 
     private void savePlace() {
-        if (loading || toPlace || posts.isEmpty() || listView == null) {
+        if (loading && !quiet || toPlace || posts.isEmpty() || listView == null) {
             return; // the old one is still right
         }
         final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
@@ -294,12 +308,41 @@ public class FeedActivity extends UniversalFragment {
 
     // ---- loading: main thread, except for parse() ----
 
+    /** Every ten minutes, only while the feed is on the screen; at once if it was away for longer. */
+    private void planAuto() {
+        AndroidUtilities.cancelRunOnUIThread(auto);
+        if (!isPaused && !loading) {
+            AndroidUtilities.runOnUIThread(auto, Math.max(0, renewed + EVERY - SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void renew() {
+        if (!isPaused && !loading && !Duress.isActive()) {
+            quiet = true;
+            reload();
+        }
+    }
+
+    /** By hand: the button or the pull. */
+    private void refresh() {
+        if (!loading || quiet) {
+            savePlace();
+            newer = 0;
+            quiet = false;
+            if (!loading) { // otherwise it is already on the way
+                reload();
+            }
+            update();
+        }
+    }
+
     private void reload() {
         final int current = ++generation;
         loading = true;
         running = failed = 0;
         reason = null;
         queue.clear();
+        waiting.clear();
         loaded.clear();
         answered = SystemClock.elapsedRealtime();
         waitForDialogs(current, 10);
@@ -345,6 +388,7 @@ public class FeedActivity extends UniversalFragment {
                 fresh++;
                 if (queue.size() < MAX_CHANNELS) {
                     queue.add(dialog.id);
+                    waiting.add(dialog.id);
                 }
             }
         }
@@ -422,7 +466,9 @@ public class FeedActivity extends UniversalFragment {
                 if (result != null) {
                     loaded.addAll(result);
                 }
-                if (!answer || result == null) {
+                if (answer && result != null) {
+                    waiting.remove(dialogId);
+                } else {
                     failed++;
                     reason = error != null && error.text != null ? error.text : "ответ не разобран";
                     if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT")) {
@@ -446,16 +492,72 @@ public class FeedActivity extends UniversalFragment {
     }
 
     private void finish() {
-        loading = false;
+        if (listView != null && !isPaused && listView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+            // not under the finger
+            final int current = generation;
+            answered = SystemClock.elapsedRealtime();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (current == generation && loading) {
+                    finish();
+                }
+            }, 300);
+            return;
+        }
+        keepOld(posts, loaded, waiting, getConnectionsManager().getCurrentTime() - PERIOD);
         loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId()))); // taken out while it was loading
         loaded.sort((a, b) -> {
             final int byDate = Integer.compare(b.message.messageOwner.date, a.message.messageOwner.date);
             return byDate != 0 ? byDate : Integer.compare(b.message.getId(), a.message.getId());
         });
-        posts = new ArrayList<>(loaded.subList(0, Math.min(loaded.size(), MAX_POSTS)));
+        final ArrayList<Post> renewedPosts = new ArrayList<>(loaded.subList(0, Math.min(loaded.size(), MAX_POSTS)));
         loaded.clear();
+
+        // the post that is being read stays where it is
+        final int first = listView == null || toPlace || posts.isEmpty() ? -1 : listView.layoutManager.findFirstVisibleItemPosition();
+        final Post reading = first < FIRST_POST ? null : visiblePost(0);
+        final View view = reading == null ? null : listView.layoutManager.findViewByPosition(positionOf(reading));
+        final int top = view == null ? 0 : view.getTop() - listView.getPaddingTop();
+        if (newer == 0 && !posts.isEmpty()) {
+            seen = posts.get(0).message.messageOwner.date;
+        }
+
+        loading = quiet = false;
+        renewed = SystemClock.elapsedRealtime();
+        posts = renewedPosts;
         update();
+        if (reading != null && !posts.isEmpty()) {
+            final int index = findPlace(posts, new long[] {reading.dialogId(), reading.message.getId(), reading.message.messageOwner.date});
+            newer = 0;
+            for (Post post : posts) {
+                if (post.message.messageOwner.date > seen) {
+                    newer++;
+                }
+            }
+            listView.layoutManager.scrollToPositionWithOffset(positionOf(posts.get(index < 0 ? posts.size() - 1 : index)), top);
+            listView.post(this::checkTopButton);
+        }
         goToPlace();
+        if (pull != null) {
+            pull.setRefreshing(false);
+        }
+        planAuto();
+    }
+
+    /** What the user has opened stays open, and a channel that has not answered keeps the posts it had. */
+    private static void keepOld(ArrayList<Post> old, ArrayList<Post> loaded, HashSet<Long> waiting, int since) {
+        final HashMap<String, Post> now = new HashMap<>();
+        for (Post post : loaded) {
+            now.put(post.dialogId() + ":" + post.message.getId(), post);
+        }
+        for (Post post : old) {
+            final Post same = now.get(post.dialogId() + ":" + post.message.getId());
+            if (same != null) {
+                same.revealed |= post.revealed;
+                same.expanded |= post.expanded;
+            } else if (waiting.contains(post.dialogId()) && post.message.messageOwner.date > since) {
+                loaded.add(post);
+            }
+        }
     }
 
     private void update() {
@@ -551,6 +653,7 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        final boolean loading = this.loading && !quiet;
         items.add(UItem.asButton(REFRESH, loading ? "Загружаю…" : "Обновить"));
         items.add(UItem.asButton(CHANNELS, "Выбрать каналы", hidden.isEmpty() ? "все" : "убрано: " + hidden.size()));
         String note = "Посты ваших каналов за два дня. Нажмите на пост, чтобы открыть его в канале. Долгое нажатие убирает канал из ленты.";
@@ -572,12 +675,7 @@ public class FeedActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == REFRESH) {
-            if (!loading) {
-                savePlace();
-                newer = 0;
-                reload();
-                update();
-            }
+            refresh();
         } else if (item.id == CHANNELS) {
             presentFragment(new Channels());
         } else if (item.object instanceof Post) {

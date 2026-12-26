@@ -1103,6 +1103,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    /** Cryptogram: also called when its theme is switched. */
+    @Override
+    public void clearAllHiddenFragments() {
+        super.clearAllHiddenFragments();
+    }
+
     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
     private void checkOptionalTabs() {
         final boolean news = getMessagesController().newsFeedAllowed();
