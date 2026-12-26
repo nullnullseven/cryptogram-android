@@ -29,6 +29,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
@@ -52,37 +53,47 @@ import java.util.HashSet;
 /**
  * The latest posts of the user's channels and of the chosen bookmarks, newest first. Only shows: nothing is stored, marked as read or counted as a view,
  * links do not work here. A tap opens the post in its channel. Never opens under the spare passcode.
+ * News of the chosen web sites lie among the posts, see {@link Rss}; a tap opens them in the browser.
  * Kept on the phone: the channels the user has taken out of the feed and the place where the reading stopped.
  */
 public class FeedActivity extends UniversalFragment {
 
-    private static final int REFRESH = 1, CHANNELS = 2;
+    private static final int REFRESH = 1, CHANNELS = 2, SITES = 3;
     private static final int PERIOD = 2 * 24 * 60 * 60, MAX_CHANNELS = 100, PARALLEL = 3;
     /** Telegram gives at most 100 at once. The other two are only there so that a broken or mad channel cannot fill the memory. */
     private static final int PAGE = 100, MAX_PAGES = 10, MAX_POSTS = 5000;
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
-    private static final int TOP_ITEMS = 5; // the button to the top is not needed there
-    private static final int FIRST_POST = 3; // above it: two buttons and the note
+    private static final int TOP_ITEMS = 6; // the button to the top is not needed there
+    private static final int FIRST_POST = 4; // above it: three buttons and the note
     private static final long PATIENCE = 20_000, EVERY = 10 * 60_000;
 
     private static class Post {
-        MessageObject message; // the first of an album
+        MessageObject message; // the first of an album; null if this is from a site
+        Rss.Item item; // from a site
         CharSequence text;
         int count = 1;
         boolean revealed, expanded;
 
         long dialogId() {
-            return message.getDialogId();
+            return item != null ? item.site.id() : message.getDialogId();
+        }
+
+        int id() {
+            return item != null ? item.id : message.getId();
+        }
+
+        int date() {
+            return item != null ? item.date : message.messageOwner.date;
         }
 
         /** The author's spoiler: a tap shows it. */
         boolean hasSpoiler() {
-            return !revealed && message.messageOwner.media != null && message.messageOwner.media.spoiler;
+            return item == null && !revealed && message.messageOwner.media != null && message.messageOwner.media.spoiler;
         }
 
         /** Adult or paid: only Telegram itself, in the channel, decides whether to show it. Follows the user's Telegram settings. */
         boolean isClosed() {
-            return message.isHiddenSensitive() || message.needDrawBluredPreview();
+            return item == null && (message.isHiddenSensitive() || message.needDrawBluredPreview());
         }
     }
 
@@ -104,7 +115,9 @@ public class FeedActivity extends UniversalFragment {
     private long seen; // the date of the newest post that is seen
     private HashSet<String> hidden;
     private java.util.Set<Long> marks; // bookmarks in the feed, see Bookmarks
-    private final HashSet<Long> removed = new HashSet<>(); // bookmarks taken out while the feed was loading
+    private ArrayList<Rss.Site> sites;
+    private int silent; // sites that have not answered yet
+    private final HashSet<Long> removed = new HashSet<>(); // bookmarks and sites taken out while the feed was loading
     private TextView topButton;
     private FlagSecureReason flagSecure;
 
@@ -115,6 +128,7 @@ public class FeedActivity extends UniversalFragment {
         }
         hidden = Extras.feedHidden(currentAccount);
         marks = Bookmarks.inFeed(currentAccount);
+        sites = Rss.inFeed(currentAccount);
         reload();
         return super.onFragmentCreate();
     }
@@ -168,7 +182,7 @@ public class FeedActivity extends UniversalFragment {
     /** A channel may forbid copying: Telegram allows no screenshots there, so none here either. */
     private boolean hasProtected() {
         for (Post post : posts) {
-            if (getMessagesController().isPeerNoForwards(post.message.getDialogId()) || post.message.messageOwner.noforwards) {
+            if (post.item == null && (getMessagesController().isPeerNoForwards(post.message.getDialogId()) || post.message.messageOwner.noforwards)) {
                 return true;
             }
         }
@@ -180,7 +194,9 @@ public class FeedActivity extends UniversalFragment {
         super.onResume();
         final HashSet<String> now = Extras.feedHidden(currentAccount);
         final java.util.Set<Long> nowMarks = Bookmarks.inFeed(currentAccount);
-        if (!now.equals(hidden) || !nowMarks.equals(marks)) { // changed on the screen with the channels
+        final ArrayList<Rss.Site> nowSites = Rss.inFeed(currentAccount);
+        if (!now.equals(hidden) || !nowMarks.equals(marks) || !Rss.writeSites(nowSites).equals(Rss.writeSites(sites))) { // changed on the other screens
+            sites = nowSites;
             hidden = now;
             marks = nowMarks;
             toPlace = true;
@@ -238,8 +254,8 @@ public class FeedActivity extends UniversalFragment {
             return; // the old one is still right
         }
         final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
-        Extras.setFeedPlace(currentAccount, post == null ? null : post.dialogId() + ":" + post.message.getId() + ":" + post.message.messageOwner.date
-                + ":" + (newer > 0 ? seen : posts.get(0).message.messageOwner.date));
+        Extras.setFeedPlace(currentAccount, post == null ? null : post.dialogId() + ":" + post.id() + ":" + post.date()
+                + ":" + (newer > 0 ? seen : posts.get(0).date()));
     }
 
     private void goToPlace() {
@@ -256,7 +272,7 @@ public class FeedActivity extends UniversalFragment {
         }
         seen = place[3];
         for (Post post : posts) {
-            if (post.message.messageOwner.date > seen) {
+            if (post.date() > seen) {
                 newer++;
             }
         }
@@ -286,10 +302,10 @@ public class FeedActivity extends UniversalFragment {
         int older = -1;
         for (int i = 0; i < posts.size(); i++) {
             final Post post = posts.get(i);
-            if (post.dialogId() == place[0] && post.message.getId() == place[1]) {
+            if (post.dialogId() == place[0] && post.id() == place[1]) {
                 return i;
             }
-            if (older < 0 && post.message.messageOwner.date <= place[2]) {
+            if (older < 0 && post.date() <= place[2]) {
                 older = i;
             }
         }
@@ -345,7 +361,7 @@ public class FeedActivity extends UniversalFragment {
     private void reload() {
         final int current = ++generation;
         loading = true;
-        running = failed = 0;
+        running = failed = silent = 0;
         reason = null;
         queue.clear();
         waiting.clear();
@@ -367,7 +383,7 @@ public class FeedActivity extends UniversalFragment {
                 watch(current, left);
                 return;
             }
-            failed += running + queue.size();
+            failed += running + queue.size() + silent;
             reason = t("feed.noAnswer");
             finish();
         }, delay);
@@ -419,6 +435,37 @@ public class FeedActivity extends UniversalFragment {
                     reason = t("mark.gone");
                 }
             }
+            loadSites(current, since);
+            next(current, since);
+        });
+    }
+
+    private void loadSites(int current, int since) {
+        silent = sites.size();
+        for (Rss.Site site : sites) {
+            waiting.add(site.id());
+        }
+        Rss.loadAll(sites, (site, channel, error) -> {
+            if (current != generation || !loading) {
+                return;
+            }
+            answered = SystemClock.elapsedRealtime();
+            silent--;
+            if (error != null) {
+                failed++;
+                reason = site.title + ": " + error;
+            } else {
+                waiting.remove(site.id());
+                for (Rss.Item item : channel.items) {
+                    if (item.date > since) {
+                        item.site = site;
+                        final Post post = new Post();
+                        post.item = item;
+                        post.text = item.all();
+                        loaded.add(post);
+                    }
+                }
+            }
             next(current, since);
         });
     }
@@ -452,7 +499,7 @@ public class FeedActivity extends UniversalFragment {
             running++;
             load(current, since, dialogId, new ArrayList<>(), 0, 1);
         }
-        if (running == 0) {
+        if (running == 0 && silent == 0) {
             finish();
         }
     }
@@ -537,8 +584,8 @@ public class FeedActivity extends UniversalFragment {
         keepOld(posts, loaded, waiting, getConnectionsManager().getCurrentTime() - PERIOD);
         loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId())) || removed.contains(post.dialogId())); // taken out while it was loading
         loaded.sort((a, b) -> {
-            final int byDate = Integer.compare(b.message.messageOwner.date, a.message.messageOwner.date);
-            return byDate != 0 ? byDate : Integer.compare(b.message.getId(), a.message.getId());
+            final int byDate = Integer.compare(b.date(), a.date());
+            return byDate != 0 ? byDate : Integer.compare(b.id(), a.id());
         });
         final ArrayList<Post> renewedPosts = new ArrayList<>(loaded.subList(0, Math.min(loaded.size(), MAX_POSTS)));
         loaded.clear();
@@ -549,7 +596,7 @@ public class FeedActivity extends UniversalFragment {
         final View view = reading == null ? null : listView.layoutManager.findViewByPosition(positionOf(reading));
         final int top = view == null ? 0 : view.getTop() - listView.getPaddingTop();
         if (newer == 0 && !posts.isEmpty()) {
-            seen = posts.get(0).message.messageOwner.date;
+            seen = posts.get(0).date();
         }
 
         loading = quiet = false;
@@ -557,10 +604,10 @@ public class FeedActivity extends UniversalFragment {
         posts = renewedPosts;
         update();
         if (reading != null && !posts.isEmpty()) {
-            final int index = findPlace(posts, new long[] {reading.dialogId(), reading.message.getId(), reading.message.messageOwner.date});
+            final int index = findPlace(posts, new long[] {reading.dialogId(), reading.id(), reading.date()});
             newer = 0;
             for (Post post : posts) {
-                if (post.message.messageOwner.date > seen) {
+                if (post.date() > seen) {
                     newer++;
                 }
             }
@@ -578,14 +625,14 @@ public class FeedActivity extends UniversalFragment {
     private static void keepOld(ArrayList<Post> old, ArrayList<Post> loaded, HashSet<Long> waiting, int since) {
         final HashMap<String, Post> now = new HashMap<>();
         for (Post post : loaded) {
-            now.put(post.dialogId() + ":" + post.message.getId(), post);
+            now.put(post.dialogId() + ":" + post.id(), post);
         }
         for (Post post : old) {
-            final Post same = now.get(post.dialogId() + ":" + post.message.getId());
+            final Post same = now.get(post.dialogId() + ":" + post.id());
             if (same != null) {
                 same.revealed |= post.revealed;
                 same.expanded |= post.expanded;
-            } else if (waiting.contains(post.dialogId()) && post.message.messageOwner.date > since) {
+            } else if (waiting.contains(post.dialogId()) && post.date() > since) {
                 loaded.add(post);
             }
         }
@@ -687,6 +734,7 @@ public class FeedActivity extends UniversalFragment {
         final boolean loading = this.loading && !quiet;
         items.add(UItem.asButton(REFRESH, loading ? t("feed.loading") : t("feed.refresh")));
         items.add(UItem.asButton(CHANNELS, t("feed.choose"), hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
+        items.add(UItem.asButton(SITES, t("rss.title"), sites.isEmpty() ? "" : String.valueOf(sites.size())));
         String note = t("feed.note") + "\n\n" + t("feed.why");
         if (!loading) {
             note += "\n\n" + t("feed.found", subscribed, fresh);
@@ -709,6 +757,8 @@ public class FeedActivity extends UniversalFragment {
             refresh();
         } else if (item.id == CHANNELS) {
             presentFragment(new Channels());
+        } else if (item.id == SITES) {
+            presentFragment(new Rss.Screen());
         } else if (item.object instanceof Post) {
             final Post post = (Post) item.object;
             if (post.hasSpoiler() && !post.isClosed() && view instanceof Cell && ((Cell) view).isPicture(y)) {
@@ -719,6 +769,12 @@ public class FeedActivity extends UniversalFragment {
             if (view instanceof Cell && ((Cell) view).isMore(y)) {
                 post.expanded = true;
                 ((Cell) view).set(post);
+                return;
+            }
+            if (post.item != null) {
+                if (post.item.link != null) {
+                    Browser.openUrl(getContext(), post.item.link);
+                }
                 return;
             }
             final MessageObject message = post.message;
@@ -737,7 +793,7 @@ public class FeedActivity extends UniversalFragment {
             return false;
         }
         final long dialogId = ((Post) item.object).dialogId();
-        ItemOptions.makeOptions(this, view).add(R.drawable.msg_cancel, t("feed.remove"), () -> hide(dialogId)).show();
+        ItemOptions.makeOptions(this, view).add(R.drawable.msg_cancel, t(((Post) item.object).item != null ? "rss.remove" : "feed.remove"), () -> hide(dialogId)).show();
         return true;
     }
 
@@ -746,7 +802,12 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         final Post next = visiblePost(dialogId);
-        if (Bookmarks.isSecret(currentAccount, dialogId)) {
+        final boolean site = dialogId > 0;
+        if (site) {
+            Rss.setInFeed(currentAccount, dialogId, false);
+            sites = Rss.inFeed(currentAccount);
+            removed.add(dialogId);
+        } else if (Bookmarks.isSecret(currentAccount, dialogId)) {
             Bookmarks.setInFeed(currentAccount, dialogId, false);
             marks = Bookmarks.inFeed(currentAccount);
             removed.add(dialogId);
@@ -758,7 +819,7 @@ public class FeedActivity extends UniversalFragment {
         update();
         final int position = next == null ? 0 : positionOf(next);
         listView.layoutManager.scrollToPositionWithOffset(Math.max(0, position), 0);
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("feed.removedToast")).show();
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t(site ? "rss.removedToast" : "feed.removedToast")).show();
     }
 
     /** Which channels are in the feed. The subscriptions themselves are not touched. */
@@ -907,15 +968,33 @@ public class FeedActivity extends UniversalFragment {
         }
 
         void set(Post post) {
+            if (post.item != null) {
+                avatarDrawable.setInfo(post.dialogId(), post.item.site.title, null);
+                avatar.setImageDrawable(avatarDrawable);
+                title.setText(post.item.site.title);
+                frame.setVisibility(GONE);
+                label.setVisibility(GONE);
+                picture.setImageDrawable(null);
+            } else {
+                setMessage(post);
+            }
+            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            time.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+            time.setText(LocaleController.formatDateAudio(post.date(), true));
+            text.setVisibility(TextUtils.isEmpty(post.text) ? GONE : VISIBLE);
+            text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            final CharSequence visible = post.text == null ? "" : post.expanded ? post.text : shorten(post.text);
+            more.setVisibility(post.text == null || visible == post.text ? GONE : VISIBLE);
+            more.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+            text.setText(Emoji.replaceEmoji(visible, text.getPaint().getFontMetricsInt(), false));
+        }
+
+        private void setMessage(Post post) {
             final MessageObject message = post.message;
             final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-message.getDialogId());
             avatarDrawable.setInfo(chat);
             avatar.setForUserOrChat(chat, avatarDrawable);
-            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             title.setText(chat == null ? "" : chat.title);
-            time.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
-            time.setText(LocaleController.formatDateAudio(message.messageOwner.date, true));
-
             final boolean closed = post.isClosed(), spoiler = post.hasSpoiler();
             final boolean shown = setPicture(message, closed || spoiler);
             frame.setVisibility(shown ? VISIBLE : GONE);
@@ -943,13 +1022,6 @@ public class FeedActivity extends UniversalFragment {
             label.setVisibility(what == null ? GONE : VISIBLE);
             label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
             label.setText(what);
-
-            text.setVisibility(TextUtils.isEmpty(post.text) ? GONE : VISIBLE);
-            text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            final CharSequence visible = post.text == null ? "" : post.expanded ? post.text : shorten(post.text);
-            more.setVisibility(post.text == null || visible == post.text ? GONE : VISIBLE);
-            more.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-            text.setText(Emoji.replaceEmoji(visible, text.getPaint().getFontMetricsInt(), false));
         }
 
         /** The picture together with the line under it. */

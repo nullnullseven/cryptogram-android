@@ -95,10 +95,19 @@ public final class Extras {
         prefs().edit().putString(feedKey("marks", account), text).apply();
     }
 
+    /** See Rss. */
+    static String sites(int account) {
+        return prefs().getString(feedKey("sites", account), "");
+    }
+
+    static void setSites(int account, String text) {
+        prefs().edit().putString(feedKey("sites", account), text).apply();
+    }
+
     /** This account has logged out. */
     public static void forgetFeed(long userId) {
         SharedPreferences.Editor editor = prefs().edit();
-        for (String name : new String[]{"hidden", "place", "marks"}) {
+        for (String name : new String[]{"hidden", "place", "marks", "sites"}) {
             editor.remove("feed_" + name + "_" + userId);
         }
         editor.apply();
@@ -220,6 +229,23 @@ public final class Extras {
 
     public static void setCleanLinks(boolean value) {
         prefs().edit().putBoolean("clean_links", value).apply();
+    }
+
+    /** See {@link WebTraces}. */
+    public static boolean wipeWeb() {
+        return prefs().getBoolean("wipe_web", true);
+    }
+
+    public static void setWipeWeb(boolean value) {
+        prefs().edit().putBoolean("wipe_web", value).apply();
+    }
+
+    static boolean webUsed() {
+        return prefs().getBoolean("web_used", true);
+    }
+
+    static void setWebUsed(boolean value) {
+        prefs().edit().putBoolean("web_used", value).commit();
     }
 
     /** Telegram's AI editor and summaries: the text is worked on by Telegram's servers. */

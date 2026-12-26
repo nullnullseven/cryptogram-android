@@ -56,6 +56,7 @@ public class BrowserHistory {
             return;
         }
         historyLoading = true;
+        final int wipe = wipes;
         history = new ArrayList<>();
         historyById = new LongSparseArray<>();
         Utilities.globalQueue.postRunnable(() -> {
@@ -79,6 +80,10 @@ public class BrowserHistory {
             }
 
             AndroidUtilities.runOnUIThread(() -> {
+                if (wipe != wipes) { // read from the disk before it was wiped
+                    history.clear();
+                    historyById.clear();
+                }
                 BrowserHistory.history.addAll(0, history);
                 for (int i = 0; i < historyById.size(); ++i) {
                     BrowserHistory.historyById.put(historyById.keyAt(i), historyById.valueAt(i));
@@ -165,6 +170,18 @@ public class BrowserHistory {
                 FileLog.e(e);
             }
         });
+    }
+
+    private static int wipes;
+
+    /** Cryptogram: all of it, also what is not loaded yet or not shown now. */
+    public static void cryptogramWipe() {
+        wipes++;
+        if (history != null) {
+            history.clear();
+            historyById.clear();
+        }
+        Utilities.globalQueue.postRunnable(() -> getHistoryFile().delete());
     }
 
     public static void clearHistory() {

@@ -62,6 +62,7 @@ public final class Device {
 
     /** For every WebView with the standard agent: pages see the model in the agent string or in client hints. */
     public static void mask(WebSettings settings) {
+        WebTraces.used();
         try {
             final String agent = settings.getUserAgentString();
             final String masked = maskAgent(agent, Build.MODEL, MODEL);

@@ -3995,6 +3995,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             super(context);
             this.bot = bot;
             d("created new webview " + this);
+            org.cryptogram.WebTraces.used();
 
             setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
