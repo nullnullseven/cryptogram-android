@@ -495,6 +495,7 @@ final class Backups {
                 // first the new series: if the app is stopped here, the full copy is already safe from being replaced
                 newSeries(crypto);
                 crypto.setFlag("wiped", true);
+                crypto.stopWaiting();
                 List<String> part = new ArrayList<>();
                 for (String key : copy.all) {
                     part.add(key);

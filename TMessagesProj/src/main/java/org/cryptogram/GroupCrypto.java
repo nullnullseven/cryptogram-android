@@ -49,6 +49,8 @@ import javax.crypto.spec.SecretKeySpec;
  * A private chat is a group of two. On the phone it is kept under the id of the other person (positive, groups are
  * negative), but everything signed and sealed carries a common number instead, see wire().
  *
+ * In a private chat one may write before the other person has joined, see "waiting for the other person".
+ *
  * One person has one device per group: a newer hello replaces the older one.
  * Telegram is trusted only to deliver. It can still introduce a false key for a person whose key was never
  * seen or verified, which is why a changed key is reported and why keys can be compared by a code.
@@ -501,7 +503,8 @@ public final class GroupCrypto {
             }
         }
         if (readers.isEmpty()) {
-            throw new NobodyException();
+            startWaiting(group, inGroup, now);
+            return new ArrayList<>();
         }
         List<Outgoing> out = new ArrayList<>();
         byte[] mine = store.get("g/" + group + "/wrap");
@@ -527,6 +530,8 @@ public final class GroupCrypto {
 
         // our own key: 16 id, 8 created, 4 messages sent, then 16 bytes for everyone who already has it
         byte[] state = store.get("g/" + group + "/out"), expired = null;
+        // texts are waiting for this person: they get the key as it was before the first of them, and only then it may change
+        byte[] early = early(group, state);
         Set<String> have = new LinkedHashSet<>();
         if (state != null) {
             for (int i = 28; i < state.length; i += 16) {
@@ -535,7 +540,7 @@ public final class GroupCrypto {
             ByteBuffer in = ByteBuffer.wrap(state);
             in.position(16);
             long age = now - in.getLong();
-            if (age > ROTATE_SENDER_KEY_SEC || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES || !readers.keySet().containsAll(have)) {
+            if (early == null && (age > ROTATE_SENDER_KEY_SEC || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
                 // somebody has left (or it is simply time): the key they know must not open anything new
                 expired = state;
                 state = null;
@@ -565,7 +570,7 @@ public final class GroupCrypto {
             byte[] distribution = Arrays.copyOf(state, 16);
             byte[] key = pub(identity.getPublicKey().getPublicKey());
             byte[] context = context(group, key, distribution);
-            byte[] message = new GroupSessionBuilder(senderKeys).create(new SignalProtocolAddress(myName(), 1), uuid(distribution)).serialize();
+            byte[] message = early != null ? early : new GroupSessionBuilder(senderKeys).create(new SignalProtocolAddress(myName(), 1), uuid(distribution)).serialize();
             for (int i = 0; i < missing.size(); i += RECIPIENTS_PER_HANDOUT) {
                 List<byte[]> part = missing.subList(i, Math.min(missing.size(), i + RECIPIENTS_PER_HANDOUT));
                 byte[] content = new byte[32], nonce = new byte[12];
@@ -599,7 +604,84 @@ public final class GroupCrypto {
         }
         byte[] state = store.get("g/" + group + "/out");
         if (state != null && uuid(Arrays.copyOf(state, 16)).equals(message.distribution)) {
-            store.put("g/" + group + "/out", concat(state, concat(message.recipients.toArray(new byte[0][]))));
+            store.transaction(() -> {
+                store.put("g/" + group + "/out", concat(state, concat(message.recipients.toArray(new byte[0][]))));
+                store.delete("g/" + group + "/early");
+            });
+        }
+    }
+
+    // ---- waiting for the other person ----
+
+    /*
+     * A private chat where the other person has not joined yet. The texts go out at once, encrypted with our Sender Key that
+     * nobody has. The key moves on with every text and cannot be turned back, so its first state is kept in "early", and the
+     * first handout carries it: everything written since then opens. As soon as the handout is delivered, "early" is erased.
+     * It never leaves the phone otherwise, not even in a backup.
+     */
+
+    private void startWaiting(long group, Set<Long> inGroup, long now) throws NobodyException {
+        if (group <= 0 || group == me || !inGroup.contains(group)
+                // their key is known but must not be used now, for example it has changed after it was verified
+                || !store.keys("g/" + group + "/dev/").isEmpty() || !store.keys("g/" + group + "/pending/").isEmpty()) {
+            throw new NobodyException();
+        }
+        if (!isJoined(group)) {
+            throw new IllegalStateException("not joined");
+        }
+        byte[] state = store.get("g/" + group + "/out");
+        if (early(group, state) != null) {
+            if (ByteBuffer.wrap(state).getInt(24) >= ROTATE_AFTER_MESSAGES) {
+                throw new NobodyException();
+            }
+            return;
+        }
+        store.transaction(() -> {
+            byte[] id = new byte[16];
+            random.nextBytes(id);
+            byte[] message = new GroupSessionBuilder(senderKeys).create(new SignalProtocolAddress(myName(), 1), uuid(id)).serialize();
+            store.put("g/" + group + "/out", ByteBuffer.allocate(28).put(id).putLong(now).putInt(0).array());
+            store.put("g/" + group + "/early", concat(id, message));
+            if (state != null) {
+                store.delete("sk/" + myName() + "/" + uuid(Arrays.copyOf(state, 16)));
+            }
+        });
+    }
+
+    /** The first state of our current key, if nobody has got it yet. */
+    private byte[] early(long group, byte[] state) {
+        byte[] early = state == null ? null : store.get("g/" + group + "/early");
+        return early == null || !Arrays.equals(Arrays.copyOf(early, 16), Arrays.copyOf(state, 16)) ? null : Arrays.copyOfRange(early, 16, early.length);
+    }
+
+    /** Texts have been sent that the other person cannot open yet. */
+    public synchronized boolean isWaiting(long group) {
+        return early(group, store.get("g/" + group + "/out")) != null;
+    }
+
+    /** They have joined: the key can be handed out without waiting for our next text. */
+    public synchronized boolean canHandOut(long group) {
+        if (!isJoined(group) || !isWaiting(group)) {
+            return false;
+        }
+        byte[] record = store.get("g/" + group + "/dev/" + group);
+        return record != null && usable(group, group, record, java.util.Collections.singleton(group));
+    }
+
+    public synchronized List<Long> waitingChats() {
+        List<Long> result = new ArrayList<>();
+        for (String key : store.keys("g/")) {
+            if (key.endsWith("/early")) {
+                result.add(Long.parseLong(key.substring(2, key.length() - "/early".length())));
+            }
+        }
+        return result;
+    }
+
+    /** The texts are being removed from this phone, so nothing here may open them again. */
+    synchronized void stopWaiting() {
+        for (long group : waitingChats()) {
+            store.delete("g/" + group + "/early");
         }
     }
 
@@ -714,7 +796,7 @@ public final class GroupCrypto {
         String[] result = new String[1];
         store.transaction(() -> {
             byte[] state = store.get("g/" + group + "/out");
-            if (state == null || state.length <= 28) {
+            if (state == null || state.length <= 28 && early(group, state) == null) {
                 throw new IllegalStateException("nobody has our key");
             }
             // padded to 32 bytes so that the exact length of a short answer is not visible

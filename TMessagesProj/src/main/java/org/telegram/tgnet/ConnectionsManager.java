@@ -868,6 +868,9 @@ public class ConnectionsManager extends BaseController {
             getInstance(currentAccount).connectionState = state;
             FeedReports.connectionChanged(currentAccount, state); // reads in flight at a drop (O7)
             AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+            if (state == ConnectionStateConnected) {
+                org.cryptogram.Groups.onConnected(currentAccount);
+            }
         });
     }
 

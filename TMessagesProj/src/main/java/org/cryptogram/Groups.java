@@ -382,6 +382,12 @@ public final class Groups {
         // messages of other chats forwarded to "Saved Messages" were always shown there
         boolean open = isLocked(account, dialogId) || type == 'M' && isSafe(account, dialogId);
         if (!open) {
+            if (type == 'M' && message.fwd_from == null && !message.out && DialogObject.isUserDialog(dialogId) && available(account, dialogId)) {
+                GroupCrypto crypto = crypto(account);
+                if (crypto != null && !crypto.isJoined(dialogId)) {
+                    return "🔒 " + t("msg.pressLock");
+                }
+            }
             return "🔒 " + text.substring(0, 16) + "…";
         }
         if (result != null && result.file != null && TextUtils.isEmpty(result.text)) {
@@ -397,7 +403,8 @@ public final class Groups {
             return isSafe(account, dialogId) ? "🔒 " + t("msg.noSafeKey") : "🔒 " + t("msg.otherSafe");
         }
         GroupCrypto crypto = crypto(account);
-        return crypto != null && crypto.flag("wiped") ? "🔒 " + t("msg.wiped") : "🔒 " + t("msg.noKey");
+        return crypto != null && crypto.flag("wiped") ? "🔒 " + t("msg.wiped")
+                : "🔒 " + (DialogObject.isUserDialog(dialogId) && !message.out && message.fwd_from == null && !isSafe(account, dialogId) ? t("msg.keyLater") : t("msg.noKey"));
     }
 
     /** The text under a file, for the places that do not use show(). */
@@ -493,6 +500,9 @@ public final class Groups {
         if (type == 'K') {
             AndroidUtilities.runOnUIThread(() -> retryWaiting(account, dialogId));
         }
+        if ((type == 'H' || type == 'K') && !forwarded && from == dialogId) {
+            handOut(account, dialogId);
+        }
         return opened;
     }
 
@@ -556,7 +566,10 @@ public final class Groups {
         AndroidUtilities.runOnUIThread(() -> searchHandout(account, dialogId, from, message.id, 5));
     }
 
-    /** The handout is always earlier than the text, so it is looked for among older messages of the same person. */
+    /**
+     * The handout is usually earlier than the text, so it is looked for among older messages of the same person. If the text was
+     * waiting for us, the handout is later and comes by itself. beforeId == 0: from the newest message.
+     */
     private static void searchHandout(int account, long dialogId, long from, int beforeId, int pages) {
         MessagesController controller = MessagesController.getInstance(account);
         TLObject request;
@@ -582,7 +595,7 @@ public final class Groups {
                 return;
             }
             ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
-            int oldest = beforeId;
+            int oldest = beforeId == 0 ? Integer.MAX_VALUE : beforeId;
             for (TLRPC.Message message : messages) {
                 oldest = Math.min(oldest, message.id);
                 if (isOurs(message) && !GroupCrypto.isMessage(message.message)) {
@@ -590,8 +603,10 @@ public final class Groups {
                 }
             }
             int next = oldest;
+            GroupCrypto crypto = crypto(account);
+            boolean theyWait = crypto != null && crypto.isWaiting(dialogId) && !crypto.canHandOut(dialogId);
             AndroidUtilities.runOnUIThread(() -> {
-                if (retryWaiting(account, dialogId) > 0 && messages.size() >= 100 && pages > 1) {
+                if ((retryWaiting(account, dialogId) > 0 || theyWait) && messages.size() >= 100 && pages > 1) {
                     searchHandout(account, dialogId, from, next, pages - 1);
                 }
             });
@@ -652,6 +667,59 @@ public final class Groups {
                     message.generateCaption();
                 }
             }
+        }
+    }
+
+    // ---- the other person has joined after we wrote ----
+
+    private static final Set<String> handing = new HashSet<>();
+
+    /** Sends the key to the texts that are waiting for this person, if there are any. Does nothing in all other cases. */
+    private static void handOut(int account, long dialogId) {
+        queue.postRunnable(() -> {
+            GroupCrypto crypto = crypto(account);
+            if (crypto == null || !crypto.canHandOut(dialogId)) {
+                return;
+            }
+            MessagesController controller = MessagesController.getInstance(account);
+            TLRPC.User stored = controller.getUser(dialogId) != null ? null : org.telegram.messenger.MessagesStorage.getInstance(account).getUserSync(dialogId);
+            String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (stored != null) {
+                    controller.putUser(stored, true);
+                }
+                if (controller.blockePeers.indexOfKey(dialogId) >= 0 || !handing.add(key)) {
+                    return;
+                }
+                // if it fails, the next connection or the next text tries again
+                shareKeys(account, dialogId, error -> handing.remove(key));
+            });
+        });
+    }
+
+    /** Main thread. */
+    public static void onConnected(int account) {
+        if (UserConfig.getInstance(account).getClientUserId() == 0 || touched(account).isEmpty()) {
+            return;
+        }
+        queue.postRunnable(() -> {
+            GroupCrypto crypto = crypto(account);
+            if (crypto != null) {
+                for (long dialogId : crypto.waitingChats()) {
+                    handOut(account, dialogId);
+                }
+            }
+        });
+    }
+
+    private static final Set<String> toldLater = new HashSet<>();
+
+    /** Main thread. Once per start of the app for each chat. */
+    private static void tellLater(int account, long dialogId) {
+        if (toldLater.add(account + "/" + dialogId)) {
+            toast(t("send.later"));
+            // perhaps they joined long ago and this phone has not seen it
+            searchHandout(account, dialogId, dialogId, 0, 5);
         }
     }
 
@@ -849,6 +917,7 @@ public final class Groups {
             }
             queue.postRunnable(() -> {
                 ArrayList<String> parts = new ArrayList<>();
+                boolean later = false;
                 try {
                     GroupCrypto crypto = crypto(account);
                     String text = p.message;
@@ -865,13 +934,18 @@ public final class Groups {
                     for (String part : GroupCrypto.split(text)) {
                         parts.add(crypto.encrypt(dialogId, part));
                     }
+                    later = crypto.isWaiting(dialogId);
                 } catch (Throwable e) {
                     FileLog.e(e);
                     parts.clear();
                 }
+                boolean finalLater = later;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (isSafe(account, dialogId)) {
                         Backups.onSafeKey(account);
+                    }
+                    if (finalLater && !parts.isEmpty()) {
+                        tellLater(account, dialogId);
                     }
                     list.remove(0);
                     if (parts.isEmpty()) {
