@@ -195,6 +195,7 @@ public final class Extras {
         if (Duress.isActive()) {
             return;
         }
+        BackupHints.onList();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!UserConfig.isValidAccount(a)) {
                 continue;

@@ -1274,6 +1274,7 @@ public final class Groups {
                         setLocked(account, dialogId, true);
                         Reveal.prepare(dialogId);
                         reopen(chat);
+                        BackupHints.onLocked();
                     });
                 }))
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)

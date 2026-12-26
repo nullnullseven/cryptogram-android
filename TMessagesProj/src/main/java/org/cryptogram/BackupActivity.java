@@ -45,13 +45,44 @@ import java.util.Map;
 /** Backup, restoring, and cleaning of the phone. Never opens under the second passcode. */
 public class BackupActivity extends UniversalFragment {
 
-    private static final int ENABLE = 1, NOW = 2, AUTO = 3, TO_FILE = 4, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, GROUP = 1000;
+    static final int ENABLE = 1, TO_FILE = 4;
+    private static final int NOW = 2, AUTO = 3, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, MONTHLY = 13, GROUP = 1000;
     private static final int SAVE_REQUEST = 7301, OPEN_REQUEST = 7302;
 
     private Backups.Sizes sizes;
     private final List<Long> groups = new ArrayList<>();
     private Backups.Copy toSave;
     private AlertDialog progress;
+    private int first;
+
+    public BackupActivity() {
+        this(0);
+    }
+
+    /** first: ENABLE or TO_FILE is started as soon as the screen has opened. */
+    BackupActivity(int first) {
+        this.first = first;
+    }
+
+    @Override
+    public void onBecomeFullyVisible() {
+        super.onBecomeFullyVisible();
+        final int action = first;
+        first = 0;
+        if (action == 0) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (getParentActivity() == null || isFinished || isPaused || Duress.covered()) {
+                return;
+            }
+            if (action == ENABLE && Backups.secret(currentAccount) == null) {
+                enable();
+            } else if (action == TO_FILE && Backups.secret(currentAccount) != null) {
+                saveToFile();
+            }
+        }, 250);
+    }
 
     @Override
     public boolean onFragmentCreate() {
@@ -107,6 +138,7 @@ public class BackupActivity extends UniversalFragment {
                 items.add(UItem.asCheck(AUTO, t("copy.daily")).setChecked(Backups.isAuto(currentAccount)));
             }
             items.add(UItem.asButton(TO_FILE, t("copy.elsewhere")));
+            items.add(UItem.asCheck(MONTHLY, t("hint.monthly")).setChecked(BackupHints.monthly(currentAccount)));
             if (secret.isPassword()) {
                 items.add(UItem.asButton(CHECK, t("copy.check")));
                 items.add(UItem.asButton(CHANGE, t("copy.change")));
@@ -158,6 +190,10 @@ public class BackupActivity extends UniversalFragment {
                 break;
             case AUTO:
                 Backups.setAuto(currentAccount, !Backups.isAuto(currentAccount));
+                update();
+                break;
+            case MONTHLY:
+                BackupHints.setMonthly(currentAccount, !BackupHints.monthly(currentAccount));
                 update();
                 break;
             case TO_FILE:
@@ -799,6 +835,9 @@ public class BackupActivity extends UniversalFragment {
                 boolean result = ok;
                 AndroidUtilities.runOnUIThread(() -> {
                     busy(false);
+                    if (result) {
+                        BackupHints.startMonth(currentAccount);
+                    }
                     message(result ? t("file.saved") : t("file.notSaved"), result ? t("file.savedText", copy.texts.size()) : t("file.broken"), null);
                 });
             });
