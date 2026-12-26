@@ -841,6 +841,10 @@ public class BackupActivity extends UniversalFragment {
             if (getParentActivity() == null || isFinished || Duress.isActive()) {
                 return;
             }
+            if (Duress.covered()) {
+                message(title, text, next, otherCode); // after the lock screen, not over it
+                return;
+            }
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text)
                     .setPositiveButton(t("copy.ok"), (d, w) -> {
                         if (next != null) {

@@ -4341,7 +4341,7 @@ public class ChatActivity extends BaseFragment implements
             searchItem.setSearchPaddingStart(7);
             searchItem.setIsSearchField(true);
             searchItem.setActionBarMenuItemSearchListener(getSearchItemListener());
-            searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
+            searchItem.setSearchFieldHint(cryptogramSearchHint());
             if (chatMode == MODE_SAVED || chatMode == MODE_SUGGESTIONS || threadMessageId == 0 && !UserObject.isReplyUser(currentUser) || threadMessageObject != null && threadMessageObject.getRepliesCount() < 10) {
                 searchItem.setVisibility(View.GONE);
             } else {
@@ -37197,6 +37197,14 @@ public class ChatActivity extends BaseFragment implements
         return chatAttachAlert != null && chatAttachAlert.getEditingMessageObject() != null;
     }
 
+    /** Cryptogram: the search is made by the server, it gets the words as they are typed. */
+    private String cryptogramSearchHint() {
+        if (org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+            return org.cryptogram.Lang.t("chat.search");
+        }
+        return isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search);
+    }
+
     public boolean isEncryptedGroup() {
         return org.cryptogram.Groups.isLocked(currentAccount, dialog_id);
     }
@@ -40393,7 +40401,7 @@ public class ChatActivity extends BaseFragment implements
             searchingUserMessages = null;
             searchingChatMessages = null;
             searchingHashtag = null;
-			searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
+			searchItem.setSearchFieldHint(cryptogramSearchHint());
             searchItem.setSearchFieldCaption(null);
             animatorSearchFieldVisibility.setValue(false, true);
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
@@ -40643,7 +40651,7 @@ public class ChatActivity extends BaseFragment implements
                     searchingForUser = false;
                     searchItem.setSearchFieldText("", true);
                 }
-				searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
+				searchItem.setSearchFieldHint(cryptogramSearchHint());
                 searchCalendarButton.setVisibility(View.VISIBLE);
                 if (searchUserButton != null) {
                     searchUserButton.setVisibility(View.VISIBLE);

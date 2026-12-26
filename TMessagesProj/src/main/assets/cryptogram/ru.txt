@@ -262,6 +262,7 @@ test.error=Ошибка: {0}
 push.reaction=Новая реакция
 chat.lockOn=Шифрование включено
 chat.lockOff=Шифрование выключено
+chat.search=Поиск виден Telegram
 theme.usual=Обычная тема
 theme.cryptogram=Тема Cryptogram
 theme.text=Спокойный киберпанк поверх выбранной темы

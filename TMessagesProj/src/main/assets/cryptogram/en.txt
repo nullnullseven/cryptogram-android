@@ -260,6 +260,7 @@ test.error=Error: {0}
 push.reaction=New reaction
 chat.lockOn=Encryption is on
 chat.lockOff=Encryption is off
+chat.search=Telegram sees the search
 theme.usual=Usual theme
 theme.cryptogram=Cryptogram theme
 theme.text=Calm cyberpunk on top of your chosen theme

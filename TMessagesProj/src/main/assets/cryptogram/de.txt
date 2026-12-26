@@ -260,6 +260,7 @@ test.error=Fehler: {0}
 push.reaction=Neue Reaktion
 chat.lockOn=Verschlüsselung ist eingeschaltet
 chat.lockOff=Verschlüsselung ist ausgeschaltet
+chat.search=Telegram sieht die Suche
 theme.usual=Normales Design
 theme.cryptogram=Cryptogram-Design
 theme.text=Ruhiger Cyberpunk über deinem gewählten Design

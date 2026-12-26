@@ -1,9 +1,11 @@
 package org.cryptogram;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Base64;
+import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -21,6 +23,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheet;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -207,6 +210,40 @@ public final class Duress {
         boolean result = screensStale;
         screensStale = false;
         return result;
+    }
+
+    /** The app shows the lock screen or pretends to be the usual Telegram: no window of Cryptogram may come up now. */
+    static boolean covered() {
+        return active || SharedConfig.appLocked;
+    }
+
+    private static final Set<Dialog> windows = Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Every alert and sheet reports here: many of them belong to no screen and would outlive it. Main thread. */
+    public static void opened(Dialog window) {
+        windows.add(window);
+    }
+
+    /** What was opened in one mode must not be seen in the other. */
+    public static void closeWindows() {
+        for (Dialog window : new ArrayList<>(windows)) {
+            try {
+                if (!window.isShowing()) {
+                    continue;
+                }
+                if (window.getWindow() != null) {
+                    window.getWindow().getDecorView().setVisibility(View.INVISIBLE); // the closing animation would show it
+                }
+                if (window instanceof BottomSheet) {
+                    ((BottomSheet) window).dismissInternal(); // the usual way may ask whether to close
+                } else {
+                    window.dismiss();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        windows.clear();
     }
 
     // ---- hidden chats ----

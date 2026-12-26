@@ -260,6 +260,7 @@ test.error=Error: {0}
 push.reaction=Nueva reacción
 chat.lockOn=Cifrado activado
 chat.lockOff=Cifrado desactivado
+chat.search=Telegram ve la búsqueda
 theme.usual=Tema normal
 theme.cryptogram=Tema Cryptogram
 theme.text=Ciberpunk tranquilo sobre el tema elegido

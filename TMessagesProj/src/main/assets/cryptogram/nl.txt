@@ -260,6 +260,7 @@ test.error=Fout: {0}
 push.reaction=Nieuwe reactie
 chat.lockOn=Versleuteling staat aan
 chat.lockOff=Versleuteling staat uit
+chat.search=Telegram ziet de zoekopdracht
 theme.usual=Gewoon thema
 theme.cryptogram=Cryptogram-thema
 theme.text=Rustige cyberpunk boven op je gekozen thema

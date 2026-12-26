@@ -1774,6 +1774,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             onCreateInternal();
         } else {
             super.show();
+            org.cryptogram.Duress.opened(this);
         }
         setShowing(true);
         if (focusable) {

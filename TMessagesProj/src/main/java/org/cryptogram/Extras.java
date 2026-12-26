@@ -256,7 +256,7 @@ public final class Extras {
             ContactsController.getInstance(account).setPrivacyRules(saved.rules, ContactsController.PRIVACY_RULES_TYPE_ADDED_BY_PHONE);
             prefs().edit().putBoolean("phone_hidden_" + userId, true).apply();
             hidingPhone.remove(userId);
-            if (tell) {
+            if (tell && !Duress.covered()) {
                 BulletinFactory.global().createSimpleBulletin(R.raw.contact_check, t("phone.hidden"), t("phone.hiddenText")).show();
             }
         });

@@ -905,6 +905,11 @@ public final class Groups {
     }
 
     private static void notSent(String error, String text) {
+        if (Duress.covered()) {
+            // the text must not be seen over the lock screen or with the spare passcode, and must not be lost either
+            AndroidUtilities.runOnUIThread(() -> notSent(error, text), 3000);
+            return;
+        }
         org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getLastFragment();
         if (fragment == null || fragment.getParentActivity() == null) {
             toast(t("send.failedWhy", error));
@@ -916,6 +921,11 @@ public final class Groups {
                 .setMessage(error + "\n\n" + t("send.yourText") + "\n" + text)
                 .setPositiveButton(t("send.copy"), (d, w) -> AndroidUtilities.addToClipboard(text))
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null)
+                .setOnDismissListener(d -> {
+                    if (Duress.isActive()) {
+                        notSent(error, text); // closed by the spare passcode, not by the user
+                    }
+                })
                 .show();
     }
 
@@ -1345,6 +1355,9 @@ public final class Groups {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
         loadMembers(account, dialogId, (ids, error) -> {
+            if (Duress.covered()) {
+                return;
+            }
             GroupCrypto crypto = crypto(account);
             if (error != null || crypto == null || chat.getParentActivity() == null) {
                 toast(error != null ? error : t("msg.noStore"));

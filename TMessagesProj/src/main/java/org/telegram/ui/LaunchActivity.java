@@ -1280,6 +1280,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 dialog.dismiss();
             }
         }
+        org.cryptogram.Duress.closeWindows();
         for (INavigationLayout sheet : new ArrayList<>(sheetFragmentsStack)) {
             // hidden at once, otherwise the closing animation would show the old screen
             sheet.getView().setVisibility(View.INVISIBLE);

@@ -260,6 +260,7 @@ test.error=Erro: {0}
 push.reaction=Nova reação
 chat.lockOn=Criptografia ativada
 chat.lockOff=Criptografia desativada
+chat.search=O Telegram vê a pesquisa
 theme.usual=Tema comum
 theme.cryptogram=Tema Cryptogram
 theme.text=Um cyberpunk tranquilo sobre o tema escolhido

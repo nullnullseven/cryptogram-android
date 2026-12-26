@@ -260,6 +260,7 @@ test.error=Hata: {0}
 push.reaction=Yeni tepki
 chat.lockOn=Şifreleme açık
 chat.lockOff=Şifreleme kapalı
+chat.search=Telegram aramayı görür
 theme.usual=Normal tema
 theme.cryptogram=Cryptogram teması
 theme.text=Seçili temanın üzerinde sakin bir siberpunk

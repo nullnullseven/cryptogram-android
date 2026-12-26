@@ -260,6 +260,7 @@ test.error=오류: {0}
 push.reaction=새 반응
 chat.lockOn=암호화가 켜져 있습니다
 chat.lockOff=암호화가 꺼져 있습니다
+chat.search=검색어가 Telegram에 보입니다
 theme.usual=일반 테마
 theme.cryptogram=Cryptogram 테마
 theme.text=선택한 테마에 입히는 차분한 사이버펑크

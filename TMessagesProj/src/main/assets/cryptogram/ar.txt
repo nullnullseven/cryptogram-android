@@ -260,6 +260,7 @@ test.error=خطأ: {0}
 push.reaction=تفاعل جديد
 chat.lockOn=التشفير مفعّل
 chat.lockOff=التشفير معطّل
+chat.search=يرى Telegram ما تبحث عنه
 theme.usual=السمة العادية
 theme.cryptogram=سمة Cryptogram
 theme.text=سايبربانك هادئ فوق السمة المختارة
