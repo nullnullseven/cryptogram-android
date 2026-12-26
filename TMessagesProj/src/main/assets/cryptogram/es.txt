@@ -212,6 +212,7 @@ lock.onTitle=¿Activar el cifrado?
 lock.phoneText=Podrás escribir y leer los mensajes nuevos desde aquí, y tu otro teléfono, si estaba conectado a este chat, se desconectará del cifrado.
 lock.personalText=Solo tú y la otra persona podréis leer los mensajes. Para ello, la otra persona también debe pulsar el candado en Cryptogram. Telegram solo ve texto cifrado.
 lock.groupText=Solo podrán leer los mensajes los miembros que también hayan pulsado el candado en Cryptogram. Los demás y Telegram solo ven texto cifrado.
+lock.limit=El cifrado funciona en grupos de hasta {0} miembros. Si hay más, no se podrán enviar mensajes cifrados.
 lock.onText=Se enviará al chat tu clave pública. Los mensajes escritos antes de la conexión no se pueden leer. Las fotos, los vídeos, los mensajes de voz, los stickers y los archivos también se cifran.\n\nEs voluntario: puedes abrir el candado en cualquier momento y escribir como en el Telegram normal.
 lock.on=Activar
 lock.openLock=Abrir el candado

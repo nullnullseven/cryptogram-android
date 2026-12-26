@@ -212,6 +212,7 @@ lock.onTitle=Versleuteling inschakelen?
 lock.phoneText=Je kunt nieuwe berichten dan hier schrijven en lezen. Als je andere telefoon met deze chat was verbonden, wordt die losgekoppeld van de versleuteling.
 lock.personalText=Alleen jij en de ander kunnen de berichten lezen. Daarvoor moet de ander ook in Cryptogram op het slot tikken. Telegram ziet alleen versleutelde tekst.
 lock.groupText=Alleen leden die ook in Cryptogram op het slot hebben getikt, kunnen de berichten lezen. De anderen en Telegram zien alleen versleutelde tekst.
+lock.limit=Versleuteling werkt in groepen tot {0} leden. Zijn het er meer, dan kunnen er geen versleutelde berichten worden verzonden.
 lock.onText=Je openbare sleutel wordt naar de chat gestuurd. Berichten van vóór je deelname zijn niet te lezen. Foto’s, video’s, spraakberichten, stickers en bestanden worden ook versleuteld.\n\nHet is vrijwillig: je kunt het slot op elk moment openen en schrijven zoals in gewoon Telegram.
 lock.on=Inschakelen
 lock.openLock=Slot openen

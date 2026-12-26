@@ -212,6 +212,7 @@ lock.onTitle=Turn on encryption?
 lock.phoneText=You will be able to write and read new messages here, and your other phone, if it was connected to this chat, will be disconnected from encryption.
 lock.personalText=Only you and the other person will be able to read the messages. For this, they also need to tap the lock in Cryptogram. Telegram sees only ciphertext.
 lock.groupText=Only members who have also tapped the lock in Cryptogram will be able to read the messages. Everyone else and Telegram see only ciphertext.
+lock.limit=Encryption works in groups of up to {0} members. If there are more, encrypted messages cannot be sent.
 lock.onText=Your public key will be sent to the chat. Messages written before you joined cannot be read. Photos, videos, voice messages, stickers and files are encrypted too.\n\nIt is up to you: you can open the lock at any time and write as in ordinary Telegram.
 lock.on=Turn on
 lock.openLock=Open the lock

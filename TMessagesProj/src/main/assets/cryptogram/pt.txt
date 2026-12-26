@@ -212,6 +212,7 @@ lock.onTitle=Ativar a criptografia?
 lock.phoneText=Você poderá escrever e ler as novas mensagens daqui, e o seu outro celular, se estava conectado a esta conversa, será desconectado da criptografia.
 lock.personalText=Só você e a outra pessoa poderão ler as mensagens. Para isso, a outra pessoa também precisa tocar no cadeado no Cryptogram. O Telegram vê apenas texto cifrado.
 lock.groupText=Só poderão ler as mensagens os membros que também tocaram no cadeado no Cryptogram. Os demais e o Telegram veem apenas texto cifrado.
+lock.limit=A criptografia funciona em grupos de até {0} membros. Se houver mais, não será possível enviar mensagens criptografadas.
 lock.onText=A sua chave pública será enviada à conversa. As mensagens escritas antes da conexão não podem ser lidas. Fotos, vídeos, mensagens de voz, figurinhas e arquivos também são criptografados.\n\nÉ opcional: você pode abrir o cadeado a qualquer momento e escrever como no Telegram comum.
 lock.on=Ativar
 lock.openLock=Abrir o cadeado

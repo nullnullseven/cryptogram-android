@@ -212,6 +212,7 @@ lock.onTitle=Activer le chiffrement ?
 lock.phoneText=Vous pourrez écrire et lire les nouveaux messages d’ici, et votre autre téléphone, s’il était connecté à cette discussion, sera déconnecté du chiffrement.
 lock.personalText=Vous et votre interlocuteur serez les seuls à pouvoir lire les messages. Pour cela, votre interlocuteur doit lui aussi toucher le cadenas dans Cryptogram. Telegram ne voit que du texte chiffré.
 lock.groupText=Seuls les membres qui ont eux aussi touché le cadenas dans Cryptogram pourront lire les messages. Les autres et Telegram ne voient que du texte chiffré.
+lock.limit=Le chiffrement fonctionne dans les groupes de {0} membres maximum. Au-delà, il est impossible d’envoyer des messages chiffrés.
 lock.onText=Votre clé publique sera envoyée dans la discussion. Les messages écrits avant la connexion ne peuvent pas être lus. Les photos, vidéos, messages vocaux, stickers et fichiers sont aussi chiffrés.\n\nC’est facultatif : vous pouvez ouvrir le cadenas à tout moment et écrire comme dans Telegram ordinaire.
 lock.on=Activer
 lock.openLock=Ouvrir le cadenas

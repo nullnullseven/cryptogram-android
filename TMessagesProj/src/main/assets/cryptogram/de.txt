@@ -212,6 +212,7 @@ lock.onTitle=Verschlüsselung einschalten?
 lock.phoneText=Du kannst neue Nachrichten dann hier schreiben und lesen. Falls dein anderes Handy mit diesem Chat verbunden war, wird es von der Verschlüsselung getrennt.
 lock.personalText=Nur du und dein Gegenüber könnt die Nachrichten lesen. Dafür muss dein Gegenüber ebenfalls in Cryptogram auf das Schloss tippen. Telegram sieht nur Geheimtext.
 lock.groupText=Die Nachrichten können nur Mitglieder lesen, die ebenfalls in Cryptogram auf das Schloss getippt haben. Alle anderen und Telegram sehen nur Geheimtext.
+lock.limit=Die Verschlüsselung funktioniert in Gruppen mit bis zu {0} Mitgliedern. Sind es mehr, können keine verschlüsselten Nachrichten gesendet werden.
 lock.onText=Dein öffentlicher Schlüssel wird in den Chat gesendet. Nachrichten aus der Zeit vor dem Beitritt lassen sich nicht lesen. Fotos, Videos, Sprachnachrichten, Sticker und Dateien werden ebenfalls verschlüsselt.\n\nDas ist freiwillig: Du kannst das Schloss jederzeit öffnen und wie im gewöhnlichen Telegram schreiben.
 lock.on=Einschalten
 lock.openLock=Schloss öffnen

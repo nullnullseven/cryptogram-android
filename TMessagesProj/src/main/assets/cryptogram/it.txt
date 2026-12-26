@@ -212,6 +212,7 @@ lock.onTitle=Attivare la cifratura?
 lock.phoneText=Potrai scrivere e leggere i nuovi messaggi da qui, mentre l’altro tuo telefono, se era collegato a questa chat, verrà scollegato dalla cifratura.
 lock.personalText=Solo tu e l’altra persona potrete leggere i messaggi. Per questo anche l’altra persona deve toccare il lucchetto in Cryptogram. Telegram vede solo testo cifrato.
 lock.groupText=Potranno leggere i messaggi solo i membri che hanno toccato anche loro il lucchetto in Cryptogram. Gli altri e Telegram vedono solo testo cifrato.
+lock.limit=La crittografia funziona nei gruppi fino a {0} membri. Se sono di più, non si possono inviare messaggi crittografati.
 lock.onText=Nella chat verrà inviata la tua chiave pubblica. I messaggi scritti prima del collegamento non si possono leggere. Anche foto, video, messaggi vocali, sticker e file vengono cifrati.\n\nÈ facoltativo: puoi aprire il lucchetto in qualsiasi momento e scrivere come nel normale Telegram.
 lock.on=Attiva
 lock.openLock=Apri il lucchetto

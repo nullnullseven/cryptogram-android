@@ -1256,7 +1256,7 @@ public final class Groups {
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                 .setTitle(isLocked(account, dialogId) ? t("lock.phoneTitle") : t("lock.onTitle"))
                 .setMessage((isLocked(account, dialogId) ? t("lock.phoneText") + "\n\n" : "") + (personal ? t("lock.personalText") + "\n\n"
-                        : t("lock.groupText") + "\n\n")
+                        : t("lock.groupText") + "\n\n⚠️ " + t("lock.limit", MAX_MEMBERS) + "\n\n")
                         + t("lock.onText"))
                 .setPositiveButton(t("lock.on"), (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
                     if (error != null) {

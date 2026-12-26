@@ -212,6 +212,7 @@ lock.onTitle=Włączyć szyfrowanie?
 lock.phoneText=Nowe wiadomości można będzie pisać i czytać stąd, a Twój drugi telefon, jeśli był podłączony do tego czatu, zostanie odłączony od szyfrowania.
 lock.personalText=Wiadomości przeczytacie tylko Ty i druga osoba. W tym celu ona też musi dotknąć kłódki w Cryptogram. Telegram widzi tylko szyfrogram.
 lock.groupText=Wiadomości przeczytają tylko uczestnicy, którzy też dotknęli kłódki w Cryptogram. Pozostali i Telegram widzą tylko szyfrogram.
+lock.limit=Szyfrowanie działa w grupach do {0} członków. Jeśli będzie ich więcej, nie będzie można wysyłać zaszyfrowanych wiadomości.
 lock.onText=Do czatu zostanie wysłany Twój klucz publiczny. Wiadomości napisanych przed dołączeniem nie da się przeczytać. Zdjęcia, filmy, wiadomości głosowe, naklejki i pliki też są szyfrowane.\n\nTo dobrowolne: kłódkę można otworzyć w każdej chwili i pisać jak w zwykłym Telegramie.
 lock.on=Włącz
 lock.openLock=Otwórz kłódkę
