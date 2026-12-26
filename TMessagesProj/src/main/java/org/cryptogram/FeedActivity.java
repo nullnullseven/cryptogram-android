@@ -50,7 +50,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 
 /**
- * The latest posts of the user's channels, newest first. Only shows: nothing is stored, marked as read or counted as a view,
+ * The latest posts of the user's channels and of the chosen bookmarks, newest first. Only shows: nothing is stored, marked as read or counted as a view,
  * links do not work here. A tap opens the post in its channel. Never opens under the spare passcode.
  * Kept on the phone: the channels the user has taken out of the feed and the place where the reading stopped.
  */
@@ -103,6 +103,8 @@ public class FeedActivity extends UniversalFragment {
     private int newer; // posts that came since then and are not seen yet
     private long seen; // the date of the newest post that is seen
     private HashSet<String> hidden;
+    private java.util.Set<Long> marks; // bookmarks in the feed, see Bookmarks
+    private final HashSet<Long> removed = new HashSet<>(); // bookmarks taken out while the feed was loading
     private TextView topButton;
     private FlagSecureReason flagSecure;
 
@@ -112,6 +114,7 @@ public class FeedActivity extends UniversalFragment {
             return false;
         }
         hidden = Extras.feedHidden(currentAccount);
+        marks = Bookmarks.inFeed(currentAccount);
         reload();
         return super.onFragmentCreate();
     }
@@ -176,8 +179,10 @@ public class FeedActivity extends UniversalFragment {
     public void onResume() {
         super.onResume();
         final HashSet<String> now = Extras.feedHidden(currentAccount);
-        if (!now.equals(hidden)) { // changed on the screen with the channels
+        final java.util.Set<Long> nowMarks = Bookmarks.inFeed(currentAccount);
+        if (!now.equals(hidden) || !nowMarks.equals(marks)) { // changed on the screen with the channels
             hidden = now;
+            marks = nowMarks;
             toPlace = true;
             quiet = false;
             reload();
@@ -345,6 +350,7 @@ public class FeedActivity extends UniversalFragment {
         queue.clear();
         waiting.clear();
         loaded.clear();
+        removed.clear();
         answered = SystemClock.elapsedRealtime();
         waitForDialogs(current, 10);
         watch(current, PATIENCE);
@@ -380,8 +386,10 @@ public class FeedActivity extends UniversalFragment {
         }
         // all of them, the archive too, wherever the list of chats shows them
         subscribed = fresh = 0;
+        final HashSet<Long> own = new HashSet<>();
         for (TLRPC.Dialog dialog : channels(controller)) {
             subscribed++;
+            own.add(dialog.id);
             if (hidden.contains(String.valueOf(dialog.id))) {
                 continue;
             }
@@ -393,7 +401,26 @@ public class FeedActivity extends UniversalFragment {
                 }
             }
         }
-        next(current, since);
+        Bookmarks.load(currentAccount, marks, () -> {
+            if (current != generation || !loading) {
+                return;
+            }
+            answered = SystemClock.elapsedRealtime();
+            for (long dialogId : marks) {
+                if (own.contains(dialogId)) {
+                    continue;
+                }
+                subscribed++;
+                if (Bookmarks.isReadable(currentAccount, dialogId)) {
+                    queue.add(dialogId);
+                    waiting.add(dialogId);
+                } else {
+                    failed++;
+                    reason = t("mark.gone");
+                }
+            }
+            next(current, since);
+        });
     }
 
     /** The channels the user is subscribed to, the last to post first. */
@@ -466,6 +493,9 @@ public class FeedActivity extends UniversalFragment {
                 running--;
                 if (result != null) {
                     loaded.addAll(result);
+                    if (!result.isEmpty() && Bookmarks.isSecret(currentAccount, dialogId)) {
+                        fresh++;
+                    }
                 }
                 if (answer && result != null) {
                     waiting.remove(dialogId);
@@ -505,7 +535,7 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         keepOld(posts, loaded, waiting, getConnectionsManager().getCurrentTime() - PERIOD);
-        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId()))); // taken out while it was loading
+        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId())) || removed.contains(post.dialogId())); // taken out while it was loading
         loaded.sort((a, b) -> {
             final int byDate = Integer.compare(b.message.messageOwner.date, a.message.messageOwner.date);
             return byDate != 0 ? byDate : Integer.compare(b.message.getId(), a.message.getId());
@@ -716,8 +746,14 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         final Post next = visiblePost(dialogId);
-        hidden.add(String.valueOf(dialogId));
-        Extras.setFeedHidden(currentAccount, hidden);
+        if (Bookmarks.isSecret(currentAccount, dialogId)) {
+            Bookmarks.setInFeed(currentAccount, dialogId, false);
+            marks = Bookmarks.inFeed(currentAccount);
+            removed.add(dialogId);
+        } else {
+            hidden.add(String.valueOf(dialogId));
+            Extras.setFeedHidden(currentAccount, hidden);
+        }
         posts.removeIf(post -> post.dialogId() == dialogId);
         update();
         final int position = next == null ? 0 : positionOf(next);
@@ -728,8 +764,9 @@ public class FeedActivity extends UniversalFragment {
     /** Which channels are in the feed. The subscriptions themselves are not touched. */
     public static class Channels extends UniversalFragment {
 
-        private static final int ALL = 1, FIRST = 100;
+        private static final int ALL = 1, FIRST = 100, FIRST_MARK = 1_000_000;
         private final ArrayList<TLRPC.Dialog> channels = new ArrayList<>();
+        private final ArrayList<Long> marks = new ArrayList<>();
         private HashSet<String> hidden;
 
         @Override
@@ -739,6 +776,10 @@ public class FeedActivity extends UniversalFragment {
             }
             hidden = Extras.feedHidden(currentAccount);
             channels.addAll(channels(getMessagesController()));
+            marks.addAll(Bookmarks.all(currentAccount).keySet());
+            for (TLRPC.Dialog dialog : channels) {
+                marks.remove((Long) dialog.id);
+            }
             return super.onFragmentCreate();
         }
 
@@ -760,6 +801,19 @@ public class FeedActivity extends UniversalFragment {
                 items.add(UItem.asButton(ALL, t("feed.showAll")).accent());
             }
             items.add(UItem.asShadow(t("feed.channelsNote")));
+            for (int i = 0; i < marks.size(); i++) {
+                final Bookmarks.Mark mark = Bookmarks.all(currentAccount).get(marks.get(i));
+                if (mark == null) {
+                    continue;
+                }
+                if (i == 0) {
+                    items.add(UItem.asHeader(t("mark.title")));
+                }
+                items.add(UItem.asCheck(FIRST_MARK + i, Bookmarks.title(currentAccount, mark)).setChecked(mark.inFeed));
+            }
+            if (!marks.isEmpty()) {
+                items.add(UItem.asShadow(null));
+            }
             for (int i = 0; i < channels.size(); i++) {
                 final TLRPC.Chat chat = getMessagesController().getChat(-channels.get(i).id);
                 items.add(UItem.asCheck(FIRST + i, chat == null ? "" : chat.title).setChecked(!hidden.contains(String.valueOf(channels.get(i).id))));
@@ -770,6 +824,10 @@ public class FeedActivity extends UniversalFragment {
         protected void onClick(UItem item, View view, int position, float x, float y) {
             if (item.id == ALL) {
                 hidden.clear();
+            } else if (item.id >= FIRST_MARK) {
+                Bookmarks.setInFeed(currentAccount, marks.get(item.id - FIRST_MARK), !item.checked);
+                listView.adapter.update(true);
+                return;
             } else if (item.id >= FIRST && item.id - FIRST < channels.size()) {
                 final String id = String.valueOf(channels.get(item.id - FIRST).id);
                 if (!hidden.remove(id)) {

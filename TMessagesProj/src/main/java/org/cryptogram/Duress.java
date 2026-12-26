@@ -481,7 +481,7 @@ public final class Duress {
         if (!active || dialogId == 0) {
             return false;
         }
-        if (hidesAccount(account) || Groups.touched(account).contains(dialogId)) {
+        if (hidesAccount(account) || Groups.touched(account).contains(dialogId) || Bookmarks.isSecret(account, dialogId)) {
             return true;
         }
         Set<Long> set = hiddenSet(account);

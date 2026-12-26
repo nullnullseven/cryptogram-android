@@ -13667,6 +13667,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         if (!org.cryptogram.Duress.isActive()) {
             io.add(R.drawable.msg_channel, org.cryptogram.Lang.t("feed.title"), () -> presentFragment(new org.cryptogram.FeedActivity()));
+            io.add(R.drawable.msg_saved, org.cryptogram.Lang.t("mark.title"), () -> presentFragment(new org.cryptogram.Bookmarks.Screen()));
         }
         io.addGap();
         io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {

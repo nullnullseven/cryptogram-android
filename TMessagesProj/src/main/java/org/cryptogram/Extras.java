@@ -86,8 +86,18 @@ public final class Extras {
         prefs().edit().putString(feedKey("place", account), place).apply();
     }
 
+    /** See Bookmarks. */
+    static String bookmarks(int account) {
+        return prefs().getString(feedKey("marks", account), "");
+    }
+
+    static void setBookmarks(int account, String text) {
+        prefs().edit().putString(feedKey("marks", account), text).apply();
+    }
+
     /** The last account has logged out: its channels are nobody's business. */
     static void forgetFeed() {
+        Bookmarks.forget();
         SharedPreferences.Editor editor = prefs().edit();
         for (String key : prefs().getAll().keySet()) {
             if (key.startsWith("feed_")) {

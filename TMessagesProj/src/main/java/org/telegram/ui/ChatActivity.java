@@ -1690,6 +1690,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int cryptogram_test = 9001;
     private final static int cryptogram_lock = 9002;
     private final static int cryptogram_backup = 9003;
+    private final static int cryptogram_mark = 9004;
+    private final static int cryptogram_unmark = 9005;
     private final static int share_contact = 17;
     private final static int mute = 18;
     private final static int report = 21;
@@ -3954,6 +3956,10 @@ public class ChatActivity extends BaseFragment implements
                     org.cryptogram.Groups.onLockClick(ChatActivity.this);
                 } else if (id == cryptogram_backup) {
                     presentFragment(new org.cryptogram.BackupActivity());
+                } else if (id == cryptogram_mark || id == cryptogram_unmark) {
+                    final boolean marked = org.cryptogram.Bookmarks.toggle(ChatActivity.this, currentChat);
+                    headerItem.setSubItemShown(cryptogram_mark, !marked);
+                    headerItem.setSubItemShown(cryptogram_unmark, marked);
                 } else if (id == cryptogram_test) {
                     if (getParentActivity() == null) {
                         return;
@@ -4523,6 +4529,13 @@ public class ChatActivity extends BaseFragment implements
             }
             if (chatMode == 0 && org.cryptogram.Groups.isLocked(currentAccount, dialog_id) && !org.cryptogram.Duress.isActive()) {
                 headerItem.lazilyAddSubItem(cryptogram_backup, R.drawable.msg_secret, org.cryptogram.Lang.t("copy.title"));
+            }
+            if (chatMode == 0 && org.cryptogram.Bookmarks.available(currentChat)) {
+                final boolean marked = org.cryptogram.Bookmarks.contains(currentAccount, dialog_id);
+                headerItem.lazilyAddSubItem(cryptogram_mark, R.drawable.msg_saved, org.cryptogram.Lang.t("mark.add"));
+                headerItem.lazilyAddSubItem(cryptogram_unmark, R.drawable.msg_saved, org.cryptogram.Lang.t("mark.remove"));
+                headerItem.setSubItemShown(cryptogram_mark, !marked);
+                headerItem.setSubItemShown(cryptogram_unmark, marked);
             }
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
