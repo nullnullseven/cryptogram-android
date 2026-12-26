@@ -265,6 +265,7 @@ push.reaction=Yeni tepki
 keep.waiting=Yeni mesajlar bekleniyor
 keep.title=Arka planda bildirimler
 keep.text=Bu telefonda mesajlar Google hizmetleri olmadan gelir; bu yüzden uygulama Telegram bağlantısını kendisi açık tutar.\n\nArka planda çalışmasına izin verin, yoksa Android onu uyutur ve bildirimler geç gelir. Pil tüketimi biraz artar.
+keep.info=Bildirimler yalnızca uygulama açıkken geliyorsa bunu açın. Uygulama Telegram bağlantısını kendisi açık tutar ve bildirim panelinde sessiz “Yeni mesajlar bekleniyor” satırı görünür. Pil tüketimi biraz artar.
 chat.lockOn=Şifreleme açık
 chat.lockOff=Şifreleme kapalı
 chat.search=Telegram aramayı görür

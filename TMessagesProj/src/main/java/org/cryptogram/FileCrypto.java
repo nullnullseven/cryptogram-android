@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.util.zip.GZIPInputStream;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -171,6 +172,60 @@ public final class FileCrypto {
         }
         name = name.replaceAll("[\\p{Cntrl}/\\\\:*?\"<>|\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", "_");
         return name.startsWith(".") ? "_" + name.substring(1) : name;
+    }
+
+    /** A vector sticker is at most 64 KB when packed, but Telegram keeps it on the phone unpacked, and that is what gets sent. */
+    static final int MAX_TGS = 4 * 1024 * 1024;
+    private static final int MAX_TGS_DEPTH = 100;
+
+    /** JSON, packed or not, of a sane size and depth: a "bomb" must not reach the native code that draws vector stickers. */
+    static boolean isTgs(File file) {
+        if (file.length() > MAX_TGS) {
+            return false;
+        }
+        try (InputStream plain = new BufferedInputStream(new FileInputStream(file))) {
+            plain.mark(2);
+            boolean packed = plain.read() == 0x1f && plain.read() == 0x8b;
+            plain.reset();
+            InputStream in = packed ? new GZIPInputStream(plain) : plain;
+            byte[] buffer = new byte[16 * 1024];
+            int total = 0, depth = 0;
+            boolean text = false, escaped = false, started = false, ended = false;
+            for (int count; (count = in.read(buffer)) >= 0; ) {
+                total += count;
+                if (total > MAX_TGS) {
+                    return false;
+                }
+                for (int i = 0; i < count; i++) {
+                    byte c = buffer[i];
+                    if (text) {
+                        if (escaped) {
+                            escaped = false;
+                        } else if (c == '\\') {
+                            escaped = true;
+                        } else if (c == '"') {
+                            text = false;
+                        }
+                    } else if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+                        continue;
+                    } else if (ended || !started && c != '{') {
+                        return false;
+                    } else if (c == '"') {
+                        text = true;
+                    } else if (c == '{' || c == '[') {
+                        started = true;
+                        if (++depth > MAX_TGS_DEPTH) {
+                            return false;
+                        }
+                    } else if (c == '}' || c == ']') {
+                        ended = --depth == 0;
+                    }
+                }
+            }
+            return ended;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** The size with padding: otherwise a known sticker or video could be recognized by its exact length. */

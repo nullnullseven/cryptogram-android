@@ -265,6 +265,7 @@ push.reaction=Neue Reaktion
 keep.waiting=Warten auf neue Nachrichten
 keep.title=Benachrichtigungen im Hintergrund
 keep.text=Auf diesem Telefon kommen Nachrichten ohne Google-Dienste an, deshalb hält die App die Verbindung zu Telegram selbst.\n\nErlaube ihr, im Hintergrund zu laufen, sonst legt Android sie schlafen und Benachrichtigungen kommen zu spät. Der Akku wird etwas stärker beansprucht.
+keep.info=Schalte dies ein, wenn Benachrichtigungen nur bei geöffneter App ankommen. Die App hält dann die Verbindung zu Telegram selbst, und in der Benachrichtigungsleiste erscheint die stille Zeile „Warten auf neue Nachrichten“. Der Akku wird etwas stärker beansprucht.
 chat.lockOn=Verschlüsselung ist eingeschaltet
 chat.lockOff=Verschlüsselung ist ausgeschaltet
 chat.search=Telegram sieht die Suche

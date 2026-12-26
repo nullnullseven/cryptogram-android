@@ -104,6 +104,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
     private int accountsInfoRow;
 
     private int notificationsServiceRow;
+    private int keepAliveInfoRow = -1;
     private int notificationsServiceConnectionRow;
 
     private int notificationsSectionRow;
@@ -168,6 +169,13 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         MessagesController.getInstance(currentAccount).loadSignUpNotificationsSettings();
         loadExceptions(null);
 
+        // Cryptogram: easy to find at the top; with the spare passcode the row stays where Telegram has it
+        final boolean serviceOnTop = !org.cryptogram.Duress.isActive();
+        if (serviceOnTop) {
+            notificationsServiceRow = rowCount++;
+            keepAliveInfoRow = rowCount++;
+        }
+
         if (org.cryptogram.Duress.shownAccounts() > 1) {
             accountsSectionRow = rowCount++;
             accountsAllRow = rowCount++;
@@ -215,7 +223,9 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         otherSection2Row = rowCount++;
 
         otherSectionRow = rowCount++;
-        notificationsServiceRow = rowCount++;
+        if (!serviceOnTop) {
+            notificationsServiceRow = rowCount++;
+        }
         notificationsServiceConnectionRow = rowCount++;
         androidAutoAlertRow = -1;
         repeatRow = rowCount++;
@@ -937,7 +947,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     position == eventsSectionRow || position == otherSectionRow || position == resetSectionRow ||
                     position == badgeNumberSection || position == otherSection2Row || position == resetSection2Row ||
                     position == callsSection2Row || position == callsSectionRow || position == badgeNumberSection2Row ||
-                    position == accountsSectionRow || position == accountsInfoRow || position == resetNotificationsSectionRow ||
+                    position == accountsSectionRow || position == accountsInfoRow || position == keepAliveInfoRow || position == resetNotificationsSectionRow ||
                     position == eventsSection2Row);
         }
 
@@ -1017,6 +1027,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         checkCell.setTextAndCheck(getString("PinnedMessages", R.string.PinnedMessages), preferences.getBoolean("PinnedMessages", true), false);
                     } else if (position == androidAutoAlertRow) {
                         checkCell.setTextAndCheck("Android Auto", preferences.getBoolean("EnableAutoNotifications", false), true);
+                    } else if (position == notificationsServiceRow && keepAliveInfoRow >= 0) {
+                        checkCell.setTextAndCheck(org.cryptogram.Lang.t("keep.title"), org.cryptogram.KeepAlive.serviceOn(), false);
                     } else if (position == notificationsServiceRow) {
                         checkCell.setTextAndValueAndCheck(getString("NotificationsService", R.string.NotificationsService), getString("NotificationsServiceInfo", R.string.NotificationsServiceInfo), org.cryptogram.KeepAlive.serviceOn(), true, true);
                     } else if (position == notificationsServiceConnectionRow) {
@@ -1185,7 +1197,9 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 }
                 case 6: {
                     TextInfoPrivacyCell textCell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == accountsInfoRow) {
+                    if (position == keepAliveInfoRow) {
+                        textCell.setText(org.cryptogram.Lang.t("keep.info"));
+                    } else if (position == accountsInfoRow) {
                         textCell.setText(getString("ShowNotificationsForInfo", R.string.ShowNotificationsForInfo));
                     }
                     break;
@@ -1213,7 +1227,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     position == resetSection2Row || position == callsSection2Row || position == badgeNumberSection2Row ||
                     position == resetNotificationsSectionRow) {
                 return 4;
-            } else if (position == accountsInfoRow) {
+            } else if (position == accountsInfoRow || position == keepAliveInfoRow) {
                 return 6;
             } else {
                 return 5;

@@ -265,6 +265,7 @@ push.reaction=新的回应
 keep.waiting=正在等待新消息
 keep.title=后台通知
 keep.text=本手机在没有 Google 服务的情况下接收消息，因此应用会自行保持与 Telegram 的连接。\n\n请允许它在后台运行，否则 Android 会让它休眠，通知就会延迟。耗电量会略有增加。
+keep.info=如果只有在应用打开时才能收到通知，请开启此项。应用会自行保持与 Telegram 的连接，通知栏中会出现一条静音提示“正在等待新消息”。耗电量会略有增加。
 chat.lockOn=加密已开启
 chat.lockOff=加密已关闭
 chat.search=Telegram 能看到搜索内容

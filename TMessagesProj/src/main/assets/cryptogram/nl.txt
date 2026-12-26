@@ -265,6 +265,7 @@ push.reaction=Nieuwe reactie
 keep.waiting=Wacht op nieuwe berichten
 keep.title=Meldingen op de achtergrond
 keep.text=Op deze telefoon komen berichten binnen zonder Google-services, daarom houdt de app zelf de verbinding met Telegram open.\n\nSta toe dat de app op de achtergrond werkt, anders zet Android hem in slaapstand en komen meldingen te laat. Het kost iets meer batterij.
+keep.info=Zet dit aan als meldingen alleen binnenkomen wanneer de app open is. De app houdt dan zelf de verbinding met Telegram open en in het meldingenpaneel verschijnt de stille regel ‘Wacht op nieuwe berichten’. Het kost iets meer batterij.
 chat.lockOn=Versleuteling staat aan
 chat.lockOff=Versleuteling staat uit
 chat.search=Telegram ziet de zoekopdracht

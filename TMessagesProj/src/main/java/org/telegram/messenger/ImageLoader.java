@@ -1056,8 +1056,8 @@ public class ImageLoader {
                             }
                         }
                     }
-                    if (lastFrameBitmap || firstFrameBitmap) {
-                        precache = false;
+                    if (lastFrameBitmap || firstFrameBitmap || org.cryptogram.Media.docOf(cacheImage.imageLocation) != null) {
+                        precache = false; // Cryptogram: ready frames would lie in the shared folder
                     }
                     BitmapsCache.CacheOptions cacheOptions = null;
                     if (precache || lastFrameBitmap || firstFrameBitmap) {
@@ -1146,7 +1146,7 @@ public class ImageLoader {
                     return;
                 }
                 BitmapsCache.CacheOptions cacheOptions = null;
-                if (precache && !fistFrame) {
+                if (precache && !fistFrame && org.cryptogram.Media.docOf(cacheImage.imageLocation) == null) {
                     cacheOptions = new BitmapsCache.CacheOptions();
                     if (cacheImage.filter != null && cacheImage.filter.contains("compress")) {
                         cacheOptions.compressQuality = BitmapsCache.COMPRESS_QUALITY_DEFAULT;

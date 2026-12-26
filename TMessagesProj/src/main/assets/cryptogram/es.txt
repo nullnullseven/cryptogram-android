@@ -265,6 +265,7 @@ push.reaction=Nueva reacción
 keep.waiting=Esperando mensajes nuevos
 keep.title=Notificaciones en segundo plano
 keep.text=En este teléfono los mensajes llegan sin los servicios de Google, así que la app mantiene por sí misma la conexión con Telegram.\n\nPermítele funcionar en segundo plano; si no, Android la suspenderá y las notificaciones llegarán tarde. Gastará un poco más de batería.
+keep.info=Actívalo si las notificaciones solo llegan con la app abierta. La app mantendrá por sí misma la conexión con Telegram y en el panel de notificaciones aparecerá la línea silenciosa «Esperando mensajes nuevos». Gastará un poco más de batería.
 chat.lockOn=Cifrado activado
 chat.lockOff=Cifrado desactivado
 chat.search=Telegram ve la búsqueda

@@ -265,6 +265,7 @@ push.reaction=New reaction
 keep.waiting=Waiting for new messages
 keep.title=Background notifications
 keep.text=On this phone messages arrive without Google services, so the app keeps the connection to Telegram itself.\n\nAllow it to work in the background, otherwise Android will put it to sleep and notifications will be late. It will use slightly more battery.
+keep.info=Turn this on if notifications arrive only while the app is open. The app will keep the connection to Telegram itself, and a silent line “Waiting for new messages” will appear in the notification shade. It will use slightly more battery.
 chat.lockOn=Encryption is on
 chat.lockOff=Encryption is off
 chat.search=Telegram sees the search

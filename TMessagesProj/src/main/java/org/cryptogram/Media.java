@@ -45,6 +45,7 @@ public final class Media {
 
     private static final String OUT_NAME = "cryptogram.bin";
     private static final byte TINY = 0x43;
+    private static final String TGS = "application/x-tgsticker";
     private static final int PHOTO_ID = 77, THUMB_ID = 78;
     private static final long KEEP_BYTES = 2L * 1024 * 1024 * 1024;
 
@@ -230,6 +231,17 @@ public final class Media {
         }
         if (!TextUtils.isEmpty(info.name)) {
             doc.attributes.add(name);
+        }
+        if (TGS.equals(doc.mime_type)) {
+            if (info.kind == FileCrypto.Info.STICKER && info.size <= FileCrypto.MAX_TGS) {
+                // Telegram takes a vector sticker without any picture for an ordinary file
+                TLRPC.TL_photoSizeEmpty none = new TLRPC.TL_photoSizeEmpty();
+                none.type = "s";
+                doc.thumbs.add(none);
+                doc.flags |= 1;
+                return doc;
+            }
+            doc.mime_type = "application/octet-stream"; // stays a file and is never drawn
         }
         if (info.thumb.length > 0 && info.kind != FileCrypto.Info.PHOTO && info.kind != FileCrypto.Info.STICKER) {
             doc.thumbs.add(tiny(info));
@@ -445,6 +457,9 @@ public final class Media {
         File part = new File(doc.file.getPath() + "." + Utilities.random.nextInt(1 << 30) + ".part");
         try {
             FileCrypto.open(downloaded, part, doc.info.key, doc.info.size);
+            if (TGS.equals(doc.mime_type) && !FileCrypto.isTgs(part)) {
+                throw new GeneralSecurityException("bad vector sticker"); // Telegram's server, which checks them, cannot see this one
+            }
             if (!part.renameTo(doc.file)) {
                 return false;
             }
@@ -601,7 +616,7 @@ public final class Media {
         }
         if (sticker) {
             info.kind = FileCrypto.Info.STICKER;
-            info.name = "application/x-tgsticker".equals(info.mime) ? "sticker.tgs" : "video/webm".equals(info.mime) ? "sticker.webm" : "sticker.webp";
+            info.name = TGS.equals(info.mime) ? "sticker.tgs" : "video/webm".equals(info.mime) ? "sticker.webm" : "sticker.webp";
         } else if (round) {
             info.kind = FileCrypto.Info.ROUND;
         } else if (animated) {

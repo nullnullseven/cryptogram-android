@@ -1824,6 +1824,7 @@ public class PushListenerController {
                                     }
                                     SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
                                     PushListenerController.sendRegistrationToServer(getPushType(), null);
+                                    org.cryptogram.KeepAlive.onPushFailed();
                                     return;
                                 }
                                 String token = task.getResult();

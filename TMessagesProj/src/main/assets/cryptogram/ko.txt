@@ -265,6 +265,7 @@ push.reaction=새 반응
 keep.waiting=새 메시지를 기다리는 중
 keep.title=백그라운드 알림
 keep.text=이 휴대전화에서는 Google 서비스 없이 메시지가 도착하므로 앱이 직접 Telegram과의 연결을 유지합니다.\n\n백그라운드에서 작동하도록 허용해 주세요. 그러지 않으면 Android가 앱을 절전 상태로 만들어 알림이 늦게 옵니다. 배터리는 조금 더 사용합니다.
+keep.info=앱이 열려 있을 때만 알림이 온다면 켜세요. 앱이 직접 Telegram과의 연결을 유지하며, 알림창에 소리 없는 “새 메시지를 기다리는 중” 항목이 표시됩니다. 배터리는 조금 더 사용합니다.
 chat.lockOn=암호화가 켜져 있습니다
 chat.lockOff=암호화가 꺼져 있습니다
 chat.search=검색어가 Telegram에 보입니다

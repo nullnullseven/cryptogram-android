@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.TextUtils;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -30,6 +31,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -58,7 +60,9 @@ public final class KeepAlive {
 
     public static boolean serviceOn() {
         final SharedPreferences prefs = MessagesController.getGlobalNotificationsSettings();
-        return prefs.contains("pushService") ? prefs.getBoolean("pushService", true) : !ApplicationLoader.getPushProvider().hasServices();
+        return prefs.contains("pushService") ? prefs.getBoolean("pushService", true) : !ApplicationLoader.getPushProvider().hasServices()
+                // the services are there (or microG pretends to be them), but have refused to register the app
+                || TextUtils.isEmpty(SharedConfig.pushString) && "__FIREBASE_FAILED__".equals(SharedConfig.pushStringStatus);
     }
 
     public static boolean connectionOn() {
@@ -92,6 +96,14 @@ public final class KeepAlive {
                 ConnectionsManager.getInstance(a).setPushConnectionEnabled(on);
             }
         }
+    }
+
+    /** Google services gave no address for notifications. */
+    public static void onPushFailed() {
+        AndroidUtilities.runOnUIThread(() -> {
+            applyConnection();
+            start();
+        });
     }
 
     // ---- the service ----

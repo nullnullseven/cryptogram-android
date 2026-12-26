@@ -265,6 +265,7 @@ push.reaction=Nowa reakcja
 keep.waiting=Oczekiwanie na nowe wiadomości
 keep.title=Powiadomienia w tle
 keep.text=Na tym telefonie wiadomości przychodzą bez usług Google, dlatego aplikacja sama utrzymuje połączenie z Telegramem.\n\nPozwól jej działać w tle, inaczej Android będzie ją usypiał i powiadomienia będą się spóźniać. Bateria będzie się zużywać trochę szybciej.
+keep.info=Włącz, jeśli powiadomienia przychodzą tylko wtedy, gdy aplikacja jest otwarta. Aplikacja będzie sama utrzymywać połączenie z Telegramem, a w panelu powiadomień pojawi się cichy wiersz „Oczekiwanie na nowe wiadomości”. Bateria będzie się zużywać trochę szybciej.
 chat.lockOn=Szyfrowanie włączone
 chat.lockOff=Szyfrowanie wyłączone
 chat.search=Telegram widzi wyszukiwanie
