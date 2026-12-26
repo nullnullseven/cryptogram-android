@@ -339,7 +339,8 @@ public final class GroupCrypto {
     }
 
     private void receiveDirectory(long group, long from, byte[] data, long now) {
-        if (data.length % BUNDLE != 0) {
+        // there is nobody to introduce in a private chat: it could only be a false key of the other person, slipped in without a trace
+        if (group > 0 || data.length % BUNDLE != 0) {
             return;
         }
         for (int i = 0; i < data.length; i += BUNDLE) {
@@ -353,7 +354,14 @@ public final class GroupCrypto {
         store.delete("g/" + group + "/newcomer");
     }
 
+    /** A new key is reported even if the rest of the handout is broken: it must never be accepted without a word to the user. */
     private Kind receiveHandout(long group, long from, byte[] data, long now) {
+        Kind[] hello = new Kind[1];
+        Kind result = openHandout(group, from, data, now, hello);
+        return hello[0] == Kind.HELLO || hello[0] == Kind.HELLO_CHANGED ? hello[0] : result;
+    }
+
+    private Kind openHandout(long group, long from, byte[] data, long now, Kind[] hello) {
         int head = BUNDLE + 16 + 12 + 2;
         if (from == me) {
             return Kind.SERVICE;
@@ -369,7 +377,7 @@ public final class GroupCrypto {
                     || !publicKey(key).verifySignature(signedPart("handout", group, body), Arrays.copyOfRange(data, data.length - 64, data.length))) {
                 return Kind.REJECTED;
             }
-            Kind kind = acceptBundle(group, from, bundle, 0, now);
+            Kind kind = hello[0] = acceptBundle(group, from, bundle, 0, now);
             // an older key of this person is fine for reading history, but only one that was announced to us before
             if (store.get("g/" + group + "/seen/" + from + "/" + name(key)) == null || kind == Kind.REJECTED || kind == Kind.HELLO_BLOCKED) {
                 return kind == Kind.HELLO_BLOCKED ? kind : Kind.REJECTED;
@@ -420,7 +428,7 @@ public final class GroupCrypto {
                     store.put(path, owner);
                 }
             }
-            return kind == Kind.HELLO_CHANGED || kind == Kind.HELLO ? kind : Kind.SERVICE;
+            return Kind.SERVICE;
         } catch (Exception e) {
             return Kind.REJECTED;
         }

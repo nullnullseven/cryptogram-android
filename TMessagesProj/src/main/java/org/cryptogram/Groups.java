@@ -374,7 +374,7 @@ public final class Groups {
                 return "⛔ " + t("msg.blocked", name);
             } else if (crypto != null && crypto.flag("changed/" + id)) {
                 return "⚠️ " + t("msg.newKey", name);
-            } else if (type == 'H') {
+            } else if (type == 'H' || crypto != null && crypto.flag("first/" + id)) {
                 return "🔑 " + t("msg.joined", name);
             }
             return t("msg.keys");
@@ -470,6 +470,12 @@ public final class Groups {
                     answer = file == null ? "🔒 " + t("msg.unknown") : file.caption;
                 }
                 break;
+            case HELLO:
+                if (type == 'K' && DialogObject.isUserDialog(dialogId)) {
+                    // our texts will be opened with this key, and no other line in the chat would say so; in a group see the list of members
+                    crypto.setFlag("first/" + digest(text), true);
+                }
+                break;
             case HELLO_CHANGED:
                 crypto.setFlag("changed/" + digest(text), true);
                 break;
@@ -523,7 +529,7 @@ public final class Groups {
         }
         GroupCrypto crypto = crypto(account);
         String id = digest(message.message);
-        return crypto != null && (crypto.flag("changed/" + id) || crypto.flag("blocked/" + id)) ? 1 : 2;
+        return crypto != null && (crypto.flag("first/" + id) || crypto.flag("changed/" + id) || crypto.flag("blocked/" + id)) ? 1 : 2;
     }
 
     /** Notifications made by Telegram's push server contain the raw letters. */
@@ -716,7 +722,8 @@ public final class Groups {
 
     /** Main thread. Once per start of the app for each chat. */
     private static void tellLater(int account, long dialogId) {
-        if (toldLater.add(account + "/" + dialogId)) {
+        // a video is sent long after the user has touched the screen, which may be locked by now
+        if (!Duress.covered() && toldLater.add(account + "/" + dialogId)) {
             toast(t("send.later"));
             // perhaps they joined long ago and this phone has not seen it
             searchHandout(account, dialogId, dialogId, 0, 5);
