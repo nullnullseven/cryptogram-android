@@ -407,32 +407,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 loadingFilePath = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(messageObject.getDocument()).getAbsolutePath();
             }
         } else if (messageObject.isVoice() || messageObject.isRoundVideo()) {
-            long senderId = messageObject.getSenderId();
-            if (messageObject.isFromUser()) {
-                TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(senderId);
-                if (user != null) {
-                    contentTitle = UserObject.getUserName(user);
-                    fullAlbumArt = getAvatarBitmap(user, true, !forBitmap);
-                    albumArt = getAvatarBitmap(user, false, !forBitmap);
-
-                }
-            } else {
-                TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-senderId);
-                if (chat != null) {
-                    contentTitle = chat.title;
-                    fullAlbumArt = getAvatarBitmap(chat, true, !forBitmap);
-                    albumArt = getAvatarBitmap(chat, false, !forBitmap);
-                }
-            }
-
-            if (fullAlbumArt == null && albumArt != null) {
-                fullAlbumArt = albumArt;
-            }
-            if (messageObject.isVoice()) {
-                contentText = LocaleController.getString(R.string.AttachAudio);
-            } else {
-                contentText = LocaleController.getString(R.string.AttachRound);
-            }
+            // Cryptogram: the lock screen and other apps read this, so it does not say whose voice it is
+            contentTitle = LocaleController.getString(messageObject.isVoice() ? R.string.AttachAudio : R.string.AttachRound);
+            contentText = null;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             boolean isPlaying = !MediaController.getInstance().isMessagePaused();
@@ -533,21 +510,19 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             mediaSession.setPlaybackState(playbackState.build());
             updateRepeatMode();
             updateShuffleMode();
-            // Cryptogram: the lock screen and other apps read this, so it does not say whose voice it is
-            final boolean personal = messageObject.isVoice() || messageObject.isRoundVideo();
             MediaMetadataCompat.Builder meta = new MediaMetadataCompat.Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, personal ? null : contentText)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, personal ? null : contentText)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, contentText)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, contentText)
                     .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, personal ? LocaleController.getString(messageObject.isVoice() ? R.string.AttachAudio : R.string.AttachRound) : contentTitle)
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, contentTitle)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, audioInfo != null && messageObject.isMusic() ? audioInfo.getAlbum() : null);
-            if (!personal && fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
+            if (fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
                 meta.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, fullAlbumArt);
             }
 
             mediaSession.setMetadata(meta.build());
 
-            bldr.setVisibility(personal ? Notification.VISIBILITY_PRIVATE : Notification.VISIBILITY_PUBLIC);
+            bldr.setVisibility(messageObject.isVoice() || messageObject.isRoundVideo() ? Notification.VISIBILITY_PRIVATE : Notification.VISIBILITY_PUBLIC);
 
             notification = bldr.build();
 

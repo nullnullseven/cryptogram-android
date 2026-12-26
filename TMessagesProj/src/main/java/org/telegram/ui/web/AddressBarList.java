@@ -1007,6 +1007,7 @@ public class AddressBarList extends FrameLayout {
                 Collections.sort(entries, (a, b) -> (int) (b.rank - a.rank));
                 for (QueryEntry e : entries) {
                     if (queries.size() >= MAX_RECENTS) break;
+                    if (org.cryptogram.Duress.hidesVisit(e.lastUsage)) continue;
                     queries.add(e.query);
                 }
             } catch (Exception e) {}

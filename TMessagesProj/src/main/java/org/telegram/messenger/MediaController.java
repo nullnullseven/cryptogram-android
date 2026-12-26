@@ -1721,6 +1721,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         cancelVideoConvert(null);
     }
 
+    /** Cryptogram: nothing may go on in the other passcode mode, nor the music that a voice message has interrupted, nor "next" on the headphones. */
+    public void cryptogramStop() {
+        savedMusicPlaylistState = null; // otherwise cleanupPlayer would return to it instead of stopping
+        cleanupPlayer(true, true);
+        audioInfo = null;
+        playMusicAgain = false;
+        clearPlaylist();
+    }
+
     private void clearPlaylist() {
         currentSavedMusicList = null;
         playlist.clear();

@@ -213,9 +213,9 @@ public final class Extras {
         prefs().edit().putBoolean("drafts_here", value).apply();
     }
 
-    /** See {@link CleanLinks}. */
+    /** See {@link CleanLinks}. Off with the spare passcode: the usual Telegram pastes a link as it is. */
     public static boolean cleanLinks() {
-        return prefs().getBoolean("clean_links", true);
+        return prefs().getBoolean("clean_links", true) && !Duress.isActive();
     }
 
     public static void setCleanLinks(boolean value) {

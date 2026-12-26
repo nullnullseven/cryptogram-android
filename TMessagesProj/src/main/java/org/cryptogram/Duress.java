@@ -64,6 +64,7 @@ public final class Duress {
     private static final String KEY_ACCOUNT = "duress_account"; // the only account to be shown, by user id; 0: all
     private static final String KEY_OTHERS = "duress_others"; // while the mode is on: accounts that are not shown
     private static final String KEY_BACK = "duress_back"; // the account to return to
+    private static final String KEY_SINCE = "duress_since"; // when the mode was turned on
 
     private static final ConcurrentHashMap<Long, Set<Long>> hidden = new ConcurrentHashMap<>();
     private static volatile boolean active;
@@ -189,6 +190,7 @@ public final class Duress {
         }
         if (value) {
             hideOthers();
+            prefs().edit().putLong(KEY_SINCE, System.currentTimeMillis()).commit();
         }
         active = value;
         prefs().edit().putBoolean(KEY_ACTIVE, value).commit();
@@ -201,7 +203,7 @@ public final class Duress {
         refreshColors();
         if (value) {
             // music or a voice message from a hidden chat would keep showing its name
-            MediaController.getInstance().cleanupPlayer(true, true);
+            MediaController.getInstance().cryptogramStop();
             // and so would the panel of a call that is going on
             VoIPService call = VoIPService.getSharedInstance();
             if (call != null && (hidesAccount(call.getAccount()) || hides(call.getAccount(), call.getCallerId()))) {
@@ -648,6 +650,20 @@ public final class Duress {
                 result.add(id);
             }
         }
+        return result;
+    }
+
+    /** The history of the browser belongs to no chat, so with the spare passcode only what was opened with it is shown. */
+    public static boolean hidesVisit(long time) {
+        return active && time < prefs().getLong(KEY_SINCE, Long.MAX_VALUE);
+    }
+
+    public static <T> ArrayList<T> visibleVisits(ArrayList<T> visits, java.util.function.ToLongFunction<T> time) {
+        if (!active || visits == null) {
+            return visits;
+        }
+        ArrayList<T> result = new ArrayList<>(visits);
+        result.removeIf(visit -> hidesVisit(time.applyAsLong(visit)));
         return result;
     }
 

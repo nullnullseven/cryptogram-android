@@ -87,7 +87,7 @@ public class BrowserHistory {
                 historyLoading = false;
                 if (callbacks != null) {
                     for (Utilities.Callback<ArrayList<BrowserHistory.Entry>> callback : callbacks) {
-                        callback.run(history);
+                        callback.run(org.cryptogram.Duress.visibleVisits(history, e -> e.time));
                     }
                     callbacks = null;
                 }
@@ -112,7 +112,7 @@ public class BrowserHistory {
         if (addedCallback) {
             return null;
         }
-        return history;
+        return org.cryptogram.Duress.visibleVisits(history, e -> e.time);
     }
 
     public static void pushHistory(BrowserHistory.Entry entry) {
@@ -168,6 +168,15 @@ public class BrowserHistory {
     }
 
     public static void clearHistory() {
+        if (org.cryptogram.Duress.isActive()) {
+            // what is not shown is not deleted either
+            for (BrowserHistory.Entry e : getHistory()) {
+                history.remove(e);
+                historyById.remove(e.id);
+            }
+            scheduleHistorySave();
+            return;
+        }
         try {
             history.clear();
             historyById.clear();

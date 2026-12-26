@@ -1271,11 +1271,41 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         switchingAccount = false;
     }
 
+    /** Cryptogram: open web pages and mini apps; left to themselves they would fold into a tab under the new screens. */
+    private void closeStalePages() {
+        for (ArticleViewer page : new ArrayList<>(ArticleViewer.activeSheets)) {
+            try {
+                if (page.sheet != null) {
+                    page.sheet.dismissInstant();
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        for (BotWebViewSheet app : new ArrayList<>(BotWebViewSheet.activeSheets)) {
+            try {
+                app.dismiss(false, null);
+                app.release(); // now, and not after the animation
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        if (bottomSheetTabsOverlay != null) {
+            bottomSheetTabsOverlay.cryptogramClear();
+        }
+        for (INavigationLayout layout : new INavigationLayout[]{actionBarLayout, rightActionBarLayout, layersActionBarLayout}) {
+            if (layout != null && layout.getBottomSheetTabs() != null) {
+                layout.getBottomSheetTabs().cryptogramClear();
+            }
+        }
+    }
+
     /** Cryptogram: after the passcode mode has changed nothing opened before may stay on the screen. */
     private void closeStaleScreens() {
         if (!org.cryptogram.Duress.takeScreensStale()) {
             return;
         }
+        closeStalePages();
         final int previousAccount = currentAccount;
         final boolean accountChanged = previousAccount != UserConfig.selectedAccount;
         if (accountChanged) {

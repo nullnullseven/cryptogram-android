@@ -401,6 +401,25 @@ public class BottomSheetTabs extends FrameLayout {
         return tabs.isEmpty();
     }
 
+    /** Cryptogram: pages and mini apps folded in one passcode mode are not seen in the other, in no account. */
+    public void cryptogramClear() {
+        for (ArrayList<WebTabData> list : tabs.values()) {
+            for (WebTabData tab : new ArrayList<>(list)) {
+                tab.destroy();
+            }
+            list.clear();
+        }
+        for (ArrayList<TabDrawable> list : tabDrawables.values()) {
+            list.clear();
+        }
+        updateMultipleTitle();
+        updateVisibility(false);
+        invalidate();
+        if (accessibilityHelper != null) {
+            accessibilityHelper.invalidateRoot();
+        }
+    }
+
     public boolean tryRemoveTabWith(ArticleViewer articleViewer) {
         for (int account = 0; account < this.tabs.size(); ++account) {
             ArrayList<WebTabData> tabs = this.tabs.get(account);
