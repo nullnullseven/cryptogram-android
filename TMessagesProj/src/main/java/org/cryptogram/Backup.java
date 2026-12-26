@@ -174,7 +174,7 @@ final class Backup {
         if (length > 200) {
             return "weak.long";
         }
-        return password.matches(".*\\p{Nd}.*") ? null : "weak.digit";
+        return password.matches(".*\\p{L}.*") && password.matches(".*\\p{Nd}.*") ? null : "weak.mix";
     }
 
     interface Sink {
