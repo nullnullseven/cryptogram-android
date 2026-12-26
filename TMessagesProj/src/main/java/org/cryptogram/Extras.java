@@ -192,6 +192,7 @@ public final class Extras {
      */
     public static void hidePhones() {
         Backups.tidy();
+        KeepAlive.onList();
         if (Duress.isActive()) {
             return;
         }

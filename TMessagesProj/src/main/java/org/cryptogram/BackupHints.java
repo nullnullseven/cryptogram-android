@@ -71,9 +71,10 @@ final class BackupHints {
         return UserConfig.getInstance(account).getClientUserId();
     }
 
-    private static void show(boolean chat) {
+    /** Where a question may be asked now: the list of chats or a chat with nothing over it; null if nowhere. */
+    static BaseFragment screen(boolean chat) {
         if (Duress.covered() || ApplicationLoader.mainInterfacePaused) {
-            return; // the list of chats will ask next time
+            return null; // the list of chats will ask next time
         }
         BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (fragment instanceof MainTabsActivity) {
@@ -81,15 +82,22 @@ final class BackupHints {
         }
         if (fragment == null || fragment.getParentActivity() == null || fragment.getVisibleDialog() != null
                 || !(chat ? fragment instanceof ChatActivity : fragment instanceof DialogsActivity && ((DialogsActivity) fragment).isMainDialogList())) {
+            return null;
+        }
+        return fragment;
+    }
+
+    private static void show(boolean chat) {
+        final BaseFragment screen = screen(chat);
+        if (screen == null) {
             return;
         }
-        final int account = fragment.getCurrentAccount();
+        final int account = screen.getCurrentAccount();
         if (Groups.lockedChats(account).isEmpty() || Groups.crypto(account) == null) {
             return;
         }
         final SharedPreferences prefs = Groups.prefs();
         final String asked = "hint_asked_" + user(account);
-        final BaseFragment screen = fragment;
         switch (due(Backups.secret(account) != null, prefs.getBoolean(asked, false), monthly(account), prefs.getLong("hint_time_" + user(account), 0), System.currentTimeMillis())) {
             case TURN_ON:
                 if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
