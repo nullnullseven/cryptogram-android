@@ -8172,23 +8172,24 @@ public class MediaDataController extends BaseController {
         saveDraft(dialogId, threadId, draftMessage, replyToMessage, false);
 
         if (threadId == 0 || ChatObject.isForum(chat) || ChatObject.isMonoForum(chat)) {
-            if (!DialogObject.isEncryptedDialog(dialogId)) {
+            final TLRPC.DraftMessage serverDraft = DialogObject.isEncryptedDialog(dialogId) ? null : org.cryptogram.Drafts.forServer(currentAccount, dialogId, threadId, currentDraft, draftMessage);
+            if (serverDraft != null) {
                 TLRPC.TL_messages_saveDraft req = new TLRPC.TL_messages_saveDraft();
                 req.peer = getMessagesController().getInputPeer(dialogId);
                 if (req.peer == null) {
                     return;
                 }
-                req.message = draftMessage.message;
-                req.no_webpage = draftMessage.no_webpage;
-                req.reply_to = draftMessage.reply_to;
-                req.suggested_post = draftMessage.suggested_post;
-                req.entities = draftMessage.entities;
-                if (draftMessage.rich_message != null) {
-                    req.rich_message = toInputRichMessage(draftMessage.rich_message);
+                req.message = serverDraft.message;
+                req.no_webpage = serverDraft.no_webpage;
+                req.reply_to = serverDraft.reply_to;
+                req.suggested_post = serverDraft.suggested_post;
+                req.entities = serverDraft.entities;
+                if (serverDraft.rich_message != null) {
+                    req.rich_message = toInputRichMessage(serverDraft.rich_message);
                 }
 
-                if ((draftMessage.flags & 128) != 0) {
-                    req.effect = draftMessage.effect;
+                if ((serverDraft.flags & 128) != 0) {
+                    req.effect = serverDraft.effect;
                     req.flags |= 128;
                 }
                 getConnectionsManager().sendRequest(req, (response, error) -> {

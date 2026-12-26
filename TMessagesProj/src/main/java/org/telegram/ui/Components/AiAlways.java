@@ -73,7 +73,7 @@ public class AiAlways {
     }
 
     public static Setting get(int account, long dialogId) {
-        if (dialogId == 0 || org.cryptogram.Groups.isLocked(account, dialogId)) return null;
+        if (dialogId == 0 || !org.cryptogram.Extras.ai() || org.cryptogram.Groups.isLocked(account, dialogId)) return null;
         if (!localOnly(dialogId)) {
             final TL_aicompose.inputAiComposeStyle style = MediaDataController.getInstance(account).getAiChatStyle(dialogId);
             if (style != null) return fromStyle(account, style);

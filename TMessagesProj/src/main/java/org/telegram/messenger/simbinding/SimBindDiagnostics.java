@@ -81,7 +81,7 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        return MessagesController.getInstance(account).config.simBindDiagnostics.get();
+        return false; // Cryptogram: the operator, the country and the number of SIM cards are never reported, whatever the server asks for
     }
 
     static String newId() {

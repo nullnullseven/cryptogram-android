@@ -8702,6 +8702,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     // [AI-SEND-MENU] shared by the AI button (3+ lines) and the send long-press menu (any length)
     private boolean canOpenAiEditor() {
+        if (!org.cryptogram.Extras.ai()) return false;
         if (parentFragment == null || parentFragment.isSecretChat() || isStories) return false;
         if (dictation != null && dictation.isActive()) return false;
         if (richDraftActive) return richDraftMessage != null;
@@ -8711,6 +8712,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void openAiEditor() {
+        if (!org.cryptogram.Extras.ai()) return;
         if (parentFragment != null && org.cryptogram.Groups.refuseAi(currentAccount, parentFragment.getDialogId())) return;
         MessagesController.getGlobalMainSettings().edit().putInt("aihintshown", 3).apply();
         MessagesController.getInstance(currentAccount).getTonesController().load();
@@ -8746,7 +8748,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** [AI-INLINE] the full AI editor on a plain text: Use → {@code onUse}; Send and "Always use in this chat" as from the
      *  AI button (also for All Styles on the Enhance island, which used to get a sheet without Send / Always) */
     private void openAiEditorFor(CharSequence src, Utilities.Callback<CharSequence> onUse) {
-        if (messageEditText == null) return;
+        if (messageEditText == null || !org.cryptogram.Extras.ai()) return;
         if (parentFragment != null && org.cryptogram.Groups.refuseAi(currentAccount, parentFragment.getDialogId())) return;
         final long dialogId = parentFragment != null ? parentFragment.getDialogId() : dialog_id;
         final boolean wasAuto = AiAlways.get(currentAccount, aiDialogId()) != null; // [AI-REWRITE-MENU]
@@ -8793,7 +8795,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean shownAiButton;
     private void showAiButton(boolean show_) {
-        final boolean show = (show_ || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()); // [DICTATION] the styles island replaces it
+        final boolean show = (show_ || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()) && org.cryptogram.Extras.ai(); // [DICTATION] the styles island replaces it
 
         if (shownAiButton == show) return;
         if (show) {

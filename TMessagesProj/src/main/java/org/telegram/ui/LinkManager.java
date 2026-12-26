@@ -1453,6 +1453,7 @@ public class LinkManager {
 
     private boolean handleAiStyle(String slug) {
         if (TextUtils.isEmpty(slug)) return false;
+        if (!org.cryptogram.Extras.ai()) return true;
         final TL_aicompose.getTone req = new TL_aicompose.getTone();
         final TL_aicompose.inputAiComposeToneSlug input = new TL_aicompose.inputAiComposeToneSlug();
         input.slug = slug;

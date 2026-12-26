@@ -1582,7 +1582,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (resumeAudioOnFocusGain) {
                     resumeAudioOnFocusGain = false;
                     if (isPlayingMessage(getPlayingMessageObject()) && isMessagePaused()) {
-                        playMessage(getPlayingMessageObject());
+                        continueMessage(getPlayingMessageObject());
                     }
                 }
             } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
@@ -2394,7 +2394,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 currentMessageObject.audioProgress = 0;
             }
             cleanupPlayer(false, true);
-            playMessage(currentMessageObject);
+            continueMessage(currentMessageObject);
             if (paused) {
                 if (post) {
                     AndroidUtilities.runOnUIThread(() -> pauseMessage(currentMessageObject), 100);
@@ -2607,7 +2607,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
                 if (voiceMessagesPlaylist != null && index < voiceMessagesPlaylist.size()) {
                     MessageObject nextVoiceMessage = voiceMessagesPlaylist.get(index);
-                    playMessage(nextVoiceMessage);
+                    continueMessage(nextVoiceMessage);
                     playingNext = true;
                     if (!nextVoiceMessage.isRoundVideo()) {
                         closeRoundPip();
@@ -3001,7 +3001,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             MessageObject messageObject = currentPlayList.get(currentPlaylistNum);
             messageObject.audioProgress = 0;
             messageObject.audioProgressSec = 0;
-            playMessage(messageObject);
+            continueMessage(messageObject);
             return;
         }
 
@@ -3053,7 +3053,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             playingMessageObject.resetPlayingProgress();
         }
         playMusicAgain = true;
-        playMessage(currentPlayList.get(currentPlaylistNum));
+        if (byStop) {
+            continueMessage(currentPlayList.get(currentPlaylistNum));
+        } else {
+            playMessage(currentPlayList.get(currentPlaylistNum));
+        }
     }
 
     public void playPreviousMessage() {
@@ -3703,12 +3707,24 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    private boolean continuing;
+
+    /** Cryptogram: goes on with what was started before the phone was locked, see Extras.refusesPlay. */
+    private boolean continueMessage(MessageObject messageObject) {
+        continuing = true;
+        try {
+            return playMessage(messageObject);
+        } finally {
+            continuing = false;
+        }
+    }
+
     public boolean playMessage(final MessageObject messageObject) {
         return playMessage(messageObject, false);
     }
 
     public boolean playMessage(final MessageObject messageObject, boolean silent) {
-        if (messageObject == null) {
+        if (messageObject == null || !continuing && org.cryptogram.Extras.refusesPlay(messageObject)) {
             return false;
         }
         isSilent = silent;
@@ -6879,7 +6895,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (audioPlayer.isBuffering()) {
                 MessageObject currentMessageObject = playingMessageObject;
                 cleanupPlayer(false, false);
-                playMessage(currentMessageObject);
+                continueMessage(currentMessageObject);
             } else {
                 audioPlayer.play();
             }

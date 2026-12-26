@@ -367,6 +367,7 @@ public class Browser {
         if (context == null || uri == null) {
             return;
         }
+        uri = org.cryptogram.CleanLinks.clean(uri);
         final Uri asked = uri;
         final boolean askedCustom = _allowCustom, askedTelegraph = tryTelegraph;
         if (org.cryptogram.Links.hold(context, uri, () -> openUrl(context, asked, askedCustom, askedTelegraph, forceNotInternalForApps, inCaseLoading, browser, allowIntent, allowInAppBrowser, forceRequest, keepWebAuthTokens))) {

@@ -139,6 +139,7 @@ public class TranslateController extends BaseController {
     public static boolean isSummarizable(MessageObject messageObject) {
         return (
             messageObject != null &&
+            org.cryptogram.Extras.ai() &&
             messageObject.messageOwner != null &&
             messageObject.messageOwner.summary_from_language != null &&
             !messageObject.isOutOwner() &&
@@ -672,7 +673,7 @@ public class TranslateController extends BaseController {
 
         final long dialogId = messageObject.getDialogId();
 
-        if (onScreen && messageObject.messageOwner.summarizedOpen && messageObject.messageOwner.summaryText == null && !isTranslatingDialog(messageObject.getDialogId())) {
+        if (onScreen && messageObject.messageOwner.summarizedOpen && messageObject.messageOwner.summaryText == null && org.cryptogram.Extras.ai() && !isTranslatingDialog(messageObject.getDialogId())) {
             final MessageObject finalMessageObject = messageObject;
             pushToSummarize(finalMessageObject, null, (text) -> {
                 finalMessageObject.messageOwner.summaryText = text;
@@ -758,7 +759,7 @@ public class TranslateController extends BaseController {
                         }
                     });
                 }
-            } else if (finalMessageObject.messageOwner.summarizedOpen) {
+            } else if (finalMessageObject.messageOwner.summarizedOpen && org.cryptogram.Extras.ai()) {
                 if (finalMessageObject.messageOwner.translatedSummaryText == null || !language.equals(finalMessageObject.messageOwner.translatedSummaryLanguage)) {
                     pushToSummarize(finalMessageObject, language, text -> {
                         finalMessageObject.messageOwner.translatedSummaryLanguage = text != null ? language : null;

@@ -416,6 +416,17 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        if (org.cryptogram.Extras.refusesRequest(object)) {
+            final TLRPC.TL_error refused = new TLRPC.TL_error();
+            refused.code = 400;
+            refused.text = "AI_IS_OFF";
+            if (onComplete != null) {
+                onComplete.run(null, refused);
+            } else if (onCompleteTimestamp != null) {
+                onCompleteTimestamp.run(null, refused, 0);
+            }
+            return;
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }

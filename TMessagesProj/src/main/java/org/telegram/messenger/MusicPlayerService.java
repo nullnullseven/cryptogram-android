@@ -533,19 +533,21 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             mediaSession.setPlaybackState(playbackState.build());
             updateRepeatMode();
             updateShuffleMode();
+            // Cryptogram: the lock screen and other apps read this, so it does not say whose voice it is
+            final boolean personal = messageObject.isVoice() || messageObject.isRoundVideo();
             MediaMetadataCompat.Builder meta = new MediaMetadataCompat.Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, contentText)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, contentText)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, personal ? null : contentText)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, personal ? null : contentText)
                     .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, contentTitle)
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, personal ? LocaleController.getString(messageObject.isVoice() ? R.string.AttachAudio : R.string.AttachRound) : contentTitle)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, audioInfo != null && messageObject.isMusic() ? audioInfo.getAlbum() : null);
-            if (fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
+            if (!personal && fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
                 meta.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, fullAlbumArt);
             }
 
             mediaSession.setMetadata(meta.build());
 
-            bldr.setVisibility(Notification.VISIBILITY_PUBLIC);
+            bldr.setVisibility(personal ? Notification.VISIBILITY_PRIVATE : Notification.VISIBILITY_PUBLIC);
 
             notification = bldr.build();
 

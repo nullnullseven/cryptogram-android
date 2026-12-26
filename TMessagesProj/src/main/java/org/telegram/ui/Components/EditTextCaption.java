@@ -977,6 +977,7 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
                 try {
                     String html = clipData.getItemAt(0).getHtmlText();
                     SpannableStringBuilder pasted = new SpannableStringBuilder(CopyUtilities.fromHTML(html));
+                    org.cryptogram.CleanLinks.clean(pasted);
                     Emoji.replaceEmoji(pasted, getPaint().getFontMetricsInt(), false, null);
                     AnimatedEmojiSpan[] spans = pasted.getSpans(0, pasted.length(), AnimatedEmojiSpan.class);
                     if (spans != null) {
@@ -1002,6 +1003,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
+            }
+            if (org.cryptogram.CleanLinks.paste(this, clipData)) {
+                return true;
             }
         } else if (id == android.R.id.copy) {
             int start = Math.max(0, getSelectionStart());

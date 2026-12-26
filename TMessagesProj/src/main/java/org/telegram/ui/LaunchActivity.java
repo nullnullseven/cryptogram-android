@@ -1775,6 +1775,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         } else if (!TextUtils.isEmpty(subject)) {
                             sendingText = subject;
                         }
+                        sendingText = org.cryptogram.CleanLinks.cleanText(sendingText);
 
                         Parcelable parcelable = intent.getParcelableExtra(Intent.EXTRA_STREAM);
                         if (parcelable != null) {

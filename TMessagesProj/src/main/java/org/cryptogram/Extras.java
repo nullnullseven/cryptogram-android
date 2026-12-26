@@ -204,6 +204,48 @@ public final class Extras {
         prefs().edit().putBoolean("confirm_links", value).apply();
     }
 
+    /** Unsent text is not uploaded, see {@link Drafts}. */
+    public static boolean draftsHere() {
+        return prefs().getBoolean("drafts_here", true);
+    }
+
+    public static void setDraftsHere(boolean value) {
+        prefs().edit().putBoolean("drafts_here", value).apply();
+    }
+
+    /** See {@link CleanLinks}. */
+    public static boolean cleanLinks() {
+        return prefs().getBoolean("clean_links", true);
+    }
+
+    public static void setCleanLinks(boolean value) {
+        prefs().edit().putBoolean("clean_links", value).apply();
+    }
+
+    /** Telegram's AI editor and summaries: the text is worked on by Telegram's servers. */
+    public static boolean ai() {
+        return prefs().getBoolean("telegram_ai", true);
+    }
+
+    public static void setAi(boolean value) {
+        prefs().edit().putBoolean("telegram_ai", value).apply();
+    }
+
+    /** The buttons are hidden as well; this is the last door, for a button that a new version of Telegram may add. */
+    public static boolean refusesRequest(org.telegram.tgnet.TLObject request) {
+        return (request instanceof TLRPC.TL_messages_composeMessageWithAI || request instanceof TLRPC.TL_messages_composeRichMessageWithAI
+                || request instanceof TLRPC.TL_messages_summarizeText) && !ai();
+    }
+
+    /** While the phone or the app is locked, the buttons of the player must not play what somebody has said to the user. */
+    public static boolean refusesPlay(org.telegram.messenger.MessageObject message) {
+        if (!message.isVoice() && !message.isRoundVideo()) {
+            return false;
+        }
+        final android.app.KeyguardManager keyguard = (android.app.KeyguardManager) ApplicationLoader.applicationContext.getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        return org.telegram.messenger.SharedConfig.appLocked || keyguard != null && keyguard.isKeyguardLocked() && keyguard.isKeyguardSecure();
+    }
+
     private static final HashSet<Long> hidingPhone = new HashSet<>();
 
     /**
