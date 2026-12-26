@@ -3883,6 +3883,10 @@ public class ChatActivity extends BaseFragment implements
                     share();
                 } else if (id == open_direct) {
                     if (currentChat == null) return;
+                    if (cryptogramDirectInMenu()) {
+                        cryptogramOpenDirect();
+                        return;
+                    }
                     presentFragment(ChatActivity.of(-currentChat.linked_monoforum_id));
                 } else if (id == charge_fee ) {
                     long user_id = dialog_id;
@@ -4496,7 +4500,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if (currentChat != null) {
                 headerItem.lazilyAddSubItem(open_direct, R.drawable.msg_markunread, getString(R.string.ChannelOpenDirect));
-                headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id));
+                headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && (cryptogramDirectInMenu() || ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id)));
             }
             if (currentUser != null && chatMode != MODE_SAVED) {
                 headerItem.lazilyAddSubItem(call, R.drawable.msg_callback, LocaleController.getString(R.string.Call));
@@ -8594,6 +8598,11 @@ public class ChatActivity extends BaseFragment implements
                 super.setVisibility(visibility);
                 bottomViewsVisibilityController.setViewVisible(BOTTOM_OVERLAY_CHAT_CONTAINER, visibility == VISIBLE, getMeasuredWidth() > 0);
             }
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                return !cryptogramBarHidden && super.dispatchTouchEvent(event);
+            }
         };
         bottomChannelButtonsLayout.setVisibility(View.INVISIBLE);
         bottomChannelButtonsLayout.setClipChildren(false);
@@ -8611,17 +8620,10 @@ public class ChatActivity extends BaseFragment implements
         });
         bottomChannelButtonsLayout.setButtonOnClickListener(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, v -> {
             HintsController.Hint.ChannelSuggestHint.doNotShowAgain();
-            if (currentChat != null && currentChat.linked_monoforum_id != 0) {
-                getMessagesController().putMonoForumLinkedChat(currentChat.id, currentChat.linked_monoforum_id);
-                Bundle bundle = new Bundle();
-                bundle.putLong("chat_id", currentChat.linked_monoforum_id);
-                bundle.putInt("chatMode", MODE_SUGGESTIONS);
-                bundle.putBoolean("isSubscriberSuggestions", true);
-                presentFragment(new ChatActivity(bundle));
-            }
+            cryptogramOpenDirect();
         });
         bottomChannelButtonsLayout.setButtonOnFullyVisibleListener(ChatActivityChannelButtonsLayout.BUTTON_GIFT, (v, id, firstTime) -> {
-            if (bottomGiftHintView == null && firstTime && (bottomSuggestHintView == null || !bottomSuggestHintView.shown()) && HintsController.Hint.ChannelGiftHint.show()) {
+            if (!cryptogramBarHidden && bottomGiftHintView == null && firstTime && (bottomSuggestHintView == null || !bottomSuggestHintView.shown()) && HintsController.Hint.ChannelGiftHint.show()) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (getContext() == null) return;
                     final float offset = windowInsetsStateHolder.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / AndroidUtilities.density;
@@ -8641,7 +8643,7 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         bottomChannelButtonsLayout.setButtonOnFullyVisibleListener(ChatActivityChannelButtonsLayout.BUTTON_DIRECT, (v, id, firstTime) -> {
-            if (bottomSuggestHintView == null && firstTime && HintsController.Hint.ChannelSuggestHint.show()) {
+            if (!cryptogramBarHidden && bottomSuggestHintView == null && firstTime && HintsController.Hint.ChannelSuggestHint.show()) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (getContext() == null) return;
                     final float offset = windowInsetsStateHolder.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom / AndroidUtilities.density;
@@ -19512,6 +19514,9 @@ public class ChatActivity extends BaseFragment implements
                 int top, bottom;
                 top = (int) chatInputViewsContainer.getInputBubbleTop();
                 bottom = (int) chatInputViewsContainer.getInputBubbleBottom();
+                if (cryptogramBarHidden) {
+                    top = Math.min(top, bottom - dp(44));
+                }
 
                 top -= (int) ((pullingDownAnimateToActivity == null ? 0 : pullingDownAnimateToActivity.pullingBottomOffset) * pullingDownAnimateProgress);
                 pullingDownDrawable.drawBottomPanel(canvas, top, bottom, getMeasuredWidth());
@@ -23387,7 +23392,7 @@ public class ChatActivity extends BaseFragment implements
                 updateTopPanel(true);
             }
             if (headerItem != null) {
-                headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id));
+                headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && (cryptogramDirectInMenu() || ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id)));
             }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             FileLog.d("ChatActivity didReceiveNewMessages start");
@@ -29645,6 +29650,7 @@ public class ChatActivity extends BaseFragment implements
 
         bottomOverlayChatText.setTextColorKey(accentTextButton ? Theme.key_featuredStickers_buttonText : Theme.key_glass_defaultText);
 
+        cryptogramCheckBar();
         bottomChannelButtonsLayout.setCenterAccentBackground(accentTextButton, animated);
         bottomChannelButtonsLayout.updateWrappingVisible(animated);
         // [CHANNEL-BAR] a button that comes or goes after the chat is open slides in while the others make room
@@ -48018,16 +48024,17 @@ public class ChatActivity extends BaseFragment implements
 
         if (target) {
             enterViewFactor = bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER ? 1 : 0;
-            visibility = bottomViewsVisibilityController.getCurrentPriorityContainerId() == 0 ? 0 : 1;
+            visibility = bottomViewsVisibilityController.getCurrentPriorityContainerId() == 0
+                || cryptogramBarHidden && bottomViewsVisibilityController.getCurrentPriorityContainerId() == BOTTOM_OVERLAY_CHAT_CONTAINER ? 0 : 1;
             pollAddVisibility = animatorPollAddAnswerVisibility.getValue() ? 1 : 0;
         } else {
             enterViewFactor = bottomViewsVisibilityController.getVisibility(MESSAGE_INPUT_CONTAINER);
-            visibility = 1f - bottomViewsVisibilityController.getVisibility(0);
+            visibility = Math.max(0, 1f - bottomViewsVisibilityController.getVisibility(0) - cryptogramHiddenPart());
             pollAddVisibility = animatorPollAddAnswerVisibility.getFloatValue();
         }
 
         if (!isInsideContainer && !isInPreviewMode()) {
-            return lerp(Math.max(lerp(defaultIslandHeight, enterViewIslandHeight, enterViewFactor) * visibility, dp(44)), -dp(7), pollAddVisibility);
+            return lerp(Math.max(lerp(defaultIslandHeight, enterViewIslandHeight, enterViewFactor) * visibility, cryptogramBarHidden ? 0 : dp(44)), -dp(7), pollAddVisibility);
         } else {
             return lerp(defaultIslandHeight, enterViewIslandHeight, enterViewFactor) * visibility;
         }
@@ -48303,9 +48310,50 @@ public class ChatActivity extends BaseFragment implements
     private final ChatActivityBottomViewsVisibilityController bottomViewsVisibilityController =
             new ChatActivityBottomViewsVisibilityController(this::onBottomItemsVisibilityChanged);
 
+    /**
+     * Cryptogram, the simple look: no bar with buttons under a channel the user only reads. The view stays "visible" for
+     * Telegram's code, which takes that as "one cannot write here"; it is not drawn, takes no place and no touches.
+     */
+    private boolean cryptogramBarHidden;
+
+    private void cryptogramCheckBar() {
+        final boolean hidden = org.cryptogram.Extras.simpleLook() && chatMode == MODE_DEFAULT && !isReport() && !isThreadChat() && !bottomOverlayLinks
+            && ChatObject.isChannelAndNotMegaGroup(currentChat) && !(currentChat instanceof TLRPC.TL_channelForbidden)
+            && !ChatObject.isNotInChat(currentChat) && !isNewsChannel()
+            && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE;
+        if (cryptogramBarHidden != hidden) {
+            cryptogramBarHidden = hidden;
+            bottomChannelButtonsLayout.setImportantForAccessibility(hidden ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            onBottomItemsVisibilityChanged();
+        }
+    }
+
+    /** The button "message the channel" is in the menu while the bar is hidden. */
+    private boolean cryptogramDirectInMenu() {
+        return org.cryptogram.Extras.simpleLook() && ChatObject.isChannelAndNotMegaGroup(currentChat) && currentChat.broadcast_messages_allowed
+            && !ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id);
+    }
+
+    /** Taken out of the button's listener unchanged. */
+    private void cryptogramOpenDirect() {
+        if (currentChat != null && currentChat.linked_monoforum_id != 0) {
+            getMessagesController().putMonoForumLinkedChat(currentChat.id, currentChat.linked_monoforum_id);
+            Bundle bundle = new Bundle();
+            bundle.putLong("chat_id", currentChat.linked_monoforum_id);
+            bundle.putInt("chatMode", MODE_SUGGESTIONS);
+            bundle.putBoolean("isSubscriberSuggestions", true);
+            presentFragment(new ChatActivity(bundle));
+        }
+    }
+
+    /** The part of the bottom that is hidden now: 0 while searching or selecting messages. */
+    private float cryptogramHiddenPart() {
+        return cryptogramBarHidden ? bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER) : 0;
+    }
+
     private void checkBottomViewVisibility(View view, int containerId, boolean allowVisibilityChange) {
         if (view != null) {
-            final float alpha = bottomViewsVisibilityController.getVisibility(containerId)
+            final float alpha = cryptogramBarHidden && view == bottomChannelButtonsLayout ? 0 : bottomViewsVisibilityController.getVisibility(containerId)
                 * (1f - animatorPullingDownContainerVisibility.getFloatValue())
                 * (1f - animatorPollAddAnswerVisibility.getFloatValue());
 
@@ -48347,14 +48395,14 @@ public class ChatActivity extends BaseFragment implements
             bottomOverlay.setTranslationY(dp(54) * hideFactor);
         }
         if (chatInputViewsContainer != null) {
-            chatInputViewsContainer.setInputBubbleAlpha((int) (255 * (1f - hideFactor)));
+            chatInputViewsContainer.setInputBubbleAlpha((int) (255 * (1f - hideFactor) * (1f - cryptogramHiddenPart())));
             chatInputViewsContainer.setInputBubbleTranslationY(dp(54) * hideFactor);
         }
         updateEnterViewGestureExclusionRects();
 
 
         if (bottomChannelButtonsLayout != null) {
-            bottomChannelButtonsLayout.setTotalVisibilityFactor(
+            bottomChannelButtonsLayout.setTotalVisibilityFactor(cryptogramBarHidden ? 0 :
                 bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER) *
                 (1f - animatorPullingDownContainerVisibility.getFloatValue())
             );

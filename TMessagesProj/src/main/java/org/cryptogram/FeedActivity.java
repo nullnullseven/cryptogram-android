@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -54,7 +55,9 @@ import java.util.HashSet;
 public class FeedActivity extends UniversalFragment {
 
     private static final int REFRESH = 1, CHANNELS = 2;
-    private static final int PERIOD = 3 * 24 * 60 * 60, PER_CHANNEL = 20, MAX_CHANNELS = 100, MAX_POSTS = 300, PARALLEL = 3;
+    private static final int PERIOD = 2 * 24 * 60 * 60, MAX_CHANNELS = 100, PARALLEL = 3;
+    /** Telegram gives at most 100 at once. The other two are only there so that a broken or mad channel cannot fill the memory. */
+    private static final int PAGE = 100, MAX_PAGES = 10, MAX_POSTS = 5000;
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
     private static final int TOP_ITEMS = 5; // the button to the top is not needed there
     private static final long PATIENCE = 20_000;
@@ -87,6 +90,7 @@ public class FeedActivity extends UniversalFragment {
     private int subscribed, fresh; // channels: all, and with posts in the period
     private String reason; // why the last one failed
     private boolean loading;
+    private long answered; // when the last answer came
     private boolean toPlace = true; // after the first loading go to where the reading stopped
     private int newer; // posts that came since then and are not seen yet
     private long seen; // the date of the newest post that is seen
@@ -297,14 +301,26 @@ public class FeedActivity extends UniversalFragment {
         reason = null;
         queue.clear();
         loaded.clear();
+        answered = SystemClock.elapsedRealtime();
         waitForDialogs(current, 10);
+        watch(current, PATIENCE);
+    }
+
+    /** Gives up only when nothing has come for a while: many posts may take long. */
+    private void watch(int current, long delay) {
         AndroidUtilities.runOnUIThread(() -> {
-            if (current == generation && loading) {
-                failed += running + queue.size();
-                reason = "долго нет ответа";
-                finish();
+            if (current != generation || !loading) {
+                return;
             }
-        }, PATIENCE);
+            final long left = answered + PATIENCE - SystemClock.elapsedRealtime();
+            if (left > 0) {
+                watch(current, left);
+                return;
+            }
+            failed += running + queue.size();
+            reason = "долго нет ответа";
+            finish();
+        }, delay);
     }
 
     /** The list of chats is loaded in parts: more of it is needed if even its end is fresh. */
@@ -361,43 +377,72 @@ public class FeedActivity extends UniversalFragment {
     private void next(int current, int since) {
         while (running < PARALLEL && !queue.isEmpty()) {
             final long dialogId = queue.remove(0);
-            final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
-            req.peer = getMessagesController().getInputPeer(dialogId);
-            req.limit = PER_CHANNEL;
             running++;
-            final int id = getConnectionsManager().sendRequest(req, (response, error) -> {
-                ArrayList<Post> parsed = null;
-                try {
-                    if (response instanceof TLRPC.messages_Messages) {
-                        parsed = parse(((TLRPC.messages_Messages) response).messages, dialogId, since);
-                    }
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                final ArrayList<Post> result = parsed;
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (current != generation || !loading) {
-                        return;
-                    }
-                    running--;
-                    if (result != null) {
-                        loaded.addAll(result);
-                    } else {
-                        failed++;
-                        reason = error != null && error.text != null ? error.text : "ответ не разобран";
-                        if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT")) {
-                            failed += queue.size();
-                            queue.clear();
-                        }
-                    }
-                    next(current, since);
-                });
-            }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait);
-            getConnectionsManager().bindRequestToGuid(id, classGuid);
+            load(current, since, dialogId, new ArrayList<>(), 0, 1);
         }
         if (running == 0) {
             finish();
         }
+    }
+
+    /** Page after page, back to the beginning of the period. All pages are parsed together: an album may lie on two of them. */
+    private void load(int current, int since, long dialogId, ArrayList<TLRPC.Message> messages, int offset, int page) {
+        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+        req.peer = getMessagesController().getInputPeer(dialogId);
+        req.offset_id = offset;
+        req.limit = PAGE;
+        final int id = getConnectionsManager().sendRequest(req, (response, error) -> {
+            int older = 0;
+            ArrayList<Post> parsed = null;
+            final boolean answer = response instanceof TLRPC.messages_Messages;
+            try {
+                if (answer) {
+                    final ArrayList<TLRPC.Message> received = ((TLRPC.messages_Messages) response).messages;
+                    messages.addAll(received);
+                    older = page < MAX_PAGES ? nextOffset(received, since, offset) : 0;
+                }
+                if (older == 0) {
+                    parsed = parse(messages, dialogId, since); // after an error: what has come before it
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            final int next = older;
+            final ArrayList<Post> result = parsed;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (current != generation || !loading) {
+                    return;
+                }
+                answered = SystemClock.elapsedRealtime();
+                if (next != 0) {
+                    load(current, since, dialogId, messages, next, page + 1);
+                    return;
+                }
+                running--;
+                if (result != null) {
+                    loaded.addAll(result);
+                }
+                if (!answer || result == null) {
+                    failed++;
+                    reason = error != null && error.text != null ? error.text : "ответ не разобран";
+                    if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT")) {
+                        failed += queue.size();
+                        queue.clear();
+                    }
+                }
+                next(current, since);
+            });
+        }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait);
+        getConnectionsManager().bindRequestToGuid(id, classGuid);
+    }
+
+    /** From which post to ask for older ones; 0 if this page has reached the beginning of the period or of the channel. */
+    private static int nextOffset(ArrayList<TLRPC.Message> page, int since, int offset) {
+        if (page.size() < PAGE) {
+            return 0;
+        }
+        final TLRPC.Message last = page.get(page.size() - 1);
+        return last.date > since && last.id > 0 && (offset == 0 || last.id < offset) ? last.id : 0;
     }
 
     private void finish() {
@@ -508,7 +553,7 @@ public class FeedActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asButton(REFRESH, loading ? "Загружаю…" : "Обновить"));
         items.add(UItem.asButton(CHANNELS, "Выбрать каналы", hidden.isEmpty() ? "все" : "убрано: " + hidden.size()));
-        String note = "Посты ваших каналов за три дня, до " + PER_CHANNEL + " из каждого. Нажмите на пост, чтобы открыть его в канале. Долгое нажатие убирает канал из ленты.";
+        String note = "Посты ваших каналов за два дня. Нажмите на пост, чтобы открыть его в канале. Долгое нажатие убирает канал из ленты.";
         if (!loading) {
             note += "\n\nНайдено каналов: " + subscribed + ", новые посты есть в: " + fresh + ".";
         }
