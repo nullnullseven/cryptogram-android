@@ -164,10 +164,7 @@ final class Backup {
         return out;
     }
 
-    private static final String[] COMMON = {"password", "passw0rd", "пароль", "gfhjkm", "parol", "qwerty", "йцукен", "asdfgh", "фывапр", "zxcvbn", "ячсмит",
-            "qazwsx", "1q2w3e", "iloveyou", "welcome", "admin", "telegram", "телеграм", "cryptogram", "криптограм", "123456", "654321", "abcdef", "абвгд"};
-
-    /** Null if good enough; otherwise what to tell the user. People guess words, names, dates and keyboard rows first. */
+    /** Null if it can be used; otherwise what to tell the user. Simple on purpose, the advice is given in words: too strict a rule only makes people give up the backup. */
     static String weakness(String typed) {
         String password = cleanPassword(typed);
         int length = password.codePointCount(0, password.length());
@@ -177,29 +174,7 @@ final class Backup {
         if (length > 200) {
             return "weak.long";
         }
-        String rest = password.toLowerCase(java.util.Locale.ROOT);
-        for (String common : COMMON) {
-            rest = rest.replace(common, "");
-        }
-        if (rest.length() < password.length() && rest.trim().length() < 8) {
-            return "weak.common";
-        }
-        if (password.toLowerCase(java.util.Locale.ROOT).codePoints().distinct().count() < 5) {
-            return "weak.same";
-        }
-        if (password.matches("[\\d\\p{Punct} ]+")) {
-            return length >= 16 ? null : "weak.digits";
-        }
-        int words = password.split(" ").length;
-        if (words >= 3 && length >= 14) {
-            return null;
-        }
-        if (password.matches("[\\p{L} ]+[\\d\\p{Punct} ]*")) {
-            return length >= 16 ? null : "weak.word";
-        }
-        int kinds = (password.matches(".*\\p{Ll}.*") ? 1 : 0) + (password.matches(".*\\p{Lu}.*") ? 1 : 0) + (password.matches(".*\\d.*") ? 1 : 0)
-                + (password.matches(".*[^\\p{L}\\d].*") ? 1 : 0);
-        return length >= (kinds >= 3 ? 8 : kinds == 2 ? 11 : 16) ? null : "weak.simple";
+        return password.matches(".*\\p{Nd}.*") ? null : "weak.digit";
     }
 
     interface Sink {
