@@ -53,15 +53,15 @@ import java.util.regex.Pattern;
 final class Backups {
 
     private static final Pattern NAME = Pattern.compile("(?:backup|cryptogram-copy)-([0-9a-f]{8})-[0-9]{8}-[0-9]{6}\\.bin");
-    private static final long DAY = 24 * 3600_000L;
-    private static final int KEEP = 2;
+    /** Whatever is not in a copy is lost with the phone or the app, so a copy follows the messages closely. */
+    private static final long SOON = 15_000L, INTERVAL = 10 * 60_000L;
     /** length of "yyyyMMdd-HHmmss.bin" at the end of the name */
     private static final int DATE = 19;
 
     private static final DispatchQueue queue = new DispatchQueue("cryptogramBackup");
     /** account - since when; after an hour without an answer another attempt is allowed */
     private static final Map<Integer, Long> sending = new ConcurrentHashMap<>();
-    private static final Set<Integer> scheduled = ConcurrentHashMap.newKeySet();
+    private static final Map<Integer, Runnable> scheduled = new ConcurrentHashMap<>();
 
     private Backups() {}
 
@@ -84,6 +84,8 @@ final class Backups {
 
     static final class Restored {
         int files, added, otherCode, failed;
+        /** all messages in the files of this account, also those that are already on the phone */
+        final Set<String> texts = new HashSet<>();
         /** made in other accounts */
         int foreign;
         /** which secret the closed files ask for */
@@ -436,18 +438,43 @@ final class Backups {
         return result;
     }
 
-    /** The file just made always stays, even if the clock was ahead when the others were made. */
-    private static void removeOldOnPhone(String series, String fresh) {
-        int same = 1;
-        for (Map.Entry<String, Uri> e : onPhone().entrySet()) {
-            if (!e.getKey().equals(fresh) && series(e.getKey()).equals(series) && ++same > KEEP) {
-                try {
-                    ApplicationLoader.applicationContext.getContentResolver().delete(e.getValue(), null, null);
-                } catch (Throwable t) {
-                    FileLog.e(t);
-                }
+    private static void removeOldOnPhone(String fresh) {
+        Map<String, Uri> files = onPhone();
+        for (String name : outdated(files.keySet(), fresh)) {
+            try {
+                ApplicationLoader.applicationContext.getContentResolver().delete(files.get(name), null, null);
+            } catch (Throwable t) {
+                FileLog.e(t);
             }
         }
+    }
+
+    /**
+     * Two files of the series stay: the one just made (even if the clock was ahead when the others were made) and the last one
+     * of an earlier day, or simply the previous one if there is none. Files of other series are never touched.
+     * @param names the newest first
+     */
+    static List<String> outdated(java.util.Collection<String> names, String fresh) {
+        List<String> old = new ArrayList<>();
+        boolean kept = false;
+        for (String name : names) {
+            if (name.equals(fresh) || series(name).isEmpty() || !series(name).equals(series(fresh))) {
+                continue;
+            }
+            if (!kept && day(name).compareTo(day(fresh)) < 0) {
+                kept = true;
+            } else {
+                old.add(name);
+            }
+        }
+        if (!kept && !old.isEmpty()) {
+            old.remove(0);
+        }
+        return old;
+    }
+
+    private static String day(String name) {
+        return name.substring(name.length() - DATE, name.length() - DATE + 8);
     }
 
     static boolean hasOnPhone() {
@@ -522,13 +549,13 @@ final class Backups {
         prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis())
                 .putString("backup_mark_" + user(account), GroupCrypto.mark(wipe ? new HashSet<>() : copy.all))
                 .remove("backup_texts_" + user(account)).remove("backup_where_" + user(account)).apply();
-        String fileName = copy.file.getName(), series = series(fileName);
+        String fileName = copy.file.getName();
         AndroidUtilities.runOnUIThread(() -> copy.file.delete(), 5000);
         Runnable finish = () -> {
             callback.done(copy, null);
         };
         if (!wipe) {
-            queue.postRunnable(() -> removeOldOnPhone(series, fileName));
+            queue.postRunnable(() -> removeOldOnPhone(fileName));
             finish.run();
             return;
         }
@@ -567,7 +594,7 @@ final class Backups {
         });
     }
 
-    /** After writing to the safe: a new key is only on this phone, so a copy is made soon and not tomorrow. */
+    /** After writing to the safe: a new key is only on this phone, so a copy is made at once. */
     static void onSafeKey(int account) {
         GroupCrypto crypto = Groups.crypto(account);
         if (crypto != null && crypto.flag("safe_new")) {
@@ -577,37 +604,63 @@ final class Backups {
         }
     }
 
-    /** Called whenever an encrypted message is opened: once a day a copy is made if there is something new. */
+    /** Called whenever an encrypted message is opened or sent, and when the list of chats is shown: a copy is made soon if there is something new. */
     static void touch(int account) {
         long user = user(account);
-        if (!isAuto(account) || !phoneAvailable() || Duress.isActive() || isSending(account)
-                || Math.abs(System.currentTimeMillis() - prefs().getLong("backup_try_" + user, 0)) < DAY || !scheduled.add(account)) {
+        if (user == 0 || !isAuto(account) || !phoneAvailable() || Duress.isActive() || scheduled.containsKey(account)) {
             return;
         }
-        queue.postRunnable(() -> {
+        Runnable task = () -> {
             scheduled.remove(account);
-            try {
-                GroupCrypto crypto = Groups.crypto(account);
-                if (user(account) != user || crypto == null || secret(crypto) == null || !isAuto(account) || Duress.isActive()) {
-                    return;
-                }
-                prefs().edit().putLong("backup_try_" + user, System.currentTimeMillis()).apply();
-                boolean lost = true;
-                for (String name : onPhone().keySet()) {
-                    lost &= !series(name).equals(crypto.secret("backup_series"));
-                }
-                if (!lost && crypto.markTexts().equals(prefs().getString("backup_mark_" + user, GroupCrypto.mark(new HashSet<>())))) {
-                    return;
-                }
-                AndroidUtilities.runOnUIThread(() -> save(account, false, (copy, error) -> {
-                    if (error != null) {
-                        FileLog.e("cryptogram backup: " + error);
-                    }
-                }));
-            } catch (Throwable e) {
-                FileLog.e(e);
+            copyIfNew(account, user);
+        };
+        if (scheduled.putIfAbsent(account, task) == null) {
+            queue.postRunnable(task, delay(prefs().getLong("backup_try_" + user, 0), System.currentTimeMillis()));
+        }
+    }
+
+    static long delay(long last, long now) {
+        return last <= 0 || last > now ? SOON : Math.max(SOON, last + INTERVAL - now);
+    }
+
+    /** The app goes into the background, where Android may stop it (or the user may remove it): what is waiting is done now. */
+    static void onLeave() {
+        for (Runnable task : scheduled.values()) {
+            queue.cancelRunnable(task);
+            queue.postRunnable(task);
+        }
+    }
+
+    private static void copyIfNew(int account, long user) {
+        try {
+            GroupCrypto crypto = Groups.crypto(account);
+            if (user(account) != user || crypto == null || secret(crypto) == null || !isAuto(account) || Duress.isActive()) {
+                return;
             }
-        }, 60_000);
+            prefs().edit().putLong("backup_try_" + user, System.currentTimeMillis()).apply();
+            if (isSending(account)) {
+                touch(account); // the copy that is being made may not have the last messages
+                return;
+            }
+            String mark = crypto.markTexts(), nothing = GroupCrypto.mark(new HashSet<>());
+            if (mark.equals(nothing)) {
+                return;
+            }
+            boolean lost = true;
+            for (String name : onPhone().keySet()) {
+                lost &= !series(name).equals(crypto.secret("backup_series"));
+            }
+            if (!lost && mark.equals(prefs().getString("backup_mark_" + user, nothing))) {
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> save(account, false, (copy, error) -> {
+                if (error != null) {
+                    FileLog.e("cryptogram backup: " + error);
+                }
+            }));
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     // ---- restoring ----
@@ -629,6 +682,7 @@ final class Backups {
             if (error == null) {
                 sum.files++;
                 sum.added += one.added;
+                sum.texts.addAll(one.texts);
                 sum.time = Math.max(sum.time, one.time);
             } else if (one != null && one.foreign > 0) {
                 sum.foreign++;
@@ -642,6 +696,8 @@ final class Backups {
             nextOpener(account, keys, files, index + 1, sum, error == null ? lastError : error, callback);
         });
     }
+
+    private static final class ForeignException extends Exception {}
 
     /** With a wrong code the result is not null and the error is not null. */
     private static void read(int account, Backup.Keyring keys, Opener opener, Done<Restored> callback) {
@@ -657,7 +713,7 @@ final class Backups {
                     header = Backup.read(in, keys, (key, value) -> {});
                 }
                 if (header.user != user) {
-                    throw new IllegalArgumentException();
+                    throw new ForeignException();
                 }
                 Map<String, byte[]> part = new LinkedHashMap<>();
                 try (InputStream in = new BufferedInputStream(opener.open(), 1 << 16)) {
@@ -665,6 +721,9 @@ final class Backups {
                         if (key.startsWith("lock/")) {
                             Groups.restoreLock(account, Long.parseLong(key.substring(5)));
                             return;
+                        }
+                        if (GroupCrypto.isText(key)) {
+                            result.texts.add(key);
                         }
                         part.put(key, value);
                         if (part.size() == 200) {
@@ -681,7 +740,7 @@ final class Backups {
                 result.needPassword = e.password;
                 result.needCode = !e.password;
                 error = t("err.secret");
-            } catch (IllegalArgumentException e) {
+            } catch (ForeignException e) {
                 result.foreign = 1;
                 error = t("err.account");
             } catch (GeneralSecurityException e) {

@@ -668,7 +668,7 @@ public class BackupActivity extends UniversalFragment {
         }
         Backups.save(currentAccount, false, (copy, error) -> {
             update();
-            message(error == null ? t("copy.ready") : t("copy.notMade"), error == null ? t("copy.readyText", copy.texts.size(), AndroidUtilities.formatFileSize(copy.size)) : error, null);
+            message(error == null ? t("copy.ready") : t("copy.notMade"), error == null ? t("copy.readyText", copy.texts.size(), AndroidUtilities.formatFileSize(copy.size)) + (copy.texts.isEmpty() ? "\n\n" + t("copy.readyEmpty") : "") : error, null);
         });
         update();
     }
@@ -798,7 +798,9 @@ public class BackupActivity extends UniversalFragment {
             }
             closeChats();
             measure();
-            message(t(result.added > 0 ? "restore.done" : "restore.nothing"), (result.added > 0 ? t("restore.added", result.added, LocaleController.formatDateAudio(result.time / 1000, true)) : t("restore.nothingText"))
+            String date = LocaleController.formatDateAudio(result.time / 1000, true);
+            message(t(result.added > 0 ? "restore.done" : "restore.nothing"), (result.added > 0 ? t("restore.added", result.added, date)
+                    : result.texts.isEmpty() ? t("restore.emptyCopy", date) : t("restore.nothingText", result.texts.size(), date))
                     + (result.failed > 0 ? "\n\n" + t("restore.unread", result.failed) : "")
                     + (result.otherCode > 0 ? "\n\n" + t("restore.others", result.otherCode) : "")
                     + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);

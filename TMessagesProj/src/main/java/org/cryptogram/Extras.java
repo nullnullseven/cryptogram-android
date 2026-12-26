@@ -272,6 +272,11 @@ public final class Extras {
         return org.telegram.messenger.SharedConfig.appLocked || keyguard != null && keyguard.isKeyguardLocked() && keyguard.isKeyguardSecure();
     }
 
+    /** The app goes into the background. */
+    public static void onLeave() {
+        Backups.onLeave();
+    }
+
     private static final HashSet<Long> hidingPhone = new HashSet<>();
 
     /**
@@ -289,6 +294,7 @@ public final class Extras {
             if (!UserConfig.isValidAccount(a)) {
                 continue;
             }
+            Backups.touch(a);
             final long userId = UserConfig.getInstance(a).getClientUserId();
             if (userId != 0 && !prefs().getBoolean("phone_hidden_" + userId, false) && hidingPhone.add(userId)) {
                 hidePhone(a, userId);
