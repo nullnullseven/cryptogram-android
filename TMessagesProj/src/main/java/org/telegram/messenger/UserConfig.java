@@ -465,6 +465,9 @@ public class UserConfig extends BaseController {
         sharingMyLocationUntil = 0;
         lastMyLocationShareTime = 0;
         currentUser = null;
+        if (clientUserId != 0) {
+            org.cryptogram.Extras.forgetFeed(clientUserId);
+        }
         clientUserId = 0;
         registeredForPush = false;
         contactsSavedCount = 0;

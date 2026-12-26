@@ -145,7 +145,7 @@ public final class Bookmarks {
         save(account, marks);
     }
 
-    /** Read without a subscription: no view is counted, and the spare passcode hides it. */
+    /** Read without a subscription: no view is counted, and the spare passcode hides all traces of it. */
     public static boolean isSecret(int account, long dialogId) {
         return dialogId < 0 && contains(account, dialogId) && ChatObject.isNotInChat(MessagesController.getInstance(account).getChat(-dialogId));
     }
@@ -301,7 +301,7 @@ public final class Bookmarks {
             opening = true;
             load(currentAccount, Collections.singleton(dialogId), () -> {
                 opening = false;
-                if (isPaused || isFinishing() || Duress.isActive()) {
+                if (isPaused || isFinishing() || Duress.covered()) {
                     return;
                 }
                 if (!isReadable(currentAccount, dialogId)) {

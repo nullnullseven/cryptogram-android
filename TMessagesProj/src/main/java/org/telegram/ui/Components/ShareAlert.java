@@ -1825,6 +1825,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             @Override
             public void setRecentSearch(ArrayList<DialogsSearchAdapter.RecentSearchObject> arrayList, LongSparseArray<DialogsSearchAdapter.RecentSearchObject> hashMap) {
                 if (arrayList != null) {
+                    org.cryptogram.Duress.removeHidden(currentAccount, arrayList, object -> object.did);
                     for (int i = 0; i < arrayList.size(); ++i) {
                         DialogsSearchAdapter.RecentSearchObject recentSearchObject = arrayList.get(i);
                         if (recentSearchObject.object instanceof TLRPC.Chat && !ChatObject.canWriteToChat((TLRPC.Chat) recentSearchObject.object)) {

@@ -284,9 +284,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean filter(Object obj) {
-        if (org.cryptogram.Duress.hidesObject(currentAccount, obj)) {
-            return false;
-        }
+        return !org.cryptogram.Duress.hidesObject(currentAccount, obj) && allowed(obj);
+    }
+
+    private boolean allowed(Object obj) {
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -316,7 +317,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         searchAdapterHelper = new SearchAdapterHelper(false) {
             @Override
             protected boolean filter(TLObject obj) {
-                return DialogsSearchAdapter.this.filter(obj);
+                return !org.cryptogram.Duress.hidesFound(currentAccount, obj) && DialogsSearchAdapter.this.allowed(obj);
             }
         };
         searchAdapterHelper.setDelegate(new SearchAdapterHelper.SearchAdapterHelperDelegate() {

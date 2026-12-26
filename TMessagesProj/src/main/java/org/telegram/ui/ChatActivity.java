@@ -3083,7 +3083,7 @@ public class ChatActivity extends BaseFragment implements
                 if (startLoadFromMessageId == 0) {
                     SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
                     int messageId = sharedPreferences.getInt("diditem" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), 0);
-                    if (messageId != 0) {
+                    if (messageId != 0 && !org.cryptogram.Duress.forgetsPlace(currentAccount, dialog_id)) {
                         wasManualScroll = true;
                         loadingFromOldPosition = true;
                         startLoadFromMessageOffset = sharedPreferences.getInt("diditemo" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), 0);

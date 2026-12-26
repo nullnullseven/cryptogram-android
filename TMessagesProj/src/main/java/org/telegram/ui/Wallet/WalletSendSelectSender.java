@@ -611,6 +611,7 @@ public class WalletSendSelectSender extends UniversalFragment {
         DialogsSearchAdapter.loadRecentSearch(currentAccount, org.telegram.ui.DialogsActivity.DIALOGS_TYPE_DEFAULT, (objects, byId) -> {
             if (destroyed) return;
             recentUsers.clear();
+            org.cryptogram.Duress.removeHidden(currentAccount, objects, object -> object.did);
             for (DialogsSearchAdapter.RecentSearchObject object : objects) {
                 if (object.object instanceof TLRPC.User && isSelectableUser((TLRPC.User) object.object)) {
                     recentUsers.add((TLRPC.User) object.object);
@@ -776,7 +777,7 @@ public class WalletSendSelectSender extends UniversalFragment {
         if (TextUtils.isEmpty(query)) {
             users = new ArrayList<>();
             final HashSet<Long> added = new HashSet<>();
-            for (TLRPC.TL_topPeer peer : MediaDataController.getInstance(currentAccount).hints) {
+            for (TLRPC.TL_topPeer peer : org.cryptogram.Duress.visibleHints(currentAccount)) {
                 final TLRPC.User user = getMessagesController().getUser(peer.peer.user_id);
                 if (isSelectableUser(user) && added.add(user.id)) users.add(user);
             }

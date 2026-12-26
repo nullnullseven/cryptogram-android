@@ -627,6 +627,6 @@ public class SearchAdapterHelper {
     }
 
     protected boolean filter(TLObject obj) {
-        return !org.cryptogram.Duress.hidesObject(currentAccount, obj);
+        return !org.cryptogram.Duress.hidesFound(currentAccount, obj);
     }
 }

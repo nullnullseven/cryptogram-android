@@ -130,6 +130,14 @@ public class TelegramMediaSession {
                 }, NotificationCenter.activeAccountChanged);
     }
 
+    /** Cryptogram: the passcode mode has changed, what was loaded in the other one is forgotten. Main thread. */
+    public static void cryptogramReset() {
+        if (instance != null) {
+            instance.onAccountSwitched();
+            instance.session.setMetadata(null);
+        }
+    }
+
     private void onAccountSwitched() {
         currentAccount = UserConfig.selectedAccount;
         lastSelectedDialog = AndroidUtilities.getPrefIntOrLong(
@@ -326,6 +334,7 @@ public class TelegramMediaSession {
                     return;
                 }
                 dialogs.clear();
+                org.cryptogram.Duress.removeHidden(account, loadedDialogs, id -> id);
                 dialogs.addAll(loadedDialogs);
                 users.clear();
                 for (int i = 0; i < loadedUsers.size(); i++) {
@@ -405,6 +414,10 @@ public class TelegramMediaSession {
             AndroidUtilities.runOnUIThread(() -> {
                 if (account != currentAccount) {
                     return;
+                }
+                if (org.cryptogram.Duress.hides(account, did)) {
+                    arrayList.clear();
+                    queueList.clear();
                 }
                 musicObjects.put(did, arrayList);
                 musicQueues.put(did, queueList);

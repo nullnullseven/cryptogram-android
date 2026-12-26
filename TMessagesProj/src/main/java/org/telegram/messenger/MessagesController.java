@@ -21377,7 +21377,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public Runnable ensureMessagesLoaded(long dialogId, int messageId, MessagesLoadedCallback callback) {
         SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
-        if (messageId == 0) {
+        if (messageId == 0 && !org.cryptogram.Duress.forgetsPlace(currentAccount, dialogId)) {
             messageId = sharedPreferences.getInt("diditem" + dialogId, 0);
         }
         int finalMessageId = messageId;

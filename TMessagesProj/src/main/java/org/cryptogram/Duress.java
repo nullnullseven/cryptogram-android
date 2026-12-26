@@ -216,6 +216,7 @@ public final class Duress {
             }
         }
         refreshWidgets();
+        org.telegram.messenger.TelegramMediaSession.cryptogramReset(); // other players and cars get the names of chats with music
     }
 
     /** Widgets on the home screen may belong to an account that has just been hidden or shown. */
@@ -476,12 +477,20 @@ public final class Duress {
         }
     }
 
-    /** The one question every hook asks. */
+    /** The one question every hook asks: nothing here may show that the user has to do with this chat. */
     public static boolean hides(int account, long dialogId) {
+        return active && (conceals(account, dialogId) || Bookmarks.isSecret(account, dialogId));
+    }
+
+    /**
+     * The chat cannot even be opened or found. Not so for bookmarks: these are public channels, and if everybody finds them but this
+     * phone does not, that alone gives the bookmark away. They look like channels the user has never been to.
+     */
+    private static boolean conceals(int account, long dialogId) {
         if (!active || dialogId == 0) {
             return false;
         }
-        if (hidesAccount(account) || Groups.touched(account).contains(dialogId) || Bookmarks.isSecret(account, dialogId)) {
+        if (hidesAccount(account) || Groups.touched(account).contains(dialogId)) {
             return true;
         }
         Set<Long> set = hiddenSet(account);
@@ -509,9 +518,19 @@ public final class Duress {
         return false;
     }
 
+    /** The same for what Telegram's server has found among everything public. */
+    public static boolean hidesFound(int account, Object object) {
+        return object instanceof TLRPC.Chat ? conceals(account, -((TLRPC.Chat) object).id) : hidesObject(account, object);
+    }
+
+    /** Such a channel opens at its end, as for a stranger, and not where the user has stopped reading. */
+    public static boolean forgetsPlace(int account, long dialogId) {
+        return active && Bookmarks.isSecret(account, dialogId);
+    }
+
     /** "Saved Messages" leave the lists, but the own profile has the same id and must open; what is encrypted is not shown in the chat. */
     private static boolean blocked(int account, long id) {
-        return hides(account, id) && (!Groups.isSafe(account, id) || hiddenSet(account).contains(id));
+        return conceals(account, id) && (!Groups.isSafe(account, id) || hiddenSet(account).contains(id));
     }
 
     /** Encrypted files lie in "Saved Messages" as nameless documents: with the spare passcode the tab "Files" is empty. */
@@ -542,7 +561,7 @@ public final class Duress {
         int account = fragment.getCurrentAccount();
         int encId = args.getInt("enc_id", 0);
         return blocked(account, args.getLong("user_id", 0))
-                || hides(account, -args.getLong("chat_id", 0))
+                || conceals(account, -args.getLong("chat_id", 0))
                 || blocked(account, args.getLong("dialog_id", 0))
                 || encId != 0 && hides(account, DialogObject.makeEncryptedDialogId(encId));
     }

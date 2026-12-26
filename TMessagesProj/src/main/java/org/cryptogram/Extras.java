@@ -95,6 +95,16 @@ public final class Extras {
         prefs().edit().putString(feedKey("marks", account), text).apply();
     }
 
+    /** This account has logged out. */
+    public static void forgetFeed(long userId) {
+        SharedPreferences.Editor editor = prefs().edit();
+        for (String name : new String[]{"hidden", "place", "marks"}) {
+            editor.remove("feed_" + name + "_" + userId);
+        }
+        editor.apply();
+        Bookmarks.forget();
+    }
+
     /** The last account has logged out: its channels are nobody's business. */
     static void forgetFeed() {
         Bookmarks.forget();
