@@ -13649,6 +13649,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     org.cryptogram.Cyber.switchTo(!cyber, getParentLayout());
                 }
             });
+            final boolean simple = org.cryptogram.Extras.simpleLook();
+            // after this menu has closed: the screens are built again
+            io.add(R.drawable.msg_list, simple ? org.cryptogram.Lang.t("look.usual") : org.cryptogram.Lang.t("look.simple"), () -> AndroidUtilities.runOnUIThread(() -> {
+                if (getParentActivity() instanceof LaunchActivity && fragmentView != null && !isPaused) {
+                    org.cryptogram.Extras.setSimpleLook(!simple);
+                    ((LaunchActivity) getParentActivity()).rebuildAllFragments(true);
+                }
+            }, 200));
         }
         io.addGap();
         io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
