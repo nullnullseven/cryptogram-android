@@ -106,6 +106,7 @@ public class WebInstantView {
                 whenDone.run(instant);
                 if (instant.webpage != null) {
                     instants.put(instant.webpage, instant);
+                    cryptogramMade.add(instant.webpage);
                 }
                 Timer.finish(t);
             });
@@ -264,6 +265,13 @@ public class WebInstantView {
                 break;
             }
         }
+    }
+
+    private static final java.util.Set<TLRPC.WebPage> cryptogramMade = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Made on the phone from a web page. */
+    public static boolean cryptogramIsLocal(TLRPC.WebPage webPage) {
+        return webPage != null && cryptogramMade.contains(webPage);
     }
 
     public static void recycle(TLRPC.WebPage webPage) {
@@ -1205,6 +1213,10 @@ public class WebInstantView {
                 notifyUpdate();
             });
 
+            if (org.cryptogram.WebTraces.OWN_VIEW) { // the address of every page would go to Telegram
+                gotRemote = true;
+                return;
+            }
             TLRPC.TL_messages_getWebPage req = new TLRPC.TL_messages_getWebPage();
             req.url = currentUrl;
             req.hash = 0;

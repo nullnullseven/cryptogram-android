@@ -3955,6 +3955,19 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             return true;
         };
 
+        if (org.cryptogram.WebTraces.OWN_VIEW && pages[0].getAdapter() != null && WebInstantView.cryptogramIsLocal(pages[0].getAdapter().currentPage)) {
+            // this page was made on the phone, Telegram does not know of it; nor will it know of the next one
+            loadingProgress = null;
+            if (!checkInternal.run()) {
+                if (MessagesController.getInstance(currentAccount).isWebBrowserOpenInApp(url)) {
+                    addPageToStack(url, 1);
+                } else {
+                    Browser.openUrl(parentActivity, url);
+                }
+            }
+            return;
+        }
+
         final int reqId = ++lastReqId;
         showProgressView(true, true);
         final TLRPC.TL_messages_getWebPage req = new TLRPC.TL_messages_getWebPage();

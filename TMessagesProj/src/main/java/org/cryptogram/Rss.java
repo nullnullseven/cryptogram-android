@@ -38,6 +38,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -53,6 +55,7 @@ final class Rss {
     static final int MAX_SITES = 50;
     private static final int MAX_BYTES = 3 * 1024 * 1024, MAX_ITEMS = 200, MAX_HTML = 20_000, MAX_TEXT = 8000, MAX_TITLE = 300;
     private static final int TIMEOUT = 10_000, MAX_TIME = 18_000; // less than the patience of the feed
+    static int maxTime = MAX_TIME; // for tests
     private static final int AHEAD = 24 * 60 * 60; // clocks and time zones of sites may be wrong
     private static final String AGENT = "Mozilla/5.0"; // says nothing about the phone
 
@@ -145,8 +148,67 @@ final class Rss {
         }
     }
 
+    // Nostr: posts of an account come through a site that makes RSS of them. It sees who is read, and signatures are not checked.
+    private static final String NOSTR = "https://njump.me/";
+    private static final String BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+    /** A secret key of Nostr, typed by mistake instead of the public one: it must not leave the phone. */
+    static boolean hasSecret(String typed) {
+        final String text = typed.toLowerCase(Locale.US);
+        return text.contains("nsec1") || text.contains("ncryptsec1");
+    }
+
+    static boolean isNpub(String typed) {
+        return typed.trim().matches("(?i)(nostr:)?npub1\\S*");
+    }
+
+    /** With its check sum, so that a mistyped key is noticed on the phone; null if it is wrong. */
+    private static String npub(String typed) {
+        final String key = typed.trim().toLowerCase(Locale.US).replaceFirst("^nostr:", "");
+        if (key.length() != 63) {
+            return null;
+        }
+        int sum = 1;
+        final int[] head = {3, 3, 3, 3, 0, 'n' & 31, 'p' & 31, 'u' & 31, 'b' & 31};
+        for (int i = 0; i < head.length + 58; i++) {
+            final int value = i < head.length ? head[i] : BECH32.indexOf(key.charAt(i - head.length + 5));
+            if (value < 0) {
+                return null;
+            }
+            final int top = sum >>> 25;
+            sum = (sum & 0x1ffffff) << 5 ^ value;
+            final int[] add = {0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3};
+            for (int bit = 0; bit < 5; bit++) {
+                sum ^= (top >>> bit & 1) == 0 ? 0 : add[bit];
+            }
+        }
+        return sum == 1 ? key : null;
+    }
+
+    /** The site puts service lines around a post. */
+    private static void tidyNostr(Item item, boolean media) {
+        if (item.link == null || !item.link.startsWith(NOSTR)) {
+            return;
+        }
+        item.text = item.text.replaceFirst("^In reply to \\S+\\s+_{5,}\\s*", "↩ ").trim();
+        final String title = item.title, text = item.text.replaceFirst("^↩ ?", "").replaceAll("\\s+", " ");
+        if (title.startsWith("Nostr event ") || !text.isEmpty() && text.startsWith(title.substring(0, Math.min(10, title.length())))) {
+            item.title = ""; // the beginning of the text once more
+        }
+        if (item.title.isEmpty() && text.isEmpty()) {
+            item.text = media ? (item.text + " " + t("feed.attachment")).trim() : "";
+        }
+    }
+
     /** What the user has typed as an https address; null if it cannot be one. */
     static String address(String typed) {
+        if (hasSecret(typed)) {
+            return null;
+        }
+        if (isNpub(typed)) {
+            final String key = npub(typed);
+            return key == null ? null : NOSTR + key + ".rss";
+        }
         String text = typed.trim();
         final String lower = text.toLowerCase(Locale.US);
         for (String scheme : new String[]{"https://", "http://", "feed://", "feed:https://", "feed:http://"}) {
@@ -175,6 +237,13 @@ final class Rss {
             throw new IOException("https?");
         }
         final HttpURLConnection connection = (HttpURLConnection) url.openConnection(); // follows redirects, but never from https to http
+        final Timer timer = new Timer(true); // a site may answer by one byte: no timeout of a single read would end that
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                connection.disconnect();
+            }
+        }, maxTime);
         try {
             connection.setConnectTimeout(TIMEOUT);
             connection.setReadTimeout(TIMEOUT);
@@ -190,6 +259,7 @@ final class Rss {
                 return read(in, start);
             }
         } finally {
+            timer.cancel();
             connection.disconnect();
         }
     }
@@ -199,7 +269,7 @@ final class Rss {
         final byte[] buffer = new byte[16 * 1024];
         for (int n; (n = in.read(buffer)) >= 0; ) {
             out.write(buffer, 0, n);
-            if (out.size() > MAX_BYTES || (System.nanoTime() - start) / 1_000_000 > MAX_TIME) {
+            if (out.size() > MAX_BYTES || (System.nanoTime() - start) / 1_000_000 > maxTime) {
                 throw new IOException(t("feed.badAnswer"));
             }
         }
@@ -258,7 +328,8 @@ final class Rss {
                 if (channel.items.isEmpty() && channel.undated > 0) {
                     error = t("rss.noDates");
                 }
-                site = new Site(url, true, channel.title.isEmpty() ? new URL(url).getHost() : channel.title);
+                final String title = channel.title.isEmpty() ? new URL(url).getHost() : channel.title;
+                site = new Site(url, true, url.startsWith(NOSTR) ? title.replaceFirst("^Nostr notes by ", "") + " (Nostr)" : title); // names there are not unique
             } catch (Throwable e) {
                 error = reason(e);
             }
@@ -311,12 +382,13 @@ final class Rss {
         xml.setInput(new ByteArrayInputStream(data), null);
         final Channel channel = new Channel();
         final HashSet<Integer> ids = new HashSet<>();
-        boolean known = false;
+        boolean known = false, media = false;
         Item item = null;
         String key = null, date = null;
         for (int event = xml.next(); event != XmlPullParser.END_DOCUMENT; event = xml.next()) {
             final String name = xml.getName();
             if (event == XmlPullParser.END_TAG && item != null && (name.equals("item") || name.equals("entry"))) {
+                tidyNostr(item, media);
                 item.date = date(date);
                 if (item.date == 0) {
                     channel.undated++;
@@ -335,6 +407,7 @@ final class Rss {
             if (event != XmlPullParser.START_TAG) {
                 continue;
             }
+            checkDepth(xml);
             if (!known) { // the first of all
                 known = name.equals("rss") || name.equals("feed") || name.equals("rdf:RDF");
                 if (!known) {
@@ -343,6 +416,7 @@ final class Rss {
             } else if (name.equals("item") || name.equals("entry")) {
                 item = new Item();
                 key = date = null;
+                media = false;
             } else if (item == null) {
                 if (name.equals("title") && channel.title.isEmpty()) {
                     channel.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
@@ -355,7 +429,8 @@ final class Rss {
                         item.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
                         break;
                     case "description": case "summary": case "content": case "content:encoded":
-                        final String text = plain(inside(xml), MAX_TEXT);
+                        final String html = inside(xml), text = plain(html, MAX_TEXT);
+                        media |= html.contains("<img") || html.contains("<video");
                         if (text.length() > item.text.length()) {
                             item.text = text;
                         }
@@ -389,6 +464,13 @@ final class Rss {
         return channel;
     }
 
+    /** The parser gets slower with each tag left open: a hostile file could keep the phone busy for minutes. */
+    private static void checkDepth(XmlPullParser xml) throws IOException {
+        if (xml.getDepth() > 200) {
+            throw new IOException("too deep");
+        }
+    }
+
     /** All the text up to the end of this tag. */
     private static String inside(XmlPullParser xml) throws Exception {
         final StringBuilder text = new StringBuilder();
@@ -397,6 +479,7 @@ final class Rss {
             if (event == XmlPullParser.END_DOCUMENT) {
                 break;
             } else if (event == XmlPullParser.START_TAG) {
+                checkDepth(xml);
                 depth++;
             } else if (event == XmlPullParser.END_TAG) {
                 depth--;
@@ -416,9 +499,9 @@ final class Rss {
             text = text.replaceAll("(?is)<(script|style)\\b.*?(</\\1\\s*>|$)", " ");
             text = Html.fromHtml(text).toString();
         }
-        text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ")
+        text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
                 .replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "") // they can turn the text around
-                .replaceAll(" *\\n *", "\n").replaceAll("\\n{3,}", "\n\n").trim();
+                .replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         if (text.length() > max) {
             text = text.substring(0, Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max) + "…";
         }
@@ -430,7 +513,7 @@ final class Rss {
 
     /** Seconds; 0 if it cannot be read. */
     static int date(String text) {
-        if (text == null) {
+        if (text == null || text.trim().length() > 60) {
             return 0;
         }
         final String value = text.trim().replaceFirst("^\\p{L}+\\.?,?\\s+", "") // the day of the week
@@ -479,7 +562,7 @@ final class Rss {
         protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             sites = sites(currentAccount);
             items.add(UItem.asButton(ADD, R.drawable.msg_link, busy ? t("feed.loading") : t("rss.add")).accent());
-            items.add(UItem.asShadow(t("rss.note")));
+            items.add(UItem.asShadow(t("rss.note") + "\n\n" + t("rss.nostr")));
             for (int i = 0; i < sites.size(); i++) {
                 items.add(UItem.asCheck(FIRST + i, sites.get(i).title).setChecked(sites.get(i).inFeed));
             }
@@ -539,7 +622,8 @@ final class Rss {
             field.setHintTextColor(getThemedColor(Theme.key_dialogTextGray3));
             field.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
             field.setHint("https://");
-            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
             field.setBackground(Theme.createEditTextDrawable(context, true));
             field.setText(typed);
             field.setSelection(field.length());
@@ -556,7 +640,7 @@ final class Rss {
         private void add(String typed) {
             final String address = address(typed);
             if (address == null) {
-                error(t("rss.badAddress"));
+                error(t(hasSecret(typed) ? "rss.secret" : isNpub(typed) ? "rss.badNpub" : "rss.badAddress"));
                 return;
             }
             busy = true;
@@ -565,6 +649,7 @@ final class Rss {
             find(address, (site, channel, error) -> {
                 busy = false;
                 if (isFinishing() || Duress.covered()) {
+                    update();
                     return;
                 }
                 if (error == null) {

@@ -31,6 +31,9 @@ public final class WebTraces {
         }
     }
 
+    /** The quick view of a web page is made on the phone, without asking Telegram, which would see the address. */
+    public static final boolean OWN_VIEW = true;
+
     /** Main thread. The lock screen is shown first. */
     public static void onLock() {
         if (planned || !Extras.wipeWeb() || !Extras.webUsed()) {
