@@ -133,6 +133,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int cryptogramRow;
     private int memoRow;
     private int anonymousStarsRow;
+    private int anonymousGiftsRow;
     private int confirmLinksRow;
     private int showStoriesRow;
     private int simpleLookRow;
@@ -517,6 +518,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             } else if (position == anonymousStarsRow) {
                 org.cryptogram.Extras.setAnonymousStars(!org.cryptogram.Extras.anonymousStars());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.anonymousStars());
+            } else if (position == anonymousGiftsRow) {
+                org.cryptogram.Extras.setAnonymousGifts(!org.cryptogram.Extras.anonymousGifts());
+                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.anonymousGifts());
             } else if (position == confirmLinksRow) {
                 org.cryptogram.Extras.setConfirmLinks(!org.cryptogram.Extras.confirmLinks());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.confirmLinks());
@@ -818,6 +822,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         musicRow = rowCount++;
         memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        anonymousGiftsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         lockedReactionsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1094,7 +1099,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1354,6 +1359,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     if (position == anonymousStarsRow) {
                         textCheckCell.setTextAndCheck("Отправлять звёзды анонимно", org.cryptogram.Extras.anonymousStars(), true);
+                    } else if (position == anonymousGiftsRow) {
+                        textCheckCell.setTextAndValueAndCheck("Отправлять подарки анонимно", "Имя скрыто от всех, кроме получателя", org.cryptogram.Extras.anonymousGifts(), true, true);
                     } else if (position == notificationTextRow) {
                         textCheckCell.setTextAndValueAndCheck("Текст в уведомлениях", "Если выключено, видно только, от кого сообщение", org.cryptogram.Extras.notificationText(), true, true);
                     } else if (position == lockedReactionsRow) {
@@ -1489,7 +1496,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == anonymousStarsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;

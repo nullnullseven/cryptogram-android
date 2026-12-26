@@ -87,7 +87,7 @@ public class GiftMessageBottomSheet extends BottomSheet {
 
     private final int captionLimit;
     private int codepointCount;
-    private boolean hideMyName;
+    private boolean hideMyName = org.cryptogram.Extras.anonymousGifts();
 
     private ChatActivityEnterView.SendButton writeButton;
 

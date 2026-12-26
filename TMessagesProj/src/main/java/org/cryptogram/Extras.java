@@ -35,6 +35,22 @@ public final class Extras {
         prefs().edit().putBoolean("anonymous_stars", value).apply();
     }
 
+    /**
+     * "Hide my name" is switched on beforehand for a new gift; it can be switched off for that very gift. The name is hidden
+     * from others only: Telegram always shows it to the one who gets the gift. Off with the spare passcode, as in Telegram.
+     */
+    public static boolean anonymousGifts() {
+        return anonymousGiftsChosen() && !Duress.isActive();
+    }
+
+    private static boolean anonymousGiftsChosen() {
+        return prefs().getBoolean("anonymous_gifts", true);
+    }
+
+    public static void setAnonymousGifts(boolean value) {
+        prefs().edit().putBoolean("anonymous_gifts", value).apply();
+    }
+
     /** The circles with stories above the list of chats. */
     public static boolean showStories() {
         return prefs().getBoolean("show_stories", false);
