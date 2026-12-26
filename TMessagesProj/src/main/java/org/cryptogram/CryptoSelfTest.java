@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import org.signal.libsignal.protocol.IdentityKeyPair;
 import org.signal.libsignal.protocol.SessionBuilder;
 import org.signal.libsignal.protocol.SessionCipher;
@@ -46,20 +48,16 @@ public final class CryptoSelfTest {
             SessionCipher aliceCipher = new SessionCipher(aliceStore, alice, bob);
             SessionCipher bobCipher = new SessionCipher(bobStore, bob, alice);
 
-            CiphertextMessage first = aliceCipher.encrypt("Привет, Боб".getBytes(StandardCharsets.UTF_8));
+            CiphertextMessage first = aliceCipher.encrypt("Hello, Bob".getBytes(StandardCharsets.UTF_8));
             String atBob = new String(bobCipher.decrypt(new PreKeySignalMessage(first.serialize())), StandardCharsets.UTF_8);
 
-            CiphertextMessage reply = bobCipher.encrypt("Привет, Алиса".getBytes(StandardCharsets.UTF_8));
+            CiphertextMessage reply = bobCipher.encrypt("Hello, Alice".getBytes(StandardCharsets.UTF_8));
             String atAlice = new String(aliceCipher.decrypt(new SignalMessage(reply.serialize())), StandardCharsets.UTF_8);
 
-            boolean ok = atBob.equals("Привет, Боб") && atAlice.equals("Привет, Алиса");
-            return (ok ? "Signal работает.\n\n" : "Тексты не совпали.\n\n")
-                    + "Боб прочитал: " + atBob + "\n"
-                    + "Алиса прочитала: " + atAlice + "\n\n"
-                    + "Первый конверт: " + first.serialize().length + " байт\n"
-                    + "Обычный конверт: " + reply.serialize().length + " байт";
+            boolean ok = atBob.equals("Hello, Bob") && atAlice.equals("Hello, Alice");
+            return t(ok ? "test.ok" : "test.bad");
         } catch (Throwable e) {
-            return "Ошибка: " + e;
+            return t("test.error", e);
         }
     }
 }

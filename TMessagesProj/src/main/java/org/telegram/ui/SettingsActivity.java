@@ -799,11 +799,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (cloudPassword != null && !cloudPassword.has_password && !org.cryptogram.Duress.isActive()) {
             final boolean unconfirmed = !TextUtils.isEmpty(cloudPassword.email_unconfirmed_pattern);
             items.add(SuggestionCell.Factory.of(
-                "⚠️ Нет облачного пароля",
-                unconfirmed ? "Вы начали его создавать, но не подтвердили почту. Пока это не сделано, в аккаунт можно войти с одним кодом из SMS."
-                    : "Сейчас для входа в аккаунт достаточно перехватить SMS с кодом. Пароль это исправит.",
+                "⚠️ " + org.cryptogram.Lang.t("cloud.title"),
+                unconfirmed ? org.cryptogram.Lang.t("cloud.unconfirmed")
+                    : org.cryptogram.Lang.t("cloud.text"),
                 null, null,
-                unconfirmed ? "Подтвердить почту" : "Задать пароль", v -> {
+                unconfirmed ? org.cryptogram.Lang.t("cloud.confirm") : org.cryptogram.Lang.t("cloud.set"), v -> {
                     if (cloudPassword != null) {
                         presentFragment(new TwoStepVerificationSetupActivity(unconfirmed ? TwoStepVerificationSetupActivity.TYPE_EMAIL_CONFIRM : TwoStepVerificationSetupActivity.TYPE_INTRO, cloudPassword));
                     }

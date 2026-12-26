@@ -887,7 +887,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     if (position == connectionsHeaderRow) {
                         headerCell.setText(getString(R.string.ProxyConnections));
                     } else if (position == helpHeaderRow) {
-                        headerCell.setText("Если прокси не помогают");
+                        headerCell.setText(org.cryptogram.Lang.t("net.helpTitle"));
                     }
                     break;
                 }
@@ -905,7 +905,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     if (position == rotationTimeoutInfoRow) {
                         cell.setText(getString(R.string.ProxyRotationTimeoutInfo));
                     } else if (position == helpInfoRow) {
-                        cell.setText("VPN пускает через другую страну весь телефон, а не только Telegram. Установить его лучше заранее: магазин и сайт тоже могут заблокировать.\n\nByeByeDPI не VPN: он помогает пройти блокировку, но не шифрует трафик и не скрывает ваш IP-адрес. Скачивайте его только с этой страницы, раздел Releases. Возможно, придётся подобрать настройки.");
+                        cell.setText(org.cryptogram.Lang.t("net.helpText"));
                     }
                     break;
                 }

@@ -11253,7 +11253,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (parentFragment != null && parentFragment.getChatMode() == 0 && sendPlainEnabled && !isEditingMessage() && org.cryptogram.Groups.isLocked(currentAccount, parentFragment.getDialogId())) {
             messageEditText.setEnabled(true);
-            messageEditText.setHintText("Зашифрованное сообщение", animated);
+            messageEditText.setHintText(org.cryptogram.Lang.t("msg.encrypted"), animated);
             messageEditText.setHintText2(null, animated);
             updateSendButtonPaid();
             return;

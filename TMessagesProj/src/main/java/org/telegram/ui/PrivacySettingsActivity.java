@@ -536,10 +536,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     ((TextCheckCell) view).setChecked(false);
                 } else {
                     showDialog(new AlertDialog.Builder(getParentActivity())
-                            .setTitle("Включить лайки?")
-                            .setMessage("Лайки не шифруются. Telegram видит каждый: кто поставил, на какое сообщение, какой и когда.\n\n"
-                                    + "Ещё он хранит список ваших частых и недавних реакций. По сути это профиль ваших предпочтений.\n\nТекст сообщений под замком он по-прежнему не увидит.")
-                            .setPositiveButton("Включить", (dialog, which) -> {
+                            .setTitle(org.cryptogram.Lang.t("likes.title"))
+                            .setMessage(org.cryptogram.Lang.t("likes.text"))
+                            .setPositiveButton(org.cryptogram.Lang.t("lock.on"), (dialog, which) -> {
                                 org.cryptogram.Extras.setLockedReactions(true);
                                 ((TextCheckCell) view).setChecked(true);
                             })
@@ -1163,7 +1162,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     textCell.setBetterLayout(true);
                     if (position == memoRow) {
-                        textCell.setText("Что видно снаружи", true);
+                        textCell.setText(org.cryptogram.Lang.t("memo.title"), true);
                     } else if (position == webSessionsRow) {
                         textCell.setText(getString("WebSessionsTitle", R.string.WebSessionsTitle), false);
                     } else if (position == phoneNumberRow) {
@@ -1358,21 +1357,21 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 case 3:
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     if (position == anonymousStarsRow) {
-                        textCheckCell.setTextAndCheck("Отправлять звёзды анонимно", org.cryptogram.Extras.anonymousStars(), true);
+                        textCheckCell.setTextAndCheck(org.cryptogram.Lang.t("set.stars"), org.cryptogram.Extras.anonymousStars(), true);
                     } else if (position == anonymousGiftsRow) {
-                        textCheckCell.setTextAndValueAndCheck("Отправлять подарки анонимно", "Имя скрыто от всех, кроме получателя", org.cryptogram.Extras.anonymousGifts(), true, true);
+                        textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.gifts"), org.cryptogram.Lang.t("set.giftsText"), org.cryptogram.Extras.anonymousGifts(), true, true);
                     } else if (position == notificationTextRow) {
-                        textCheckCell.setTextAndValueAndCheck("Текст в уведомлениях", "Если выключено, видно только, от кого сообщение", org.cryptogram.Extras.notificationText(), true, true);
+                        textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.push"), org.cryptogram.Lang.t("set.pushText"), org.cryptogram.Extras.notificationText(), true, true);
                     } else if (position == lockedReactionsRow) {
-                        textCheckCell.setTextAndValueAndCheck("Лайки в чатах с замком", "Telegram видит каждый лайк", org.cryptogram.Extras.lockedReactions(), true, true);
+                        textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.likes"), org.cryptogram.Lang.t("set.likesText"), org.cryptogram.Extras.lockedReactions(), true, true);
                     } else if (position == confirmLinksRow) {
-                        textCheckCell.setTextAndCheck("Спрашивать перед открытием ссылок", org.cryptogram.Extras.confirmLinks(), true);
+                        textCheckCell.setTextAndCheck(org.cryptogram.Lang.t("set.links"), org.cryptogram.Extras.confirmLinks(), true);
                     } else if (position == showStoriesRow) {
-                        textCheckCell.setTextAndCheck("Показывать истории над чатами", org.cryptogram.Extras.showStories(), true);
+                        textCheckCell.setTextAndCheck(org.cryptogram.Lang.t("set.stories"), org.cryptogram.Extras.showStories(), true);
                     } else if (position == cyberLookRow) {
-                        textCheckCell.setTextAndValueAndCheck("Тема Cryptogram", "Спокойный киберпанк поверх выбранной темы", org.cryptogram.Extras.cyberLook(), true, true);
+                        textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("theme.cryptogram"), org.cryptogram.Lang.t("theme.text"), org.cryptogram.Extras.cyberLook(), true, true);
                     } else if (position == simpleLookRow) {
-                        textCheckCell.setTextAndCheck("Простой вид: без панели и стекла", org.cryptogram.Extras.simpleLook(), true);
+                        textCheckCell.setTextAndCheck(org.cryptogram.Lang.t("set.simple"), org.cryptogram.Extras.simpleLook(), true);
                     } else if (position == secretWebpageRow) {
                         textCheckCell.setTextAndCheck(getString("SecretWebPage", R.string.SecretWebPage), getMessagesController().secretWebpagePreview == 1, false);
                     } else if (position == contactsSyncRow) {
@@ -1458,7 +1457,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         }
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == cryptogramRow) {
-                        textCell2.setTextAndValueAndIcon("Копия и очистка", "", true, R.drawable.msg2_data, true);
+                        textCell2.setTextAndValueAndIcon(org.cryptogram.Lang.t("copy.title"), "", true, R.drawable.msg2_data, true);
                     } else if (position == passcodeRow) {
                         int icon;
                         if (SharedConfig.passcodeHash.length() != 0) {

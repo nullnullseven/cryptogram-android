@@ -1895,7 +1895,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (preview != null) {
                         preview[0] = false;
                     }
-                    return cryptogramHides && (messageObject.isReactionPush || messageObject.isStoryReactionPush) ? "Новая реакция" : LocaleController.getString(R.string.Message);
+                    return cryptogramHides && (messageObject.isReactionPush || messageObject.isStoryReactionPush) ? org.cryptogram.Lang.t("push.reaction") : LocaleController.getString(R.string.Message);
                 }
             } else if (chat_id != 0) {
                 if (messageObject.messageOwner.peer_id.channel_id == 0 || messageObject.isSupergroup()) {
@@ -1908,7 +1908,7 @@ public class NotificationsController extends BaseController implements Notificat
                         preview[0] = false;
                     }
                     if (cryptogramHides && messageObject.isReactionPush) {
-                        return "Новая реакция"; // Telegram quotes the message in it
+                        return org.cryptogram.Lang.t("push.reaction"); // Telegram quotes the message in it
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);
@@ -2600,7 +2600,7 @@ public class NotificationsController extends BaseController implements Notificat
                         preview[0] = false;
                     }
                     if (cryptogramHides && (messageObject.isReactionPush || messageObject.isStoryReactionPush)) {
-                        return "Новая реакция";
+                        return org.cryptogram.Lang.t("push.reaction");
                     }
                     return LocaleController.formatString(R.string.NotificationMessageNoText, messageObject.localName);
                 }
@@ -2610,7 +2610,7 @@ public class NotificationsController extends BaseController implements Notificat
                         preview[0] = false;
                     }
                     if (cryptogramHides && messageObject.isReactionPush) {
-                        return "Новая реакция"; // Telegram quotes the message in it
+                        return org.cryptogram.Lang.t("push.reaction"); // Telegram quotes the message in it
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);

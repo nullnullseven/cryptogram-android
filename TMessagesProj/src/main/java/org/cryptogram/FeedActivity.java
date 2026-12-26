@@ -1,5 +1,6 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -200,7 +201,7 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "Лента каналов";
+        return t("feed.title");
     }
 
     // ---- the place in the feed ----
@@ -296,7 +297,7 @@ public class FeedActivity extends UniversalFragment {
         }
         final boolean visible = listView.layoutManager.findFirstVisibleItemPosition() >= TOP_ITEMS;
         if (visible) {
-            final String text = newer > 0 ? "↑ Новых: " + newer : "↑ Наверх";
+            final String text = newer > 0 ? "↑ " + t("feed.new", newer) : "↑ " + t("feed.top");
             if (!text.contentEquals(topButton.getText())) {
                 topButton.setText(text);
             }
@@ -361,7 +362,7 @@ public class FeedActivity extends UniversalFragment {
                 return;
             }
             failed += running + queue.size();
-            reason = "долго нет ответа";
+            reason = t("feed.noAnswer");
             finish();
         }, delay);
     }
@@ -470,7 +471,7 @@ public class FeedActivity extends UniversalFragment {
                     waiting.remove(dialogId);
                 } else {
                     failed++;
-                    reason = error != null && error.text != null ? error.text : "ответ не разобран";
+                    reason = error != null && error.text != null ? error.text : t("feed.badAnswer");
                     if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT")) {
                         failed += queue.size();
                         queue.clear();
@@ -654,16 +655,16 @@ public class FeedActivity extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         final boolean loading = this.loading && !quiet;
-        items.add(UItem.asButton(REFRESH, loading ? "Загружаю…" : "Обновить"));
-        items.add(UItem.asButton(CHANNELS, "Выбрать каналы", hidden.isEmpty() ? "все" : "убрано: " + hidden.size()));
-        String note = "Посты ваших каналов за два дня. Нажмите на пост, чтобы открыть его в канале. Долгое нажатие убирает канал из ленты.";
+        items.add(UItem.asButton(REFRESH, loading ? t("feed.loading") : t("feed.refresh")));
+        items.add(UItem.asButton(CHANNELS, t("feed.choose"), hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
+        String note = t("feed.note");
         if (!loading) {
-            note += "\n\nНайдено каналов: " + subscribed + ", новые посты есть в: " + fresh + ".";
+            note += "\n\n" + t("feed.found", subscribed, fresh);
         }
         if (!loading && failed > 0) {
-            note = "Не ответили каналы: " + failed + " (" + reason + "). Попробуйте обновить чуть позже.\n\n" + note;
+            note = t("feed.failed", failed, reason) + "\n\n" + note;
         } else if (!loading && posts.isEmpty()) {
-            note = "Новых постов нет.\n\n" + note;
+            note = t("feed.empty") + "\n\n" + note;
         }
         items.add(UItem.asShadow(note));
         for (Post post : posts) {
@@ -706,7 +707,7 @@ public class FeedActivity extends UniversalFragment {
             return false;
         }
         final long dialogId = ((Post) item.object).dialogId();
-        ItemOptions.makeOptions(this, view).add(R.drawable.msg_cancel, "Убрать канал из ленты", () -> hide(dialogId)).show();
+        ItemOptions.makeOptions(this, view).add(R.drawable.msg_cancel, t("feed.remove"), () -> hide(dialogId)).show();
         return true;
     }
 
@@ -721,7 +722,7 @@ public class FeedActivity extends UniversalFragment {
         update();
         final int position = next == null ? 0 : positionOf(next);
         listView.layoutManager.scrollToPositionWithOffset(Math.max(0, position), 0);
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Канал убран из ленты. Вернуть: «Выбрать каналы» вверху").show();
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("feed.removedToast")).show();
     }
 
     /** Which channels are in the feed. The subscriptions themselves are not touched. */
@@ -750,15 +751,15 @@ public class FeedActivity extends UniversalFragment {
 
         @Override
         protected CharSequence getTitle() {
-            return "Каналы в ленте";
+            return t("feed.channels");
         }
 
         @Override
         protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             if (!hidden.isEmpty()) {
-                items.add(UItem.asButton(ALL, "Показывать все").accent());
+                items.add(UItem.asButton(ALL, t("feed.showAll")).accent());
             }
-            items.add(UItem.asShadow("Выключенные каналы не попадут в ленту. Подписка на них останется."));
+            items.add(UItem.asShadow(t("feed.channelsNote")));
             for (int i = 0; i < channels.size(); i++) {
                 final TLRPC.Chat chat = getMessagesController().getChat(-channels.get(i).id);
                 items.add(UItem.asCheck(FIRST + i, chat == null ? "" : chat.title).setChecked(!hidden.contains(String.valueOf(channels.get(i).id))));
@@ -835,7 +836,7 @@ public class FeedActivity extends UniversalFragment {
             addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
             more = textView(16);
             more.setTypeface(AndroidUtilities.bold());
-            more.setText("Читать дальше");
+            more.setText(t("feed.more"));
             more.setPadding(0, dp(10), 0, dp(6));
             addView(more, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -860,7 +861,7 @@ public class FeedActivity extends UniversalFragment {
             final boolean closed = post.isClosed(), spoiler = post.hasSpoiler();
             final boolean shown = setPicture(message, closed || spoiler);
             frame.setVisibility(shown ? VISIBLE : GONE);
-            final String kind = message.isGif() ? "GIF" : message.isVideo() ? "▶\uFE0E Видео " + AndroidUtilities.formatShortDuration((int) message.getDuration()) : null;
+            final String kind = message.isGif() ? "GIF" : message.isVideo() ? "▶\uFE0E " + LocaleController.getString(R.string.AttachVideo) + " " + AndroidUtilities.formatShortDuration((int) message.getDuration()) : null;
             badge.setVisibility(kind == null ? GONE : VISIBLE);
             badge.setText(kind);
             if (!shown) {
@@ -870,16 +871,16 @@ public class FeedActivity extends UniversalFragment {
             final boolean media = !(MessageObject.getMedia(message.messageOwner) == null || MessageObject.getMedia(message.messageOwner) instanceof TLRPC.TL_messageMediaEmpty || message.isWebpage());
             String what = null;
             if (closed) {
-                what = "Скрыто Telegram, откройте пост";
+                what = t("feed.byTelegram");
             } else if (spoiler) {
-                what = shown ? "Скрыто автором, нажмите на картинку" : "Скрыто автором, откройте пост";
+                what = shown ? t("feed.byAuthorTap") : t("feed.byAuthor");
             } else if (post.count > 1) {
-                what = "Альбом: " + post.count;
+                what = t("feed.album", post.count);
             } else if (kind != null) {
                 what = shown ? null : kind; // it is on the picture
             } else if ((media || TextUtils.isEmpty(post.text)) && !shown && message.messageText != null) {
                 // what it is, without the text: that is below
-                what = TextUtils.isEmpty(post.text) ? message.messageText.toString() : "Вложение";
+                what = TextUtils.isEmpty(post.text) ? message.messageText.toString() : t("feed.attachment");
             }
             label.setVisibility(what == null ? GONE : VISIBLE);
             label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));

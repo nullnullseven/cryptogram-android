@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -188,7 +190,7 @@ final class Backups {
                 FileLog.e(e);
             }
             Backup.Secret result = secret;
-            AndroidUtilities.runOnUIThread(() -> callback.done(result, result == null ? "На телефоне не хватило памяти. Закройте другие приложения и попробуйте снова." : null));
+            AndroidUtilities.runOnUIThread(() -> callback.done(result, result == null ? t("err.memory") : null));
         });
     }
 
@@ -201,7 +203,7 @@ final class Backups {
                 FileLog.e(e);
             }
             Boolean result = ok;
-            AndroidUtilities.runOnUIThread(() -> callback.done(result, result == null ? "На телефоне не хватило памяти. Закройте другие приложения и попробуйте снова." : null));
+            AndroidUtilities.runOnUIThread(() -> callback.done(result, result == null ? t("err.memory") : null));
         });
     }
 
@@ -279,7 +281,7 @@ final class Backups {
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = "Не удалось сделать копию. Возможно, на телефоне мало места.";
+                error = t("err.copy");
                 if (copy.file != null) {
                     copy.file.delete();
                 }
@@ -329,11 +331,11 @@ final class Backups {
      */
     static void save(int account, boolean wipe, Done<Copy> callback) {
         if (!phoneAvailable()) {
-            callback.done(null, "На этой версии Android нажмите «Сохранить в другое место».");
+            callback.done(null, t("err.android"));
             return;
         }
         if (isSending(account)) {
-            callback.done(null, "Предыдущая копия ещё не готова.");
+            callback.done(null, t("err.previous"));
             return;
         }
         sending.put(account, System.currentTimeMillis());
@@ -349,7 +351,7 @@ final class Backups {
                     sending.remove(account);
                     if (!ok) {
                         copy.file.delete();
-                        callback.done(null, "Не удалось записать файл в «Загрузки». Возможно, на телефоне мало места.");
+                        callback.done(null, t("err.downloads"));
                         return;
                     }
                     accepted(account, copy, wipe, callback);
@@ -523,7 +525,7 @@ final class Backups {
                 crypto.compact();
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = "Копия сделана, но не все тексты удалось удалить с телефона.";
+                error = t("err.notAllDeleted");
             }
             Groups.forgetShown();
             String problem = error;
@@ -597,7 +599,7 @@ final class Backups {
         req.limit = 100;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TLRPC.messages_Messages)) {
-                callback.done(null, "Не удалось открыть «Избранное». Проверьте связь.");
+                callback.done(null, t("err.saved"));
                 return;
             }
             ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
@@ -623,7 +625,7 @@ final class Backups {
     static void restoreFromSaved(int account, Backup.Keyring keys, Done<Restored> callback) {
         list(account, (messages, error) -> {
             if (error != null || messages.isEmpty()) {
-                callback.done(null, error != null ? error : "В «Избранном» нет резервных копий Cryptogram.");
+                callback.done(null, error != null ? error : t("err.noCopies"));
                 return;
             }
             nextFile(account, keys, messages, 0, new HashSet<>(), new Restored(), null, callback);
@@ -635,7 +637,7 @@ final class Backups {
             if (sum.files > 0) {
                 finishRestore(account, keys, sum, callback);
             } else {
-                callback.done(sum.otherCode > 0 ? sum : null, sum.otherCode > 0 ? "Пароль или код не подходит." : lastError);
+                callback.done(sum.otherCode > 0 ? sum : null, sum.otherCode > 0 ? t("err.secret") : lastError);
             }
             return;
         }
@@ -648,7 +650,7 @@ final class Backups {
         download(account, message, file -> {
             if (file == null) {
                 sum.failed++;
-                nextFile(account, keys, messages, index + 1, ready, sum, "Не удалось скачать копию. Проверьте связь.", callback);
+                nextFile(account, keys, messages, index + 1, ready, sum, t("err.download"), callback);
                 return;
             }
             read(account, keys, () -> new FileInputStream(file), (one, error) -> {
@@ -694,7 +696,7 @@ final class Backups {
             if (sum.files > 0) {
                 finishRestore(account, keys, sum, callback);
             } else {
-                callback.done(sum.otherCode > 0 ? sum : null, lastError == null ? "Файлы не найдены." : sum.otherCode > 0 ? "Пароль или код не подходит." : lastError);
+                callback.done(sum.otherCode > 0 ? sum : null, lastError == null ? t("err.noFiles") : sum.otherCode > 0 ? t("err.secret") : lastError);
             }
             return;
         }
@@ -751,14 +753,14 @@ final class Backups {
                 result.otherCode = 1;
                 result.needPassword = e.password;
                 result.needCode = !e.password;
-                error = "Пароль или код не подходит.";
+                error = t("err.secret");
             } catch (IllegalArgumentException e) {
-                error = "Эта копия сделана в другом аккаунте Telegram.";
+                error = t("err.account");
             } catch (GeneralSecurityException e) {
-                error = "Файл копии повреждён.";
+                error = t("err.damaged");
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = "Файл не читается или это не копия Cryptogram.";
+                error = t("err.notCopy");
             }
             String problem = error;
             AndroidUtilities.runOnUIThread(() -> callback.done(problem == null || result.otherCode > 0 ? result : null, problem));
@@ -780,7 +782,7 @@ final class Backups {
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = "Не удалось сохранить настройки копии.";
+                error = t("err.settings");
             }
             Groups.forgetShown();
             String problem = error;

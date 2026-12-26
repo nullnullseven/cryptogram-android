@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -79,9 +81,9 @@ public final class ConnectionHelp {
         }
         nextTime = SystemClock.elapsedRealtime() + PAUSE;
         shown = BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error,
-                trouble == 2 ? "Прокси не отвечает" : "Нет связи с Telegram",
-                trouble == 2 ? "Попробуйте другой" : "Возможно, он заблокирован",
-                "Прокси", () -> {
+                trouble == 2 ? t("net.proxyDead") : t("net.none"),
+                trouble == 2 ? t("net.another") : t("net.blocked"),
+                t("net.proxy"), () -> {
                     final BaseFragment last = LaunchActivity.getSafeLastFragment();
                     if (last != null) {
                         last.presentFragment(new ProxyListActivity());

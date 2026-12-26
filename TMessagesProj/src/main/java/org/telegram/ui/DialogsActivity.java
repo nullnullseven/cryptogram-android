@@ -13644,7 +13644,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         if (!org.cryptogram.Duress.isActive()) {
             final boolean cyber = org.cryptogram.Extras.cyberLook();
-            io.add(R.drawable.msg_theme, cyber ? "Обычная тема" : "Тема Cryptogram", () -> {
+            io.add(R.drawable.msg_theme, cyber ? org.cryptogram.Lang.t("theme.usual") : org.cryptogram.Lang.t("theme.cryptogram"), () -> {
                 if (!switchingTheme) {
                     org.cryptogram.Cyber.switchTo(!cyber, getParentLayout());
                 }
@@ -13658,7 +13658,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             presentFragment(new CallLogActivity());
         });
         if (!org.cryptogram.Duress.isActive()) {
-            io.add(R.drawable.msg_channel, "Лента каналов", () -> presentFragment(new org.cryptogram.FeedActivity()));
+            io.add(R.drawable.msg_channel, org.cryptogram.Lang.t("feed.title"), () -> presentFragment(new org.cryptogram.FeedActivity()));
         }
         io.addGap();
         io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {

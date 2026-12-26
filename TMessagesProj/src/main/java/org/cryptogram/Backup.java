@@ -172,34 +172,34 @@ final class Backup {
         String password = cleanPassword(typed);
         int length = password.codePointCount(0, password.length());
         if (length < 8) {
-            return "Нужно не меньше 8 символов.";
+            return "weak.short";
         }
         if (length > 200) {
-            return "Слишком длинный пароль.";
+            return "weak.long";
         }
         String rest = password.toLowerCase(java.util.Locale.ROOT);
         for (String common : COMMON) {
             rest = rest.replace(common, "");
         }
         if (rest.length() < password.length() && rest.trim().length() < 8) {
-            return "Такие пароли подбирают первыми: в нём слишком известное сочетание.";
+            return "weak.common";
         }
         if (password.toLowerCase(java.util.Locale.ROOT).codePoints().distinct().count() < 5) {
-            return "Слишком много одинаковых символов.";
+            return "weak.same";
         }
         if (password.matches("[\\d\\p{Punct} ]+")) {
-            return length >= 16 ? null : "Одни цифры подобрать легко: добавьте слова.";
+            return length >= 16 ? null : "weak.digits";
         }
         int words = password.split(" ").length;
         if (words >= 3 && length >= 14) {
             return null;
         }
         if (password.matches("[\\p{L} ]+[\\d\\p{Punct} ]*")) {
-            return length >= 16 ? null : "Слово или имя с цифрами подобрать легко. Возьмите фразу из 4–5 несвязанных слов.";
+            return length >= 16 ? null : "weak.word";
         }
         int kinds = (password.matches(".*\\p{Ll}.*") ? 1 : 0) + (password.matches(".*\\p{Lu}.*") ? 1 : 0) + (password.matches(".*\\d.*") ? 1 : 0)
                 + (password.matches(".*[^\\p{L}\\d].*") ? 1 : 0);
-        return length >= (kinds >= 3 ? 8 : kinds == 2 ? 11 : 16) ? null : "Пароль простоват: сделайте его длиннее или возьмите фразу из 4–5 слов.";
+        return length >= (kinds >= 3 ? 8 : kinds == 2 ? 11 : 16) ? null : "weak.simple";
     }
 
     interface Sink {

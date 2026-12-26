@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -39,7 +41,7 @@ final class Reposts {
             String lastLabel = null;
             for (MessageObject m : messages) {
                 if (m == null || m.messageOwner == null) {
-                    throw new Refused("сообщение не найдено");
+                    throw new Refused(t("repost.missing"));
                 }
                 boolean ownNote = Groups.isSafe(account, peer) && Groups.isSafe(account, m.getDialogId()) && m.messageOwner.fwd_from == null;
                 String label = hideSender || ownNote ? null : source(account, m);
@@ -50,17 +52,17 @@ final class Reposts {
                 add(account, list, m, peer, sameAlbum ? null : label, hideCaption, notify, topic);
             }
         } catch (Refused e) {
-            Groups.toast("Репост не отправлен: " + e.getMessage());
+            Groups.toast(t("repost.failed", e.getMessage()));
             return;
         } catch (Throwable e) {
             FileLog.e(e);
-            Groups.toast("Репост не отправлен: не удалось прочитать сообщение");
+            Groups.toast(t("repost.failed", t("repost.unreadable")));
             return;
         }
         for (SendMessagesHelper.SendMessageParams p : list) {
             p.payStars = payStars;
             if (p.photo != null || p.document != null) {
-                Groups.toast("Готовлю и шифрую репост, он появится в чате чуть позже");
+                Groups.toast(t("repost.wait"));
                 break;
             }
         }
@@ -71,7 +73,7 @@ final class Reposts {
     private static void next(int account, List<SendMessagesHelper.SendMessageParams> list, int index, int failed, String lastError) {
         if (index >= list.size()) {
             if (failed > 0) {
-                Groups.toast("Не удалось переслать вложений: " + failed + ". " + lastError);
+                Groups.toast(t("repost.files", failed, lastError));
             }
             return;
         }
@@ -93,16 +95,16 @@ final class Reposts {
                             boolean hideCaption, boolean notify, MessageObject topic) throws Refused {
         TLRPC.Message message = m.messageOwner;
         if (!m.canForwardMessage() || MessagesController.getInstance(account).isPeerNoForwards(m.getDialogId())) {
-            throw new Refused("автор запретил пересылку");
+            throw new Refused(t("repost.forbidden"));
         }
         if (message.action != null || m.getId() <= 0) {
-            throw new Refused("это служебное или ещё не отправленное сообщение");
+            throw new Refused(t("repost.service"));
         }
         String text;
         if (Groups.isOurs(message)) {
             text = Groups.openedText(account, message);
             if (text == null) {
-                throw new Refused("зашифрованное сообщение сначала нужно открыть (закройте замок в том чате)");
+                throw new Refused(t("repost.closed"));
             }
             if (text.startsWith(MARK)) {
                 label = null; // already names the first source
@@ -116,13 +118,13 @@ final class Reposts {
         boolean photo = media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo;
         boolean document = media instanceof TLRPC.TL_messageMediaDocument && media.document instanceof TLRPC.TL_document;
         if (message.rich_message != null || !plain && !photo && !document || plain && text.trim().isEmpty()) {
-            throw new Refused("такой вид сообщений (опрос, место, контакт, история, статья и подобные) зашифровать нельзя");
+            throw new Refused(t("repost.kind"));
         }
         if (!plain && (media.ttl_seconds != 0 || m.isVoiceOnce() || m.isRoundOnce())) {
-            throw new Refused("одноразовое сообщение пересылать нельзя");
+            throw new Refused(t("repost.once"));
         }
         if (document && media.document.size > FileCrypto.MAX_SIZE) {
-            throw new Refused("файл больше 1,9 ГБ");
+            throw new Refused(t("repost.size"));
         }
         if (plain) {
             list.add(text(label == null ? text : label + "\n" + text, peer, notify, topic));
@@ -182,7 +184,7 @@ final class Reposts {
         if (name.codePointCount(0, name.length()) > MAX_NAME) {
             name = name.substring(0, name.offsetByCodePoints(0, MAX_NAME)) + "…";
         }
-        return MARK + (name.isEmpty() ? "Репост" : name);
+        return MARK + (name.isEmpty() ? t("repost.name") : name);
     }
 
     /** Only the letters are encrypted, so an address hidden behind a word is written out, otherwise it would be lost. */

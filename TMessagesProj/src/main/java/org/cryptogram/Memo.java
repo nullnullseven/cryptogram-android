@@ -1,5 +1,6 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -39,7 +40,7 @@ public class Memo extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "Что видно снаружи";
+        return t("memo.title");
     }
 
     private void section(ArrayList<UItem> items, String title, String text) {
@@ -56,48 +57,31 @@ public class Memo extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        section(items, "Обычные чаты, группы и каналы",
-                "Они хранятся на серверах Telegram. Telegram шифрует только транспортный уровень облачных чатов, но на сервере расшифровывает сообщения (сервер хранит ключи всех облачных чатов) и видит их открытым текстом. "
-                + "По его же правилам сообщения могут проверяться автоматически, чтобы ловить спам.");
-        section(items, "Чаты с замком",
-                "Текст и файлы, отправленные с включённым замком, шифруются на вашем телефоне. Ключи есть только у участников, Telegram видит шифротекст.");
-        section(items, "Чего замок не скрывает",
-                "• с кем, когда и как часто вы переписываетесь;\n"
-                + "• размер сообщений и файлов;\n"
-                + "• реакции, название и участников группы;\n"
-                + "• ваш номер телефона, IP-адрес и устройство.\n\n"
-                + "Незнакомому собеседнику Telegram может сам показать страну вашего номера, месяц регистрации и общие группы.\n\n"
-                + "По правилам Telegram IP-адрес и данные об устройствах могут храниться до 12 месяцев, а номер телефона и IP-адрес могут быть переданы властям по решению суда.");
-        section(items, "Удалённые сообщения",
-                "Telegram обещает стирать то, что удалено у всех, но проверить это снаружи нельзя: код его сервера закрыт. Сообщения могут быть помечены удалёнными и просто пропасть из интерфейса клиентов. "
-                + "Надёжнее считать, что отправленное без замка может остаться на сервере даже после удаления в приложении.");
-        section(items, "Самописный протокол",
-                "Telegram использует собственный протокол MTProto. Некоторые специалисты по криптографии называют его странным и нестандартным. "
-                + "В первой версии протокола была обнаружена серьёзная ошибка: сервер мог незаметно расшифровать переписку секретного чата, и сверка ключей этого не показывала. "
-                + "Её давно исправили. Доказательств умысла нет, но этот случай показывает, почему шифрование лучше не изобретать самому, а брать то, что годами проверяли независимые специалисты.\n\n"
-                + "Поэтому зашифрованный чат в Cryptogram построен на открытой библиотеке Signal.");
-        section(items, "Что видит провайдер или владелец Wi-Fi",
-                "Сообщений он не видит. Но в трафике Telegram есть номер ключа, и по нему можно узнать ваш телефон, даже если вы перешли в другую сеть. "
-                + "Это особенность самого Telegram, приложение её не исправит.");
-        section(items, "Что помогает",
-                "• Для личных сообщений включайте замок и сверяйте код с собеседником.\n"
-                + "• Поставьте облачный пароль: без него в аккаунт можно войти по одному коду из СМС.\n"
-                + "• Не переходите по подозрительным ссылкам, даже если их прислал знакомый: так можно потерять аккаунт и данные на телефоне. "
-                + "Не вводите код входа и облачный пароль на незнакомых сайтах.\n"
-                + "• Держите включённым надёжный VPN. Он скроет номер ключа от провайдера, но не от самого VPN-сервиса.\n"
-                + "• Берегите телефон: на нём переписка уже расшифрована.");
+        section(items, t("memo.usual"),
+                t("memo.usualText"));
+        section(items, t("memo.lock"),
+                t("memo.lockText"));
+        section(items, t("memo.not"),
+                t("memo.notText"));
+        section(items, t("memo.deleted"),
+                t("memo.deletedText"));
+        section(items, t("memo.protocol"),
+                t("memo.protocolText"));
+        section(items, t("memo.provider"),
+                t("memo.providerText"));
+        section(items, t("memo.helps"),
+                t("memo.helpsText"));
 
-        items.add(UItem.asHeader("Подробнее"));
-        items.add(UItem.asButton(POLICY, "Правила Telegram о данных", "англ."));
-        items.add(UItem.asButton(SERVER, "Что может хранить сервер", russian() ? "рус." : "англ."));
-        items.add(UItem.asButton(GREEN, "Криптограф Мэтью Грин о Telegram", "англ."));
-        items.add(UItem.asButton(ATTACKS, "Слабые места, найденные в 2021", "англ."));
-        items.add(UItem.asButton(OLD_BUG, "Старая ошибка в секретных чатах", "англ."));
-        items.add(UItem.asButton(SYMBOLIC, "Слежка по трафику: Symbolic", "англ."));
-        items.add(UItem.asButton(RYS, "Слежка по трафику: rys.io", "англ."));
-        items.add(UItem.asButton(WHONIX, "Whonix: недостатки Telegram", "англ."));
-        items.add(UItem.asShadow("«Что может хранить сервер» — опыт с независимым сервером gramsrv, который повторяет Telegram. "
-                + "Он показывает, что сервер способен видеть и хранить, но не доказывает, что настоящий сервер Telegram делает так же."));
+        items.add(UItem.asHeader(t("memo.more")));
+        items.add(UItem.asButton(POLICY, t("memo.policy"), t("memo.english")));
+        items.add(UItem.asButton(SERVER, t("memo.server"), russian() ? t("memo.russian") : t("memo.english")));
+        items.add(UItem.asButton(GREEN, t("memo.green"), t("memo.english")));
+        items.add(UItem.asButton(ATTACKS, t("memo.attacks"), t("memo.english")));
+        items.add(UItem.asButton(OLD_BUG, t("memo.oldBug"), t("memo.english")));
+        items.add(UItem.asButton(SYMBOLIC, t("memo.traffic", "Symbolic"), t("memo.english")));
+        items.add(UItem.asButton(RYS, t("memo.traffic", "rys.io"), t("memo.english")));
+        items.add(UItem.asButton(WHONIX, t("memo.whonix"), t("memo.english")));
+        items.add(UItem.asShadow(t("memo.serverNote")));
     }
 
     private static boolean russian() {

@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
@@ -529,7 +531,7 @@ public final class Media {
         FileCrypto.Info info = describe(p);
         if (p.videoEditedInfo != null && p.videoEditedInfo.needConvert()) {
             if (TextUtils.isEmpty(p.path)) {
-                callback.done(null, "Не удалось подготовить видео.");
+                callback.done(null, t("media.video"));
                 return;
             }
             new Converter(account, p.path, p.videoEditedInfo, file -> seal(info, file, true, callback)).start();
@@ -557,7 +559,7 @@ public final class Media {
             new Download(account, FileLoader.getAttachFileName(source), file -> seal(info, file, false, callback))
                     .start(() -> loader.loadFile(ImageLocation.getForPhoto((TLRPC.PhotoSize) source, p.photo), p.parentObject, "jpg", FileLoader.PRIORITY_HIGH, 0));
         } else {
-            callback.done(null, "Файл не найден на телефоне.");
+            callback.done(null, t("media.notFound"));
         }
     }
 
@@ -612,7 +614,7 @@ public final class Media {
 
     private static void seal(FileCrypto.Info info, File source, boolean deleteSource, ReadyCallback callback) {
         if (source == null) {
-            callback.done(null, "Не удалось подготовить файл.");
+            callback.done(null, t("media.file"));
             return;
         }
         queue.postRunnable(() -> {
@@ -664,10 +666,10 @@ public final class Media {
                 ready.info = info;
                 ready.sealed = sealed;
             } catch (IllegalArgumentException e) {
-                error = "Файл пустой или больше 1,9 ГБ.";
+                error = t("media.size");
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = "Не удалось зашифровать файл. Возможно, на телефоне мало места.";
+                error = t("media.encrypt");
                 if (sealed != null) {
                     sealed.delete();
                 }

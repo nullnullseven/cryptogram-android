@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.app.Activity;
 import android.content.SharedPreferences;
 
@@ -255,7 +257,7 @@ public final class Extras {
             prefs().edit().putBoolean("phone_hidden_" + userId, true).apply();
             hidingPhone.remove(userId);
             if (tell) {
-                BulletinFactory.global().createSimpleBulletin(R.raw.contact_check, "Номер телефона скрыт от всех", "Изменить можно в настройках конфиденциальности").show();
+                BulletinFactory.global().createSimpleBulletin(R.raw.contact_check, t("phone.hidden"), t("phone.hiddenText")).show();
             }
         });
     }

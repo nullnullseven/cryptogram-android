@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.app.Activity;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -45,8 +47,6 @@ public final class Groups {
     public static final int MAX_MEMBERS = 200;
 
     private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMS][0-9A-Za-z]{12,}");
-    private static final String WIPED_TEXT = "🔒 Не открывается: текст убран с этого телефона (его вернёт резервная копия) или написан до вашего подключения";
-    private static final String HIDDEN_TEXT = "🔒 Зашифрованное сообщение";
 
     private static final ConcurrentHashMap<Long, GroupCrypto> cryptos = new ConcurrentHashMap<>();
     private static final DispatchQueue queue = new DispatchQueue("cryptogram");
@@ -371,13 +371,13 @@ public final class Groups {
             GroupCrypto crypto = crypto(account);
             String id = digest(text);
             if (crypto != null && crypto.flag("blocked/" + id)) {
-                return "⛔ У " + name + " другой ключ, хотя прежний был сверен. Шифрование для этого человека остановлено: сверьте код через замок";
+                return "⛔ " + t("msg.blocked", name);
             } else if (crypto != null && crypto.flag("changed/" + id)) {
-                return "⚠️ " + name + ": новый ключ шифрования (другой телефон или переустановка)";
+                return "⚠️ " + t("msg.newKey", name);
             } else if (type == 'H') {
-                return "🔑 " + name + ": подключение к шифрованию";
+                return "🔑 " + t("msg.joined", name);
             }
-            return "Обновлены ключи шифрования";
+            return t("msg.keys");
         }
         // messages of other chats forwarded to "Saved Messages" were always shown there
         boolean open = isLocked(account, dialogId) || type == 'M' && isSafe(account, dialogId);
@@ -388,16 +388,16 @@ public final class Groups {
             if (message instanceof Media.Shown) {
                 return null; // Telegram itself writes "Photo", "Voice message" and so on
             }
-            return "🔒 Зашифрованный файл";
+            return "🔒 " + t("msg.file");
         }
         if (result != null) {
             return result.text;
         }
         if (type == 'S') {
-            return isSafe(account, dialogId) ? "🔒 Нет ключа от сейфа: его вернёт резервная копия" : "🔒 Запись из чужого сейфа";
+            return isSafe(account, dialogId) ? "🔒 " + t("msg.noSafeKey") : "🔒 " + t("msg.otherSafe");
         }
         GroupCrypto crypto = crypto(account);
-        return crypto != null && crypto.flag("wiped") ? WIPED_TEXT : "🔒 Нет ключа к этому сообщению";
+        return crypto != null && crypto.flag("wiped") ? "🔒 " + t("msg.wiped") : "🔒 " + t("msg.noKey");
     }
 
     /** The text under a file, for the places that do not use show(). */
@@ -429,7 +429,7 @@ public final class Groups {
 
     private static String senderName(int account, TLRPC.Message message) {
         TLRPC.User user = MessagesController.getInstance(account).getUser(senderOf(account, message));
-        return user == null ? "Участник" : UserObject.getUserName(user);
+        return user == null ? t("msg.member") : UserObject.getUserName(user);
     }
 
     /** Feeds a message to the protocol. Returns the text or an explanation; null if there is no key. */
@@ -447,7 +447,7 @@ public final class Groups {
         }
         GroupCrypto crypto = crypto(account);
         if (crypto == null) {
-            return new Opened("🔒 Хранилище ключей недоступно", null, false);
+            return new Opened("🔒 " + t("msg.noStore"), null, false);
         }
         GroupCrypto.Result result = crypto.receive(dialogId, from, message.id, forwarded, text, now(account));
         String answer = null;
@@ -460,7 +460,7 @@ public final class Groups {
                 if (result.file != null) {
                     file = FileCrypto.Info.decode(result.file);
                     ok = file != null;
-                    answer = file == null ? "🔒 Непонятное вложение: возможно, нужна новая версия Cryptogram" : file.caption;
+                    answer = file == null ? "🔒 " + t("msg.unknown") : file.caption;
                 }
                 break;
             case HELLO_CHANGED:
@@ -470,9 +470,9 @@ public final class Groups {
                 crypto.setFlag("blocked/" + digest(text), true);
                 break;
             case REJECTED:
-                answer = type == 'S' ? "🔒 Не открывается: запись повреждена" : type == 'M' ? crypto.flag("wiped")
-                        ? WIPED_TEXT
-                        : "🔒 Не открывается: написано до вашего подключения, повторено или повреждено" : "";
+                answer = type == 'S' ? "🔒 " + t("msg.damaged") : type == 'M' ? crypto.flag("wiped")
+                        ? "🔒 " + t("msg.wiped")
+                        : "🔒 " + t("msg.rejected") : "";
                 break;
             case NO_KEY:
                 if (!forwarded && crypto.isJoined(dialogId)) {
@@ -518,7 +518,7 @@ public final class Groups {
 
     /** Notifications made by Telegram's push server contain the raw letters. */
     public static String cleanPush(String text) {
-        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isActive() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : HIDDEN_TEXT);
+        return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isActive() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : "🔒 " + t("msg.encrypted"));
     }
 
     /** Key handouts must not ring. */
@@ -687,7 +687,7 @@ public final class Groups {
         }
         AndroidUtilities.runOnUIThread(() -> {
             if (p.videoEditedInfo != null && p.videoEditedInfo.needConvert()) {
-                toast("Готовлю и шифрую видео, оно появится в чате чуть позже");
+                toast(t("send.video"));
             }
             Media.prepare(account, p, (ready, error) -> {
                 if (error != null) {
@@ -708,7 +708,7 @@ public final class Groups {
                 for (MessageObject m : messages) {
                     if (m != null && m.messageOwner != null && GroupCrypto.isSafe(m.messageOwner.message)) {
                         // Telegram would copy the letters and digits, and nobody else has the key to them
-                        toast("Из сейфа можно переслать только в чат с замком");
+                        toast(t("send.fromSafe"));
                         return true;
                     }
                 }
@@ -753,7 +753,7 @@ public final class Groups {
         if (!isLocked(account, dialogId)) {
             return false;
         }
-        toast("Замок закрыт: ИИ-редактор недоступен, он отправляет текст на сервер Telegram");
+        toast(t("send.noEditor"));
         return true;
     }
 
@@ -777,12 +777,12 @@ public final class Groups {
         if (!encryptedChatOpen()) {
             return false;
         }
-        toast("Замок закрыт: перевод и ИИ недоступны, они отправляют текст на сервер Telegram");
+        toast(t("send.noTranslate"));
         return true;
     }
 
     private static void refuse() {
-        toast("Замок закрыт: это нельзя отправить зашифрованным");
+        toast(t("send.impossible"));
     }
 
     static void toast(String text) {
@@ -804,7 +804,7 @@ public final class Groups {
         final SendMessagesHelper.SendMessageParams p;
         final Media.Ready file;
         Outgoing(SendMessagesHelper.SendMessageParams p, Media.Ready file) { this.p = p; this.file = file; }
-        String text() { return file == null ? p.message : TextUtils.isEmpty(p.caption) ? "[файл]" : "[файл] " + p.caption; }
+        String text() { return file == null ? p.message : TextUtils.isEmpty(p.caption) ? t("send.file") : t("send.file") + " " + p.caption; }
     }
 
     static void encryptAndSend(int account, Outgoing item) {
@@ -875,7 +875,7 @@ public final class Groups {
                     }
                     list.remove(0);
                     if (parts.isEmpty()) {
-                        notSent("Не удалось зашифровать", item.text());
+                        notSent(t("send.notEncrypted"), item.text());
                     }
                     for (int i = 0; i < parts.size(); i++) {
                         if (i == 0 && item.file != null) {
@@ -907,22 +907,22 @@ public final class Groups {
     private static void notSent(String error, String text) {
         org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getLastFragment();
         if (fragment == null || fragment.getParentActivity() == null) {
-            toast("Не отправлено: " + error);
+            toast(t("send.failedWhy", error));
             return;
         }
         // the text has already left the input field; without this it would be lost
         new AlertDialog.Builder(fragment.getParentActivity())
-                .setTitle("Не отправлено")
-                .setMessage(error + "\n\nВаш текст:\n" + text)
-                .setPositiveButton("Скопировать текст", (d, w) -> AndroidUtilities.addToClipboard(text))
-                .setNegativeButton("Закрыть", null)
+                .setTitle(t("send.failed"))
+                .setMessage(error + "\n\n" + t("send.yourText") + "\n" + text)
+                .setPositiveButton(t("send.copy"), (d, w) -> AndroidUtilities.addToClipboard(text))
+                .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null)
                 .show();
     }
 
     /** Makes sure that everyone who joined has our current key. The callback comes on the main thread. */
     private static void shareKeys(int account, long dialogId, Callback callback) {
         if (isSafe(account, dialogId)) {
-            callback.done(crypto(account) == null ? "Хранилище ключей недоступно." : null);
+            callback.done(crypto(account) == null ? t("msg.noStore") : null);
             return;
         }
         TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(-dialogId);
@@ -930,11 +930,11 @@ public final class Groups {
         long me = UserConfig.getInstance(account).getClientUserId();
         long sendAs = chat == null ? 0 : ChatObject.getSendAsPeerId(chat, full, true);
         if (!available(account, dialogId)) {
-            callback.done(DialogObject.isUserDialog(dialogId) ? "С этим собеседником шифрование невозможно." : "Шифрование работает только в закрытых группах, где вы состоите.");
+            callback.done(DialogObject.isUserDialog(dialogId) ? t("key.notUser") : t("key.notGroup"));
             return;
         }
         if (chat != null && (ChatObject.shouldSendAnonymously(chat) || sendAs != 0 && sendAs != me && full != null && full.default_send_as != null)) {
-            callback.done("Вы пишете от имени группы или канала. Для шифрования нужно писать от своего имени.");
+            callback.done(t("key.asChannel"));
             return;
         }
         loadMembers(account, dialogId, (ids, error) -> {
@@ -948,18 +948,18 @@ public final class Groups {
                 try {
                     GroupCrypto crypto = crypto(account);
                     if (crypto == null) {
-                        problem = "Хранилище ключей недоступно.";
+                        problem = t("msg.noStore");
                     } else if (!crypto.isJoined(dialogId)) {
-                        problem = "Этот телефон ещё не подключён к шифрованию в этом чате. Так бывает на новом телефоне или когда Telegram преобразовал группу. Нажмите замок вверху чата, чтобы подключиться.";
+                        problem = t("key.notJoined");
                     } else {
                         messages = crypto.prepare(dialogId, ids, now(account));
                     }
                 } catch (GroupCrypto.NobodyException e) {
-                    problem = DialogObject.isUserDialog(dialogId) ? "Собеседник ещё не подключился к шифрованию. Попросите нажать замок в этом чате в Cryptogram."
-                            : "Пока никто из участников не подключился к шифрованию, читать будет некому.";
+                    problem = DialogObject.isUserDialog(dialogId) ? t("key.otherNotJoined")
+                            : t("key.nobody");
                 } catch (Throwable e) {
                     FileLog.e(e);
-                    problem = "Не удалось подготовить ключи.";
+                    problem = t("key.prepare");
                 }
                 String finalProblem = problem;
                 List<GroupCrypto.Outgoing> finalMessages = messages;
@@ -1014,8 +1014,8 @@ public final class Groups {
             if (error != null) {
                 String code = error.text == null ? "" : error.text;
                 problem = code.startsWith("FLOOD_WAIT") || code.startsWith("SLOWMODE_WAIT")
-                        ? "Telegram просит подождать " + code.replaceAll("\\D", "") + " с. перед раздачей ключей."
-                        : "Не удалось раздать ключи (" + code + ").";
+                        ? t("key.wait", code.replaceAll("\\D", ""))
+                        : t("key.send", code);
             }
             String finalProblem = problem;
             AndroidUtilities.runOnUIThread(() -> callback.done(finalProblem));
@@ -1074,11 +1074,11 @@ public final class Groups {
         MessagesController controller = MessagesController.getInstance(account);
         TLRPC.Chat chat = controller.getChat(-dialogId);
         if (chat == null) {
-            callback.done(null, "Группа не найдена.");
+            callback.done(null, t("key.noGroup"));
             return;
         }
         if (chat.participants_count > MAX_MEMBERS) {
-            callback.done(null, "В группе больше " + MAX_MEMBERS + " участников.");
+            callback.done(null, t("key.tooMany", MAX_MEMBERS));
             return;
         }
         if (ChatObject.isChannel(chat)) {
@@ -1111,7 +1111,7 @@ public final class Groups {
         req.limit = 200;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TLRPC.TL_channels_channelParticipants)) {
-                callback.done(null, "Не удалось получить список участников. Если он скрыт, шифрование в этой группе невозможно: неизвестно, кому можно давать ключи.");
+                callback.done(null, t("key.hiddenList"));
                 return;
             }
             TLRPC.TL_channels_channelParticipants res = (TLRPC.TL_channels_channelParticipants) response;
@@ -1136,11 +1136,11 @@ public final class Groups {
 
     private static void finishMembers(String key, Set<Long> ids, MembersCallback callback) {
         if (ids.isEmpty()) {
-            callback.done(null, "Не удалось получить список участников.");
+            callback.done(null, t("key.noList"));
             return;
         }
         if (ids.size() > MAX_MEMBERS) {
-            callback.done(null, "В группе больше " + MAX_MEMBERS + " участников.");
+            callback.done(null, t("key.tooMany", MAX_MEMBERS));
             return;
         }
         Members members = new Members();
@@ -1160,7 +1160,7 @@ public final class Groups {
     public static android.view.View openChatWarning(ChatActivity chat) {
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  Без шифрования: Telegram может прочитать чат");
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  " + t("lock.warning"));
         android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));
@@ -1195,7 +1195,7 @@ public final class Groups {
         info.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         info.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
         info.setColorFilter(new android.graphics.PorterDuffColorFilter(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlueText), android.graphics.PorterDuff.Mode.SRC_IN));
-        info.setContentDescription("Что видно снаружи");
+        info.setContentDescription(t("memo.title"));
         info.setOnClickListener(v -> chat.presentFragment(new Memo()));
 
         android.widget.LinearLayout line = new android.widget.LinearLayout(chat.getContext());
@@ -1220,21 +1220,21 @@ public final class Groups {
         boolean connected = crypto == null || crypto.isJoined(dialogId);
         if (isLocked(account, dialogId) && connected) {
             chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
-                    .setTitle("Открыть замок?")
-                    .setMessage("Следующие сообщения уйдут без шифрования, их сможет прочитать Telegram. Зашифрованные сообщения будут видны шифротекстом, пока вы снова не закроете замок.")
-                    .setPositiveButton("Открыть", (d, w) -> {
+                    .setTitle(t("lock.openTitle"))
+                    .setMessage(t("lock.openText"))
+                    .setPositiveButton(t("lock.open"), (d, w) -> {
                         // what is typed but not sent stays on the phone: after opening the lock it would go to the cloud as a draft
                         chat.saveDraft();
                         setLocked(account, dialogId, false);
                         reopen(chat);
                     })
-                    .setNegativeButton("Отмена", null)
-                    .setNeutralButton(personal ? "Сверить ключи" : "Участники", (d, w) -> showMembers(chat))
+                    .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
+                    .setNeutralButton(personal ? t("lock.compare") : t("lock.members"), (d, w) -> showMembers(chat))
                     .create());
             return;
         }
         if (crypto == null) {
-            toast("Хранилище ключей недоступно");
+            toast(t("msg.noStore"));
             return;
         }
         if (crypto.isJoined(dialogId)) {
@@ -1244,11 +1244,11 @@ public final class Groups {
             return;
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
-                .setTitle(isLocked(account, dialogId) ? "Подключить этот телефон?" : "Включить шифрование?")
-                .setMessage((isLocked(account, dialogId) ? "Писать и читать новые сообщения вы сможете отсюда, а другой ваш телефон, если он был подключён к этому чату, отключится от шифрования.\n\n" : "") + (personal ? "Сообщения прочитаете только вы и собеседник. Для этого собеседник тоже должен нажать замок в Cryptogram, Telegram виден только шифротекст.\n\n"
-                        : "Сообщения будут читать только участники, которые тоже нажали замок в Cryptogram. Остальным и Telegram виден только шифротекст.\n\n")
-                        + "В чат отправится ваш открытый ключ. Сообщения, написанные до подключения, прочитать нельзя. Фото, видео, голосовые, стикеры и файлы тоже шифруются.\n\nЭто по желанию: замок можно открыть в любой момент и писать как в обычном Telegram.")
-                .setPositiveButton("Включить", (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
+                .setTitle(isLocked(account, dialogId) ? t("lock.phoneTitle") : t("lock.onTitle"))
+                .setMessage((isLocked(account, dialogId) ? t("lock.phoneText") + "\n\n" : "") + (personal ? t("lock.personalText") + "\n\n"
+                        : t("lock.groupText") + "\n\n")
+                        + t("lock.onText"))
+                .setPositiveButton(t("lock.on"), (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
                     if (error != null) {
                         toast(error);
                         return;
@@ -1266,8 +1266,8 @@ public final class Groups {
                         reopen(chat);
                     });
                 }))
-                .setNegativeButton("Отмена", null)
-                .setNeutralButton(isLocked(account, dialogId) ? "Открыть замок" : null, (d, w) -> {
+                .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
+                .setNeutralButton(isLocked(account, dialogId) ? t("lock.openLock") : null, (d, w) -> {
                     chat.saveDraft();
                     setLocked(account, dialogId, false);
                     reopen(chat);
@@ -1280,19 +1280,19 @@ public final class Groups {
         long dialogId = chat.getDialogId();
         if (isLocked(account, dialogId)) {
             chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
-                    .setTitle("Открыть замок?")
-                    .setMessage("Новые записи уйдут без шифрования, их сможет прочитать Telegram. Зашифрованные будут видны шифротекстом, пока вы снова не закроете замок.")
-                    .setPositiveButton("Открыть", (d, w) -> {
+                    .setTitle(t("lock.openTitle"))
+                    .setMessage(t("safe.openText"))
+                    .setPositiveButton(t("lock.open"), (d, w) -> {
                         chat.saveDraft();
                         setLocked(account, dialogId, false);
                         reopen(chat);
                     })
-                    .setNegativeButton("Отмена", null)
+                    .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
                     .create());
             return;
         }
         if (crypto == null) {
-            toast("Хранилище ключей недоступно");
+            toast(t("msg.noStore"));
             return;
         }
         Runnable close = () -> {
@@ -1300,7 +1300,7 @@ public final class Groups {
                 crypto.safeKey();
             } catch (Throwable e) {
                 FileLog.e(e);
-                toast("Не удалось создать ключ сейфа");
+                toast(t("safe.noKey"));
                 return;
             }
             setLocked(account, dialogId, true);
@@ -1314,15 +1314,14 @@ public final class Groups {
             return;
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
-                .setTitle("Сделать «Избранное» сейфом?")
-                .setMessage("Новые записи, фото и файлы будут шифроваться. Telegram и другие ваши устройства увидят только шифротекст.\n\n"
-                        + "То, что уже лежит в «Избранном», останется незашифрованным.\n\n"
-                        + (copied ? "Ключ от сейфа хранится на этом телефоне и войдёт в резервную копию. Без копии на другом телефоне сейф не открыть."
-                        + (Backups.isAuto(account) && Backups.phoneAvailable() ? "" : "\n\n⚠️ Ежедневная копия выключена: после включения сейфа сделайте копию сами.")
-                        : "⚠️ Резервная копия выключена. Ключ от сейфа есть только на этом телефоне: если телефон потеряется или приложение будет удалено, сейф не откроет никто, даже вы."))
-                .setPositiveButton("Включить", (d, w) -> close.run())
-                .setNegativeButton("Отмена", null)
-                .setNeutralButton(copied ? null : "Сначала копия", (d, w) -> chat.presentFragment(new BackupActivity()))
+                .setTitle(t("safe.title"))
+                .setMessage(t("safe.text") + "\n\n"
+                        + (copied ? t("safe.copied")
+                        + (Backups.isAuto(account) && Backups.phoneAvailable() ? "" : "\n\n⚠️ " + t("safe.noDaily"))
+                        : "⚠️ " + t("safe.noCopy")))
+                .setPositiveButton(t("lock.on"), (d, w) -> close.run())
+                .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
+                .setNeutralButton(copied ? null : t("safe.copyFirst"), (d, w) -> chat.presentFragment(new BackupActivity()))
                 .create());
     }
 
@@ -1348,13 +1347,13 @@ public final class Groups {
         loadMembers(account, dialogId, (ids, error) -> {
             GroupCrypto crypto = crypto(account);
             if (error != null || crypto == null || chat.getParentActivity() == null) {
-                toast(error != null ? error : "Хранилище ключей недоступно");
+                toast(error != null ? error : t("msg.noStore"));
                 return;
             }
             List<GroupCrypto.Member> members = crypto.members(dialogId, ids);
             if (DialogObject.isUserDialog(dialogId)) {
                 if (members.isEmpty()) {
-                    toast("Собеседник ещё не нажал замок в Cryptogram, сверять пока нечего");
+                    toast(t("lock.nothing"));
                 } else {
                     showCode(chat, members.get(0));
                 }
@@ -1364,14 +1363,14 @@ public final class Groups {
             for (int i = 0; i < items.length; i++) {
                 GroupCrypto.Member m = members.get(i);
                 items[i] = (m.blocked ? "⛔ " : m.verified ? "✅ " : "") + name(account, m.userId)
-                        + (m.blocked ? " — ключ изменился" : m.relayedBy != 0 ? " — ключ передал(а) " + name(account, m.relayedBy) : "");
+                        + (m.blocked ? " — " + t("lock.keyChanged") : m.relayedBy != 0 ? " — " + t("lock.keyRelayed", name(account, m.relayedBy)) : "");
             }
             AlertDialog.Builder builder = new AlertDialog.Builder(chat.getParentActivity())
-                    .setTitle("Подключены: " + (members.size() + 1) + " из " + ids.size())
+                    .setTitle(t("lock.joined", members.size() + 1, ids.size()))
                     .setItems(items, (d, which) -> showCode(chat, members.get(which)))
-                    .setNegativeButton("Закрыть", null);
+                    .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null);
             if (items.length == 0) {
-                builder.setMessage("Кроме вас, пока никто не нажал замок.");
+                builder.setMessage(t("lock.onlyYou"));
             }
             chat.showDialog(builder.create());
         });
@@ -1379,7 +1378,7 @@ public final class Groups {
 
     private static String name(int account, long userId) {
         TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
-        return user == null ? "Участник " + userId : UserObject.getUserName(user);
+        return user == null ? t("msg.memberId", userId) : UserObject.getUserName(user);
     }
 
     private static void showCode(ChatActivity chat, GroupCrypto.Member member) {
@@ -1396,12 +1395,12 @@ public final class Groups {
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                 .setTitle(name(account, member.userId))
-                .setMessage((member.blocked ? "Ключ этого человека изменился после сверки. До подтверждения он не получает ваши сообщения.\n\n" : "")
+                .setMessage((member.blocked ? t("lock.changedText") + "\n\n" : "")
                         + pretty.toString().trim()
-                        + "\n\nСравните эти цифры при встрече или по звонку. Если на обоих телефонах они одинаковые, ключ никто не подменил.")
-                .setPositiveButton("Цифры совпали", (d, w) -> {
+                        + "\n\n" + t("lock.compareText"))
+                .setPositiveButton(t("lock.match"), (d, w) -> {
                     crypto.verify(dialogId, member.userId, code);
-                    toast("Ключ подтверждён");
+                    toast(t("lock.confirmed"));
                     if (member.blocked) {
                         // what was refused because of the unconfirmed key deserves another try
                         synchronized (shown) {
@@ -1411,7 +1410,7 @@ public final class Groups {
                         reopen(chat);
                     }
                 })
-                .setNegativeButton("Закрыть", null)
+                .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null)
                 .create());
     }
 }

@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +20,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
@@ -76,7 +79,7 @@ public class BackupActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "Копия и очистка";
+        return t("copy.title");
     }
 
     private void measure() {
@@ -96,49 +99,48 @@ public class BackupActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         Backup.Secret secret = Backups.secret(currentAccount);
         boolean ready = secret != null;
-        items.add(UItem.asHeader("Резервная копия"));
+        items.add(UItem.asHeader(t("copy.header")));
         if (ready) {
             long last = Backups.lastTime(currentAccount);
             if (Backups.phoneAvailable()) {
-                items.add(UItem.asButton(NOW, "Сделать копию сейчас", Backups.isSending(currentAccount) ? "готовится…" : last == 0 ? "ещё не было" : LocaleController.formatDateAudio(last / 1000, true)));
-                items.add(UItem.asCheck(AUTO, "Делать каждый день").setChecked(Backups.isAuto(currentAccount)));
+                items.add(UItem.asButton(NOW, t("copy.now"), Backups.isSending(currentAccount) ? t("copy.preparing") : last == 0 ? t("copy.never") : LocaleController.formatDateAudio(last / 1000, true)));
+                items.add(UItem.asCheck(AUTO, t("copy.daily")).setChecked(Backups.isAuto(currentAccount)));
             }
-            items.add(UItem.asButton(TO_FILE, "Сохранить в другое место"));
+            items.add(UItem.asButton(TO_FILE, t("copy.elsewhere")));
             if (secret.isPassword()) {
-                items.add(UItem.asButton(CHECK, "Проверить, помню ли пароль"));
-                items.add(UItem.asButton(CHANGE, "Сменить пароль"));
+                items.add(UItem.asButton(CHECK, t("copy.check")));
+                items.add(UItem.asButton(CHANGE, t("copy.change")));
             } else {
-                items.add(UItem.asButton(SHOW_CODE, "Показать код"));
-                items.add(UItem.asButton(CHANGE, "Перейти на пароль"));
+                items.add(UItem.asButton(SHOW_CODE, t("copy.showCode")));
+                items.add(UItem.asButton(CHANGE, t("copy.toPassword")));
             }
         } else {
-            items.add(UItem.asButton(ENABLE, "Включить резервную копию").accent());
+            items.add(UItem.asButton(ENABLE, t("copy.enable")).accent());
         }
-        items.add(UItem.asShadow("В копии только тексты открытых вами сообщений, ключи к фото и файлам и ключ от сейфа («Избранное»), поэтому она маленькая. Сами файлы хранит Telegram в зашифрованном виде. "
-                + "Без вашего пароля (или кода) копию не открыть, восстановить его нельзя.\n\nНа телефоне она лежит в «Загрузки» → «Backup». Перед сменой телефона перенесите на новый всю эту папку, а на случай потери держите её и на компьютере."));
+        items.add(UItem.asShadow(t("copy.note")));
 
-        items.add(UItem.asHeader("Восстановление"));
-        items.add(UItem.asButton(RESTORE, "Вернуть переписку из копии"));
-        items.add(UItem.asShadow("Для нового телефона или после очистки. К тому, что уже есть, добавится недостающее."));
+        items.add(UItem.asHeader(t("copy.restoreHeader")));
+        items.add(UItem.asButton(RESTORE, t("copy.restore")));
+        items.add(UItem.asShadow(t("copy.restoreNote")));
 
-        items.add(UItem.asHeader("Место на телефоне"));
+        items.add(UItem.asHeader(t("copy.space")));
         groups.clear();
         if (sizes != null) {
             for (Map.Entry<Long, Long> e : sizes.groups.entrySet()) {
                 TLRPC.Chat chat = e.getKey() < 0 ? MessagesController.getInstance(currentAccount).getChat(-e.getKey()) : null;
                 TLRPC.User user = e.getKey() > 0 ? MessagesController.getInstance(currentAccount).getUser(e.getKey()) : null;
-                String title = user != null ? org.telegram.messenger.UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? "Личный чат" : "Группа";
+                String title = user != null ? org.telegram.messenger.UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? t("copy.personal") : t("copy.group");
                 items.add(UItem.asButton(GROUP + groups.size(), title, AndroidUtilities.formatFileSize(e.getValue())));
                 groups.add(e.getKey());
             }
         }
-        items.add(UItem.asButton(DELETE_ALL, "Удалить все файлы", sizes == null ? "…" : AndroidUtilities.formatFileSize(sizes.total)));
-        items.add(UItem.asShadow("Удаляются расшифрованные фото, видео, голосовые и файлы. Переписка остаётся, а файл снова скачается, когда вы его откроете."));
+        items.add(UItem.asButton(DELETE_ALL, t("copy.deleteAll"), sizes == null ? "…" : AndroidUtilities.formatFileSize(sizes.total)));
+        items.add(UItem.asShadow(t("copy.deleteNote")));
         if (ready && Backups.phoneAvailable()) {
-            items.add(UItem.asButton(WIPE, "Убрать с телефона и файлы, и тексты").red());
-            items.add(UItem.asShadow("Сначала сделается свежая копия. Тексты удалятся, только когда она сохранена и проверена."));
+            items.add(UItem.asButton(WIPE, t("copy.wipe")).red());
+            items.add(UItem.asShadow(t("copy.wipeNote")));
         }
-        items.add(UItem.asButton(TELEGRAM_CACHE, "Кеш обычных чатов Telegram"));
+        items.add(UItem.asButton(TELEGRAM_CACHE, t("copy.cache")));
         items.add(UItem.asShadow(null));
     }
 
@@ -164,20 +166,20 @@ public class BackupActivity extends UniversalFragment {
             case SHOW_CODE:
                 askPasscode(() -> {
                     Backup.Secret secret = Backups.secret(currentAccount);
-                    showCode(secret == null ? null : secret.code, "Ваш код", "Закрыть", null);
+                    showCode(secret == null ? null : secret.code, t("copy.yourCode"), LocaleController.getString(R.string.Close), null);
                 });
                 break;
             case CHANGE:
                 askPasscode(() -> newPassword("", ""));
                 break;
             case CHECK:
-                confirmSecret("Проверка пароля", "Введите пароль копии.", () -> message("Всё верно", "Этим паролем копия откроется.", null));
+                confirmSecret(t("copy.checkTitle"), t("copy.checkText"), () -> message(t("copy.right"), t("copy.rightText"), null));
                 break;
             case RESTORE:
                 restore();
                 break;
             case DELETE_ALL:
-                deleteFiles(0, "Удалить все расшифрованные файлы?", "Во всех чатах с замком и во всех аккаунтах на этом телефоне.");
+                deleteFiles(0, t("copy.deleteAllTitle"), t("copy.deleteAllText"));
                 break;
             case WIPE:
                 wipe();
@@ -187,7 +189,7 @@ public class BackupActivity extends UniversalFragment {
                 break;
             default:
                 if (item.id >= GROUP && item.id - GROUP < groups.size()) {
-                    deleteFiles(groups.get(item.id - GROUP), "Удалить файлы этого чата?", TextUtils.isEmpty(item.text) ? "" : "Чат: " + item.text + ".");
+                    deleteFiles(groups.get(item.id - GROUP), t("copy.deleteChatTitle"), TextUtils.isEmpty(item.text) ? "" : t("copy.chat", item.text));
                 }
         }
     }
@@ -204,7 +206,7 @@ public class BackupActivity extends UniversalFragment {
         if (other != null) {
             Backups.setSecret(currentAccount, other);
             update();
-            message("Копия включена", (other.isPassword() ? "Пароль" : "Код") + " тот же, что и у вашего другого аккаунта на этом телефоне. Сейчас сделается первая копия.", this::sendNow);
+            message(t("copy.on"), t(other.isPassword() ? "copy.samePassword" : "copy.sameCode"), this::sendNow);
             return;
         }
         newPassword("", "");
@@ -216,26 +218,25 @@ public class BackupActivity extends UniversalFragment {
         }
         boolean change = Backups.secret(currentAccount) != null;
         EditTextBoldCursor[] fields = new EditTextBoldCursor[2];
-        View view = passwordFields(fields, "Пароль", "Ещё раз");
+        View view = passwordFields(fields, t("copy.password"), t("copy.again"));
         fields[0].setText(typedBefore);
         fields[0].setSelection(fields[0].length());
         secret(new AlertDialog.Builder(getParentActivity())
-                .setTitle(change ? "Новый пароль копии" : "Придумайте пароль копии")
-                .setMessage((problem.isEmpty() ? "" : problem + "\n\n") + "Не меньше 8 символов, а лучше фраза из 4–5 несвязанных слов: её легко запомнить и трудно подобрать. Не берите пароль от других сайтов.\n\n"
-                        + "Если забыть пароль, копию не откроет никто." + (change ? " Прежние копии открываются прежним паролем или кодом." : ""))
+                .setTitle(change ? t("copy.newPassword") : t("copy.choosePassword"))
+                .setMessage((problem.isEmpty() ? "" : problem + "\n\n") + t("copy.passwordHelp") + (change ? " " + t("copy.oldCopies") : ""))
                 .setView(view)
-                .setPositiveButton("Готово", (d, w) -> {
+                .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     String password = fields[0].getText().toString(), again = fields[1].getText().toString();
                     hide(fields);
                     String weak = Backup.weakness(password);
                     if (weak == null && SharedConfig.passcodeHash.length() > 0 && (SharedConfig.checkPasscode(password) || Duress.matches(password))) {
-                        weak = "Это код-пароль приложения. Для копии нужен другой.";
+                        weak = "weak.passcode";
                     }
                     if (weak == null && !Backup.cleanPassword(password).equals(Backup.cleanPassword(again))) {
-                        weak = "Пароли в двух полях не совпали.";
+                        weak = "weak.mismatch";
                     }
                     if (weak != null) {
-                        String text = weak;
+                        String text = t(weak);
                         AndroidUtilities.runOnUIThread(() -> newPassword(text, password), 200);
                         return;
                     }
@@ -243,7 +244,7 @@ public class BackupActivity extends UniversalFragment {
                     Backups.makePassword(password, (made, error) -> {
                         busy(false);
                         if (error != null) {
-                            message("Не получилось", error, null);
+                            message(t("copy.failed"), error, null);
                             return;
                         }
                         Backups.setSecret(currentAccount, made);
@@ -251,8 +252,8 @@ public class BackupActivity extends UniversalFragment {
                         sendNow();
                     });
                 })
-                .setNegativeButton("Отмена", (d, w) -> hide(fields))
-                .setNeutralButton("Код на бумаге", (d, w) -> {
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> hide(fields))
+                .setNeutralButton(t("code.paper"), (d, w) -> {
                     hide(fields);
                     AndroidUtilities.runOnUIThread(this::newCode, 200);
                 }));
@@ -260,7 +261,7 @@ public class BackupActivity extends UniversalFragment {
 
     private void newCode() {
         String code = Backup.newCode();
-        showCode(code, "Запишите код на бумаге", "Код записан", () -> checkPaper(code, "Введите код с бумаги. Без него копию не откроет никто, и вы тоже.", ""));
+        showCode(code, t("code.write"), t("code.written"), () -> checkPaper(code, t("code.enter"), ""));
     }
 
     private static void hide(EditTextBoldCursor[] fields) {
@@ -278,14 +279,14 @@ public class BackupActivity extends UniversalFragment {
             layout.addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
         TextView show = new TextView(getParentActivity());
-        show.setText("Показать пароль");
+        show.setText(t("copy.showPassword"));
         show.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         show.setTextColor(Theme.getColor(Theme.key_dialogTextLink));
         show.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(10), AndroidUtilities.dp(24), AndroidUtilities.dp(10));
         boolean[] visible = new boolean[1];
         show.setOnClickListener(v -> {
             visible[0] = !visible[0];
-            show.setText(visible[0] ? "Скрыть пароль" : "Показать пароль");
+            show.setText(visible[0] ? t("copy.hidePassword") : t("copy.showPassword"));
             for (EditTextBoldCursor field : fields) {
                 field.setTransformationMethod(visible[0] ? null : android.text.method.PasswordTransformationMethod.getInstance());
                 field.setSelection(field.length());
@@ -300,15 +301,15 @@ public class BackupActivity extends UniversalFragment {
             return;
         }
         EditTextBoldCursor[] fields = new EditTextBoldCursor[1];
-        View view = passwordFields(fields, "Пароль копии");
+        View view = passwordFields(fields, t("copy.copyPassword"));
         secret(new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text).setView(view)
-                .setPositiveButton("Готово", (d, w) -> {
+                .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     hide(fields);
                     if (fields[0].length() > 0) {
                         callback.run(fields[0].getText().toString());
                     }
                 })
-                .setNegativeButton("Отмена", (d, w) -> hide(fields)));
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> hide(fields)));
     }
 
     /** Goes on only if the user really has the password or the paper. */
@@ -322,7 +323,7 @@ public class BackupActivity extends UniversalFragment {
                 if (typed.equals(secret.code)) {
                     next.run();
                 } else {
-                    message("Код не совпал", "Ничего не изменено. Нажмите «Показать код» и сверьте его с бумагой.", null);
+                    message(t("code.mismatch"), t("code.mismatchText"), null);
                 }
             });
             return;
@@ -332,18 +333,18 @@ public class BackupActivity extends UniversalFragment {
             Backups.checkPassword(secret, typed, (ok, error) -> {
                 busy(false);
                 if (error != null) {
-                    message("Не получилось", error, null);
+                    message(t("copy.failed"), error, null);
                 } else if (ok) {
                     next.run();
                 } else {
-                    message("Пароль не подходит", "Проверьте язык клавиатуры и большие буквы. Если пароль забыт, нажмите «Сменить пароль»: пока переписка на телефоне, это не страшно.", null);
+                    message(t("copy.wrongPassword"), t("copy.wrongPasswordText"), null);
                 }
             });
         });
     }
 
     private void checkPaper(String code, String text, String typedBefore) {
-        askCode("Проверим запись", text, typedBefore, typed -> {
+        askCode(t("code.check"), text, typedBefore, typed -> {
             if (!code.equals(typed)) {
                 // only here, where the code has just been shown to the same person, it is safe to say where the mistake is
                 StringBuilder wrong = new StringBuilder();
@@ -352,7 +353,7 @@ public class BackupActivity extends UniversalFragment {
                         wrong.append(wrong.length() == 0 ? "" : ", ").append(i / GROUP_DIGITS + 1);
                     }
                 }
-                AndroidUtilities.runOnUIThread(() -> checkPaper(code, "Не совпали секции: " + wrong + ". Сверьте их с бумагой. Если ошибка в самой записи, нажмите «Отмена» и начните заново с новым кодом.", typed), 200);
+                AndroidUtilities.runOnUIThread(() -> checkPaper(code, t("code.wrong", wrong), typed), 200);
                 return;
             }
             Backups.setSecret(currentAccount, Backup.Secret.ofCode(code));
@@ -403,7 +404,7 @@ public class BackupActivity extends UniversalFragment {
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity())
                 .setTitle(title)
-                .setMessage("Запишите шесть секций вместе с номерами, слева направо. Храните бумагу дома, не в телефоне и не в переписке. Снимок этого экрана сделать нельзя.")
+                .setMessage(t("code.help"))
                 .setView(grid(cells))
                 .setPositiveButton(button, (d, w) -> {
                     if (next != null) {
@@ -411,7 +412,7 @@ public class BackupActivity extends UniversalFragment {
                     }
                 });
         if (next != null) {
-            builder.setNegativeButton("Отмена", null);
+            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         }
         secret(builder);
     }
@@ -513,7 +514,7 @@ public class BackupActivity extends UniversalFragment {
         start.setSelection(start.length());
         AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(start), 300);
         secret(new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text).setView(grid)
-                .setPositiveButton("Готово", (d, w) -> {
+                .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     StringBuilder typed = new StringBuilder();
                     StringBuilder unfinished = new StringBuilder();
                     for (int i = 0; i < cells.length; i++) {
@@ -526,12 +527,12 @@ public class BackupActivity extends UniversalFragment {
                     }
                     String code = unfinished.length() > 0 ? null : Backup.cleanCode(typed.toString());
                     if (code == null) {
-                        AndroidUtilities.runOnUIThread(() -> askCode(title, "Не дописаны секции: " + unfinished + ". В каждой должно быть 5 цифр.", typed.toString(), callback), 200);
+                        AndroidUtilities.runOnUIThread(() -> askCode(title, t("code.unfinished", unfinished), typed.toString(), callback), 200);
                     } else {
                         callback.run(code);
                     }
                 })
-                .setNegativeButton("Отмена", (d, w) -> {
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> {
                     for (EditTextBoldCursor cell : cells) {
                         AndroidUtilities.hideKeyboard(cell);
                     }
@@ -588,14 +589,14 @@ public class BackupActivity extends UniversalFragment {
             return;
         }
         if (SharedConfig.passcodeRetryInMs > 0) {
-            message("Слишком много попыток", "Заблокируйте приложение и войдите снова.", null);
+            message(t("pass.tooMany"), t("pass.tooManyText"), null);
             return;
         }
         FrameLayout frame = new FrameLayout(getParentActivity());
         EditTextBoldCursor edit = field(frame, SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN
-                ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, "Код-пароль приложения");
-        secret(new AlertDialog.Builder(getParentActivity()).setTitle("Код-пароль").setView(frame)
-                .setPositiveButton("Готово", (d, w) -> {
+                ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, t("pass.hint"));
+        secret(new AlertDialog.Builder(getParentActivity()).setTitle(t("pass.title")).setView(frame)
+                .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     AndroidUtilities.hideKeyboard(edit);
                     if (Duress.confirm(edit.getText().toString())) {
                         SharedConfig.badPasscodeTries = 0;
@@ -603,10 +604,10 @@ public class BackupActivity extends UniversalFragment {
                         AndroidUtilities.runOnUIThread(next, 200);
                     } else {
                         SharedConfig.increaseBadPasscodeTries();
-                        message("Неверный код-пароль", "", null);
+                        message(t("pass.wrong"), "", null);
                     }
                 })
-                .setNegativeButton("Отмена", (d, w) -> AndroidUtilities.hideKeyboard(edit)));
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> AndroidUtilities.hideKeyboard(edit)));
     }
 
     // ---- actions ----
@@ -618,51 +619,47 @@ public class BackupActivity extends UniversalFragment {
         }
         Backups.save(currentAccount, false, (copy, error) -> {
             update();
-            message(error == null ? "Копия готова" : "Копия не сделана", error == null ? "Сохранено сообщений: " + copy.texts.size() + ", размер "
-                    + AndroidUtilities.formatFileSize(copy.size) + ". Файл лежит " + PLACE + "." : error, null);
+            message(error == null ? t("copy.ready") : t("copy.notMade"), error == null ? t("copy.readyText", copy.texts.size(), AndroidUtilities.formatFileSize(copy.size)) : error, null);
         });
         update();
     }
 
-    private static final String PLACE = "в «Загрузки» → «Backup»";
-
     private void wipe() {
         showDialog(new AlertDialog.Builder(getParentActivity())
-                .setTitle("Убрать переписку с телефона?")
-                .setMessage("Из «Копии» её можно вернуть, но только с вашим паролем или кодом. Сейчас проверим, что он у вас есть.\n\n"
-                        + "Старые сообщения в чатах с замком и записи в сейфе («Избранное») перестанут читаться на этом телефоне. Новые будут работать как обычно. У других участников ничего не изменится.")
-                .setPositiveButton("Продолжить", (d, w) -> AndroidUtilities.runOnUIThread(() ->
-                        confirmSecret("Проверка перед удалением", "Так мы убедимся, что вы сможете вернуть переписку.", () -> {
+                .setTitle(t("wipe.title"))
+                .setMessage(t("wipe.text"))
+                .setPositiveButton(LocaleController.getString(R.string.Continue), (d, w) -> AndroidUtilities.runOnUIThread(() ->
+                        confirmSecret(t("wipe.check"), t("wipe.checkText"), () -> {
                             busy(true);
                             Backups.save(currentAccount, true, (copy, error) -> {
                                 if (error != null) {
                                     busy(false);
                                     update();
-                                    message("Не получилось", error, null);
+                                    message(t("copy.failed"), error, null);
                                     return;
                                 }
                                 Backups.deleteFiles(currentAccount, 0, (freed, e) -> {
                                     busy(false);
                                     closeChats();
                                     measure();
-                                    message("Готово", "Убрано сообщений: " + copy.texts.size() + ", освобождено " + AndroidUtilities.formatFileSize(freed) + ". Копия лежит " + PLACE + ". Не удаляйте её: без неё эти тексты не вернуть.", null);
+                                    message(t("copy.done"), t("wipe.done", copy.texts.size(), AndroidUtilities.formatFileSize(freed)), null);
                                 });
                             });
                         }), 200))
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create());
     }
 
     private void deleteFiles(long group, String title, String text) {
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle(title)
-                .setMessage(text + " Переписка останется. Файлы можно скачать снова, если сообщения с ними не удалены из чата.")
-                .setPositiveButton("Удалить", (d, w) -> Backups.deleteFiles(currentAccount, group, (freed, error) -> {
+                .setMessage(text + " " + t("copy.deleteKeeps"))
+                .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> Backups.deleteFiles(currentAccount, group, (freed, error) -> {
                     closeChats();
                     measure();
-                    message("Готово", "Освобождено " + AndroidUtilities.formatFileSize(freed) + ".", null);
+                    message(t("copy.done"), t("copy.freed", AndroidUtilities.formatFileSize(freed)), null);
                 }))
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create());
     }
 
@@ -671,7 +668,7 @@ public class BackupActivity extends UniversalFragment {
         Backups.create(currentAccount, (copy, error) -> {
             busy(false);
             if (error != null || getParentActivity() == null) {
-                message("Копия не сделана", error, null);
+                message(t("copy.notMade"), error, null);
                 return;
             }
             if (toSave != null) {
@@ -683,17 +680,17 @@ public class BackupActivity extends UniversalFragment {
                         .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, copy.file.getName()), SAVE_REQUEST);
             } catch (Exception e) {
                 FileLog.e(e);
-                message("Копия не сделана", "На телефоне нет приложения «Файлы».", null);
+                message(t("copy.notMade"), t("copy.noFiles"), null);
             }
         });
     }
 
     private void restore() {
         boolean here = Backups.hasOnPhone();
-        String choose = "Выбрать файлы (новый телефон)", saved = "Старые копии из «Избранного»";
+        String choose = t("restore.choose"), saved = t("restore.saved");
         showDialog(new AlertDialog.Builder(getParentActivity())
-                .setTitle("Откуда вернуть?")
-                .setItems(here ? new CharSequence[]{"Из копий этого телефона", choose, saved} : new CharSequence[]{choose, saved}, (d, index) -> {
+                .setTitle(t("restore.from"))
+                .setItems(here ? new CharSequence[]{t("restore.phone"), choose, saved} : new CharSequence[]{choose, saved}, (d, index) -> {
                     int which = here ? index : index + 1;
                     if (which == 0) {
                         restore(Backups.phoneFiles());
@@ -704,7 +701,7 @@ public class BackupActivity extends UniversalFragment {
                         return;
                     }
                     try {
-                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, "Отметьте все файлы backup (или cryptogram-copy)", android.widget.Toast.LENGTH_LONG).show());
+                        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, t("restore.mark"), android.widget.Toast.LENGTH_LONG).show());
                         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         if (android.os.Build.VERSION.SDK_INT >= 26) {
                             intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
@@ -713,10 +710,10 @@ public class BackupActivity extends UniversalFragment {
                         startActivityForResult(intent, OPEN_REQUEST);
                     } catch (Exception e) {
                         FileLog.e(e);
-                        message("Не получилось", "На телефоне нет приложения «Файлы».", null);
+                        message(t("copy.failed"), t("copy.noFiles"), null);
                     }
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create());
     }
 
@@ -727,10 +724,10 @@ public class BackupActivity extends UniversalFragment {
 
     private void askAndRestore(List<Backups.Opener> files, boolean password, boolean wrong) {
         if (password) {
-            askPassword("Пароль копии", wrong ? "Пароль не подошёл. Проверьте язык клавиатуры и большие буквы." : "Введите пароль, с которым сделана копия.",
+            askPassword(t("copy.copyPassword"), wrong ? t("restore.passwordAgain") : t("restore.password"),
                     typed -> restore(files, Backups.keyring(currentAccount, null, typed), true));
         } else {
-            askCode("Код копии", wrong ? "Код не подошёл. Сверьте секции с бумагой." : "Эта копия закрыта кодом: введите 30 цифр с бумаги.",
+            askCode(t("restore.code"), wrong ? t("restore.codeAgain") : t("restore.codeText"),
                     typed -> restore(files, Backups.keyring(currentAccount, typed, null), true));
         }
     }
@@ -743,16 +740,16 @@ public class BackupActivity extends UniversalFragment {
                 if (result != null && result.otherCode > 0) {
                     AndroidUtilities.runOnUIThread(() -> askAndRestore(files, result.needPassword, typed), 250);
                 } else {
-                    message("Не получилось", error, null);
+                    message(t("copy.failed"), error, null);
                 }
                 return;
             }
             closeChats();
             measure();
-            message("Переписка возвращена", "Добавлено сообщений: " + result.added + ". Копия от " + LocaleController.formatDateAudio(result.time / 1000, true) + "."
-                    + (result.failed > 0 ? "\n\nНе прочитано файлов: " + result.failed + "." : "")
-                    + (result.otherCode > 0 ? "\n\nЕсть и копии с другим паролем или кодом: " + result.otherCode + ". Чтобы вернуть их, нажмите «Открыть остальные»." : "")
-                    + "\n\nНа новом телефоне откройте чат и нажмите замок, чтобы писать отсюда.", null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
+            message(t("restore.done"), t("restore.added", result.added, LocaleController.formatDateAudio(result.time / 1000, true))
+                    + (result.failed > 0 ? "\n\n" + t("restore.unread", result.failed) : "")
+                    + (result.otherCode > 0 ? "\n\n" + t("restore.others", result.otherCode) : "")
+                    + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
         };
         if (files == null) {
             Backups.restoreFromSaved(currentAccount, keys, done);
@@ -802,7 +799,7 @@ public class BackupActivity extends UniversalFragment {
                 boolean result = ok;
                 AndroidUtilities.runOnUIThread(() -> {
                     busy(false);
-                    message(result ? "Копия сохранена" : "Копия не сохранена", result ? "Сообщений в файле: " + copy.texts.size() + ". Открыть его можно только с вашим паролем или кодом." : "Файл записался с ошибкой. Попробуйте выбрать другую папку.", null);
+                    message(result ? t("file.saved") : t("file.notSaved"), result ? t("file.savedText", copy.texts.size()) : t("file.broken"), null);
                 });
             });
         }
@@ -845,13 +842,13 @@ public class BackupActivity extends UniversalFragment {
                 return;
             }
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text)
-                    .setPositiveButton("Хорошо", (d, w) -> {
+                    .setPositiveButton(t("copy.ok"), (d, w) -> {
                         if (next != null) {
                             AndroidUtilities.runOnUIThread(next, 200);
                         }
                     });
             if (otherCode != null) {
-                builder.setNegativeButton("Открыть остальные", (d, w) -> AndroidUtilities.runOnUIThread(otherCode, 200));
+                builder.setNegativeButton(t("restore.openOthers"), (d, w) -> AndroidUtilities.runOnUIThread(otherCode, 200));
             }
             showDialog(builder.create());
         }, 250);

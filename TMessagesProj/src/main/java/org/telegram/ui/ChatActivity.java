@@ -3959,7 +3959,7 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     }
                     AlertDialog.Builder cryptogramDialog = new AlertDialog.Builder(getParentActivity(), themeDelegate);
-                    cryptogramDialog.setTitle("Криптограм");
+                    cryptogramDialog.setTitle("Cryptogram");
                     cryptogramDialog.setMessage(org.cryptogram.CryptoSelfTest.run());
                     cryptogramDialog.setPositiveButton(LocaleController.getString(R.string.OK), null);
                     showDialog(cryptogramDialog.create());
@@ -4393,7 +4393,7 @@ public class ChatActivity extends BaseFragment implements
             if (chatMode == 0 && currentEncryptedChat == null && !org.cryptogram.Duress.isActive() && (org.cryptogram.Groups.available(currentAccount, dialog_id) || org.cryptogram.Groups.isLocked(currentAccount, dialog_id))) {
                 final boolean cryptogramLocked = org.cryptogram.Groups.isLocked(currentAccount, dialog_id);
                 final ActionBarMenuItem cryptogramItem = menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id));
-                cryptogramItem.setContentDescription(cryptogramLocked ? "Шифрование включено" : "Шифрование выключено");
+                cryptogramItem.setContentDescription(cryptogramLocked ? org.cryptogram.Lang.t("chat.lockOn") : org.cryptogram.Lang.t("chat.lockOff"));
                 if (cryptogramLocked) {
                     cryptogramItem.setFixedIconColor(getThemedColor(Theme.key_avatar_nameInMessageGreen));
                     org.cryptogram.Reveal.snap(cryptogramItem.getIconView(), dialog_id);
@@ -4519,10 +4519,10 @@ public class ChatActivity extends BaseFragment implements
             }
 
             if (currentUser != null && currentEncryptedChat == null && !currentUser.bot && !org.cryptogram.Duress.isActive()) {
-                headerItem.lazilyAddSubItem(cryptogram_test, R.drawable.msg_secret, "Проверка шифрования");
+                headerItem.lazilyAddSubItem(cryptogram_test, R.drawable.msg_secret, org.cryptogram.Lang.t("test.title"));
             }
             if (chatMode == 0 && org.cryptogram.Groups.isLocked(currentAccount, dialog_id) && !org.cryptogram.Duress.isActive()) {
-                headerItem.lazilyAddSubItem(cryptogram_backup, R.drawable.msg_secret, "Копия и очистка");
+                headerItem.lazilyAddSubItem(cryptogram_backup, R.drawable.msg_secret, org.cryptogram.Lang.t("copy.title"));
             }
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));

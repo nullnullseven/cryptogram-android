@@ -354,10 +354,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                             presentFragment(createDuressSetup());
                         } else {
                             showDialog(new AlertDialog.Builder(getParentActivity())
-                                    .setTitle("Запасной код")
-                                    .setMessage("Изменить запасной код или отключить его? Список скрытых чатов сохранится.")
-                                    .setPositiveButton("Изменить", (dialog, which) -> presentFragment(createDuressSetup()))
-                                    .setNegativeButton("Отключить", (dialog, which) -> {
+                                    .setTitle(org.cryptogram.Lang.t("spare.title"))
+                                    .setMessage(org.cryptogram.Lang.t("spare.change"))
+                                    .setPositiveButton(org.cryptogram.Lang.t("spare.edit"), (dialog, which) -> presentFragment(createDuressSetup()))
+                                    .setNegativeButton(org.cryptogram.Lang.t("spare.off"), (dialog, which) -> {
                                         org.cryptogram.Duress.removePasscode();
                                         updateRows();
                                         listAdapter.notifyDataSetChanged();
@@ -369,7 +369,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         UsersSelectActivity select = new UsersSelectActivity(true, org.cryptogram.Duress.getHidden(currentAccount), 0);
                         select.noChatTypes = true;
                         select.allowSelf = false;
-                        select.customTitle = "Скрытые чаты";
+                        select.customTitle = org.cryptogram.Lang.t("spare.chats");
                         select.setDelegate((ids, flags) -> org.cryptogram.Duress.setHidden(currentAccount, ids));
                         presentFragment(select);
                     } else if (position == autoLockRow) {
@@ -516,7 +516,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 titleTextView.setTypeface(AndroidUtilities.bold());
                 if (type == TYPE_SETUP_CODE) {
                     if (duressSetup && !org.cryptogram.Duress.isActive()) {
-                        titleTextView.setText("Запасной код");
+                        titleTextView.setText(org.cryptogram.Lang.t("spare.title"));
                     } else if (!SharedConfig.passcodeHash.isEmpty()) {
                         titleTextView.setText(LocaleController.getString(R.string.EnterNewPasscode));
                     } else {
@@ -1078,7 +1078,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             if (!duressSetup) {
                 if (org.cryptogram.Duress.isConfigured() && SharedConfig.passcodeType != currentPasswordType) {
                     org.cryptogram.Duress.removePasscode();
-                    Toast.makeText(getParentActivity(), "Тип кода изменился: задайте запасной код заново", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getParentActivity(), org.cryptogram.Lang.t("spare.type"), Toast.LENGTH_LONG).show();
                 }
                 SharedConfig.allowScreenCapture = true;
                 SharedConfig.passcodeType = currentPasswordType;
@@ -1292,9 +1292,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     } else if (position == duressPasscodeRow || position == duressChatsRow) {
                         if (position == duressPasscodeRow) {
-                            textCell.setTextAndValue("Запасной код", org.cryptogram.Duress.isConfigured() ? "Вкл." : "Выкл.", true);
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.title"), org.cryptogram.Duress.isConfigured() ? LocaleController.getString(R.string.PasswordOn) : LocaleController.getString(R.string.PasswordOff), true);
                         } else {
-                            textCell.setTextAndValue("Скрытые чаты", Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), false);
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.chats"), Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), false);
                         }
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
@@ -1324,7 +1324,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 case VIEW_TYPE_INFO: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == duressInfoRow) {
-                        cell.setText("Если открыть приложение запасным кодом, оно выглядит как обычный Telegram: исчезнут выбранные чаты, все чаты, где включался замок, и всё, что добавил Cryptogram.\n\nЧтобы всё вернуть, заблокируйте приложение и введите обычный код. Пока запасной код включён, вход по отпечатку не работает. Список чатов свой у каждого аккаунта.");
+                        cell.setText(org.cryptogram.Lang.t("spare.text"));
                         cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                     } else if (position == hintRow) {
                         cell.setText(LocaleController.getString(R.string.PasscodeScreenHint));

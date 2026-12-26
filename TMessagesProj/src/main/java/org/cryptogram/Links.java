@@ -1,5 +1,7 @@
 package org.cryptogram;
 
+import static org.cryptogram.Lang.t;
+
 import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
@@ -72,7 +74,7 @@ public final class Links {
                 return;
             }
             final AlertDialog.Builder builder = new AlertDialog.Builder(on);
-            builder.setTitle("Открыть ссылку?");
+            builder.setTitle(t("link.title"));
             builder.setMessage(describe(key));
             builder.setPositiveButton(LocaleController.getString(R.string.Open), (dialog, which) -> {
                 confirmed = key;
@@ -97,14 +99,14 @@ public final class Links {
             if (where == null) {
                 final Uri uri = Uri.parse(url.contains(":") ? url : "https://" + url);
                 final String host = uri.getHost() == null ? null : Browser.IDN_toUnicode(uri.getHost()).toLowerCase(Locale.ROOT);
-                where = host == null ? "Другое приложение" : "Сайт " + host;
+                where = host == null ? t("link.app") : t("link.site", host);
                 final String authority = uri.getEncodedAuthority();
                 if (host != null && host.contains("xn--")) {
-                    warning = "Осторожно: в адресе необычные буквы. Так подделывают известные сайты.";
+                    warning = t("link.letters");
                 } else if (authority != null && authority.contains("@") || url.indexOf('\\') >= 0) {
-                    warning = "Осторожно: адрес составлен так, чтобы запутать. Настоящий сайт указан сверху.";
+                    warning = t("link.confusing");
                 } else if ("http".equalsIgnoreCase(uri.getScheme()) && url.contains(":")) {
-                    warning = "Соединение с этим сайтом не защищено.";
+                    warning = t("link.http");
                 }
             }
         } catch (Exception e) {
@@ -165,24 +167,24 @@ public final class Links {
         }
         if (action != null) {
             if (action.startsWith("+") || action.equals("joinchat") || action.equals("join")) {
-                return "Приглашение в закрытый чат или канал";
+                return t("link.invite");
             }
             if (action.equals("proxy") || action.equals("socks") || action.equals("webproxy")) {
-                return "Предложение подключить чужой прокси";
+                return t("link.proxy");
             }
             if (action.equals("login") || action.equals("passport") || action.equals("oauth")) {
-                return "Вход или передача данных аккаунта";
+                return t("link.login");
             }
         }
         if (name == null || !name.matches("[A-Za-z0-9_]{3,}") || action != null && action.matches("share|msg|boost|contact|call|confirmphone|setlanguage|giftcode|invoice|addstickers|addemoji|addtheme|addlist|bg|nft|iv")) {
-            return "Раздел внутри Telegram";
+            return t("link.inside");
         }
         if (second || uri.getQueryParameter("startapp") != null || uri.getQueryParameter("startattach") != null) {
-            return "Мини-приложение бота @" + name;
+            return t("link.miniApp", name);
         }
         if (uri.getQueryParameter("start") != null || uri.getQueryParameter("startgroup") != null || name.toLowerCase(Locale.US).endsWith("bot")) {
-            return "Бот @" + name;
+            return t("link.bot", name);
         }
-        return "Чат, канал или бот @" + name;
+        return t("link.chat", name);
     }
 }
