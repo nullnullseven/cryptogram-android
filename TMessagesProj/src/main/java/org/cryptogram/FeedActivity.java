@@ -747,7 +747,7 @@ public class FeedActivity extends UniversalFragment {
             }
             if (post.item != null) {
                 if (post.item.link != null) {
-                    Browser.openUrl(getContext(), post.item.link);
+                    Browser.openUrl(getContext(), post.item.link, true, false); // false: do not ask Telegram for its quick view of the page
                 }
                 return;
             }
