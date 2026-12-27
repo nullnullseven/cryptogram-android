@@ -485,6 +485,9 @@ public final class Groups {
                 crypto.setSecret("joined/" + id, TextUtils.join(",", result.people));
             }
         }
+        if (!result.people.isEmpty()) {
+            AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
+        }
         switch (result.kind) {
             case TEXT:
                 answer = result.text;
@@ -1066,7 +1069,11 @@ public final class Groups {
                     } else if (!crypto.isJoined(dialogId)) {
                         problem = t("key.notJoined");
                     } else {
+                        boolean quiet = crypto.changedKeys(dialogId).isEmpty();
                         messages = crypto.prepare(dialogId, ids, now(account), autoDelete);
+                        if (quiet && !crypto.changedKeys(dialogId).isEmpty()) {
+                            AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
+                        }
                     }
                 } catch (GroupCrypto.NobodyException e) {
                     problem = DialogObject.isUserDialog(dialogId) ? t("key.otherNotJoined")
@@ -1640,14 +1647,14 @@ public final class Groups {
             if (changed.isEmpty()) {
                 return;
             }
-            boolean phone = true;
+            Set<Integer> kinds = new HashSet<>();
             for (String notice : changed.values()) {
-                phone &= GroupCrypto.isNewPhone(notice);
+                kinds.add(GroupCrypto.noticeKind(notice));
             }
-            if (!phone) {
-                changed.values().removeIf(GroupCrypto::isNewPhone);
-            }
-            String title = t(phone ? "key.phoneTitle" : "key.newTitle"), words = phone ? "key.phoneText" : "key.newText";
+            int kind = kinds.contains(GroupCrypto.NEW_KEY) ? GroupCrypto.NEW_KEY : kinds.contains((int) GroupCrypto.NEW_PERSON) ? GroupCrypto.NEW_PERSON : GroupCrypto.NEW_PHONE;
+            changed.values().removeIf(notice -> GroupCrypto.noticeKind(notice) != kind);
+            String title = t(kind == GroupCrypto.NEW_KEY ? "key.newTitle" : kind == GroupCrypto.NEW_PERSON ? "key.personTitle" : "key.phoneTitle");
+            String words = kind == GroupCrypto.NEW_KEY ? "key.newText" : kind == GroupCrypto.NEW_PERSON ? "key.personText" : "key.phoneText";
             List<Long> users = new ArrayList<>(changed.keySet());
             AndroidUtilities.runOnUIThread(() -> {
                 org.telegram.ui.ActionBar.BaseFragment screen = BackupHints.screen(true);
@@ -1655,12 +1662,13 @@ public final class Groups {
                     return;
                 }
                 StringBuilder names = new StringBuilder();
-                for (int i = 0; i < Math.min(5, users.size()); i++) {
+                int most = kind == GroupCrypto.NEW_PERSON ? users.size() : 5;
+                for (int i = 0; i < Math.min(most, users.size()); i++) {
                     names.append(i == 0 ? "" : ", ").append(name(account, users.get(i)));
                 }
                 screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
                         .setTitle(title)
-                        .setMessage(t(words, names + (users.size() > 5 ? "…" : "")))
+                        .setMessage(t(words, names + (users.size() > most ? "…" : "")))
                         .setPositiveButton(org.telegram.messenger.LocaleController.getString(R.string.OK), (d, w) -> queue.postRunnable(() -> {
                             crypto.seenChanged(dialogId, changed);
                             handOut(account, dialogId);

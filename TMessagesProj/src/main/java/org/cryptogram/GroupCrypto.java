@@ -42,6 +42,8 @@ public final class GroupCrypto {
     static final int MAX_CAPTION = 1024;
     static final int MAX_FILE_BYTES = 621;
     private static final byte TEXT = 1, FILE = 2;
+    static final int NEW_KEY = 0;
+    static final byte NEW_PHONE = 1, NEW_PERSON = 2;
     static final int MAX_BYTES = 2960;
     static final int BUNDLES_PER_DIRECTORY = 2;
     static final int SMALL = 8, PAIR_MESSAGES = 300;
@@ -317,7 +319,7 @@ public final class GroupCrypto {
             }
             store.put(now + "/greet", new byte[]{1});
             store.put(now + "/from", ByteBuffer.allocate(8).putLong(from).array());
-            for (String dir : new String[]{"/seen/", "/pending/", "/notice/", "/kem/", "/known/"}) {
+            for (String dir : new String[]{"/seen/", "/pending/", "/notice/", "/kem/", "/known/", "/left/"}) {
                 for (String path : store.keys(old + dir)) {
                     String target = now + path.substring(old.length());
                     byte[] value = store.get(path);
@@ -357,6 +359,10 @@ public final class GroupCrypto {
         if (there == null) {
             store.put(target, known);
             return;
+        }
+        byte[] notice = store.get("g/" + to + "/notice/" + user);
+        if (notice != null && notice.length == 33 && notice[0] == NEW_PERSON && !exists(path.replace("/dev/", "/notice/"))) {
+            store.delete("g/" + to + "/notice/" + user);
         }
         boolean thereDirect = newest(there) >= 0;
         if (Arrays.equals(rootOf(known), rootOf(there))) {
@@ -768,8 +774,11 @@ public final class GroupCrypto {
             if (relayedBy == 0) {
                 newcomer(group);
             }
-            if (group < 0 && settled(group, now)) {
-                people.add(from);
+            if (group < 0) {
+                store.put("g/" + group + "/notice/" + from, concat(new byte[]{NEW_PERSON}, key));
+                if (settled(group, now)) {
+                    people.add(from);
+                }
             }
             return Kind.HELLO;
         }
@@ -826,7 +835,7 @@ public final class GroupCrypto {
             greet(group);
         }
         if (user != me && created > newest && store.get("g/" + group + "/notice/" + user) == null) {
-            store.put("g/" + group + "/notice/" + user, concat(new byte[]{1}, entryKey(entry)));
+            store.put("g/" + group + "/notice/" + user, concat(new byte[]{NEW_PHONE}, entryKey(entry)));
         }
         return Kind.HELLO_LINKED;
     }
@@ -1597,6 +1606,19 @@ public final class GroupCrypto {
         return prepare(group, participants, now, 0);
     }
 
+    private void noticeReturn(long group, long user, byte[] record, boolean here) {
+        String left = "g/" + group + "/left/" + user, notice = "g/" + group + "/notice/" + user;
+        boolean away = exists(left);
+        if (!here && !away) {
+            store.put(left, new byte[]{1});
+        } else if (here && away) {
+            if (!exists(notice)) {
+                store.put(notice, concat(new byte[]{NEW_PERSON}, rootOf(record)));
+            }
+            store.delete(left);
+        }
+    }
+
     static long maxAge(long autoDelete) {
         return autoDelete <= 0 ? ROTATE_SENDER_KEY_SEC : Math.max(3600, Math.min(ROTATE_SENDER_KEY_SEC, autoDelete / 4));
     }
@@ -1609,6 +1631,9 @@ public final class GroupCrypto {
         for (String path : store.keys("g/" + group + "/dev/")) {
             byte[] record = store.get(path);
             long user = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+            if (group < 0 && user != me && record != null) {
+                noticeReturn(group, user, record, inGroup.contains(user));
+            }
             for (byte[] entry : usable(group, user, record, inGroup)) {
                 String reader = name(entryKey(entry));
                 byte[] kem = kem(group, user, entryBundle(entry));
@@ -1892,8 +1917,8 @@ public final class GroupCrypto {
         return notice == null || notice.length != 33;
     }
 
-    static boolean isNewPhone(String notice) {
-        return notice.length() == 66;
+    static int noticeKind(String notice) {
+        return notice.length() != 66 ? NEW_KEY : notice.startsWith("01") ? NEW_PHONE : NEW_PERSON;
     }
 
     public synchronized List<Long> waitingChats() {
