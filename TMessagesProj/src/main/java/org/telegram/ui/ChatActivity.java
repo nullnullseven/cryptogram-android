@@ -1689,6 +1689,14 @@ public class ChatActivity extends BaseFragment implements
     private final static int delete_chat = 16;
     private final static int cryptogram_test = 9001;
     private final static int cryptogram_lock = 9002;
+
+    public void cryptogramPaintLock() {
+        final ActionBarMenuItem item = actionBar == null || actionBar.menu == null ? null : actionBar.menu.getItem(cryptogram_lock);
+        if (item != null && org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+            item.setFixedIconColor(getThemedColor(org.cryptogram.Groups.lockColor(currentAccount, dialog_id)));
+        }
+    }
+
     private final static int cryptogram_backup = 9003;
     private final static int cryptogram_mark = 9004;
     private final static int cryptogram_unmark = 9005;
@@ -4401,7 +4409,7 @@ public class ChatActivity extends BaseFragment implements
                 final ActionBarMenuItem cryptogramItem = menu.addItem(cryptogram_lock, org.cryptogram.Groups.lockIcon(currentAccount, dialog_id));
                 cryptogramItem.setContentDescription(cryptogramLocked ? org.cryptogram.Lang.t("chat.lockOn") : org.cryptogram.Lang.t("chat.lockOff"));
                 if (cryptogramLocked) {
-                    cryptogramItem.setFixedIconColor(getThemedColor(Theme.key_avatar_nameInMessageGreen));
+                    cryptogramItem.setFixedIconColor(getThemedColor(org.cryptogram.Groups.lockColor(currentAccount, dialog_id)));
                     org.cryptogram.Reveal.snap(cryptogramItem.getIconView(), dialog_id);
                 }
             }

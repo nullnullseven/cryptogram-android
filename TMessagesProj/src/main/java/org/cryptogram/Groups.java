@@ -884,15 +884,9 @@ public final class Groups {
         SendMessagesHelper.SendMessageParams p = item.p;
         shareKeys(account, dialogId, error -> {
             if (error != null) {
-                StringBuilder unsent = new StringBuilder();
-                for (Outgoing q : list) {
-                    unsent.append(unsent.length() == 0 ? "" : "\n").append(q.text());
-                    if (q.file != null) {
-                        q.file.sealed.delete();
-                    }
+                if (!error.equals(t("key.notJoined")) || !askConnect(BackupHints.screen(true), account, dialogId, true, () -> sendNext(account, dialogId), problem -> dropOutbox(key, problem == null ? error : problem))) {
+                    dropOutbox(key, error);
                 }
-                outbox.remove(key);
-                notSent(error, unsent.toString());
                 return;
             }
             queue.postRunnable(() -> {
@@ -955,6 +949,21 @@ public final class Groups {
                 });
             });
         });
+    }
+
+    private static void dropOutbox(String key, String error) {
+        ArrayList<Outgoing> list = outbox.remove(key);
+        if (list == null) {
+            return;
+        }
+        StringBuilder unsent = new StringBuilder();
+        for (Outgoing q : list) {
+            unsent.append(unsent.length() == 0 ? "" : "\n").append(q.text());
+            if (q.file != null) {
+                q.file.sealed.delete();
+            }
+        }
+        notSent(error, unsent.toString());
     }
 
     private static void notSent(String error, String text) {
@@ -1279,8 +1288,11 @@ public final class Groups {
             return;
         }
         boolean personal = DialogObject.isUserDialog(dialogId);
-        boolean connected = crypto == null || crypto.isJoined(dialogId);
-        if (isLocked(account, dialogId) && connected) {
+        if (isLocked(account, dialogId) && crypto != null && !connected(crypto, dialogId) && available(account, dialogId)) {
+            askConnect(chat, account, dialogId, false, () -> tellChanged(account, dialogId), problem -> {});
+            return;
+        }
+        if (isLocked(account, dialogId)) {
             chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                     .setTitle(t("lock.openTitle"))
                     .setMessage(t("lock.openText"))
@@ -1298,42 +1310,135 @@ public final class Groups {
             toast(t("msg.noStore"));
             return;
         }
-        if (crypto.isJoined(dialogId)) {
+        if (connected(crypto, dialogId)) {
             setLocked(account, dialogId, true);
             Reveal.prepare(dialogId);
             reopen(chat);
             return;
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
-                .setTitle(isLocked(account, dialogId) ? t("lock.phoneTitle") : t("lock.onTitle"))
-                .setMessage((isLocked(account, dialogId) ? t("lock.phoneText") + "\n\n" : "") + (personal ? t("lock.personalText") + "\n\n"
+                .setTitle(t("lock.onTitle"))
+                .setMessage((personal ? t("lock.personalText") + "\n\n"
                         : t("lock.groupText") + "\n\n⚠️ " + t("lock.limit", MAX_MEMBERS) + "\n\n")
                         + t("lock.onText"))
-                .setPositiveButton(t("lock.on"), (d, w) -> loadMembers(account, dialogId, (ids, error) -> {
-                    if (error != null) {
-                        toast(error);
+                .setPositiveButton(t("lock.on"), (d, w) -> connect(account, dialogId, problem -> {
+                    if (problem != null) {
+                        toast(problem);
                         return;
                     }
-                    String hello = crypto.join(dialogId, now(account));
-                    sendService(account, dialogId, hello, problem -> {
-                        if (problem != null) {
-                            crypto.leave(dialogId);
-                            toast(problem);
-                            return;
-                        }
-                        setLocked(account, dialogId, true);
-                        Reveal.prepare(dialogId);
-                        reopen(chat);
-                        BackupHints.onLocked();
-                    });
+                    setLocked(account, dialogId, true);
+                    Reveal.prepare(dialogId);
+                    reopen(chat);
+                    BackupHints.onLocked();
                 }))
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
-                .setNeutralButton(isLocked(account, dialogId) ? t("lock.openLock") : null, (d, w) -> {
-                    chat.saveDraft();
-                    setLocked(account, dialogId, false);
-                    reopen(chat);
-                })
                 .create());
+    }
+
+    private static boolean connected(GroupCrypto crypto, long dialogId) {
+        return crypto.isJoined(dialogId) && !crypto.flag("unsent/" + dialogId);
+    }
+
+    public static int lockColor(int account, long dialogId) {
+        GroupCrypto crypto = crypto(account);
+        return crypto == null || isSafe(account, dialogId) || connected(crypto, dialogId)
+                ? org.telegram.ui.ActionBar.Theme.key_avatar_nameInMessageGreen : org.telegram.ui.ActionBar.Theme.key_avatar_nameInMessageOrange;
+    }
+
+    private static void paintLock(int account, long dialogId) {
+        org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getSafeLastFragment();
+        if (fragment instanceof ChatActivity && fragment.getCurrentAccount() == account && ((ChatActivity) fragment).getDialogId() == dialogId && !Duress.isActive()) {
+            ((ChatActivity) fragment).cryptogramPaintLock();
+        }
+    }
+
+    private static final ConcurrentHashMap<String, Object> connecting = new ConcurrentHashMap<>();
+    private static final Map<String, Object> lastAttempt = new HashMap<>();
+    private static final Set<String> askedConnect = new HashSet<>();
+
+    private static void connect(int account, long dialogId, Callback callback) {
+        String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
+        if (connecting.containsKey(key)) {
+            callback.done(t("lock.busy"));
+            return;
+        }
+        Object attempt = new Object();
+        connecting.put(key, attempt);
+        lastAttempt.put(key, attempt);
+        AndroidUtilities.runOnUIThread(() -> connecting.remove(key, attempt), 60_000);
+        loadMembers(account, dialogId, (ids, error) -> {
+            GroupCrypto crypto = crypto(account);
+            String hello = null, problem = error;
+            if (problem == null && crypto == null) {
+                problem = t("msg.noStore");
+            }
+            if (problem == null) {
+                try {
+                    crypto.setFlag("unsent/" + dialogId, true);
+                    hello = crypto.join(dialogId, now(account));
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    problem = t("key.prepare");
+                }
+            }
+            if (problem != null) {
+                connecting.remove(key, attempt);
+                callback.done(problem);
+                return;
+            }
+            sendService(account, dialogId, hello, failure -> {
+                connecting.remove(key, attempt);
+                if (failure != null) {
+                    if (lastAttempt.get(key) == attempt) {
+                        crypto.leave(dialogId);
+                        crypto.setFlag("unsent/" + dialogId, false);
+                    }
+                    callback.done(failure);
+                    return;
+                }
+                crypto.setFlag("unsent/" + dialogId, false);
+                askedConnect.remove(key);
+                callback.done(null);
+            });
+        });
+    }
+
+    private static boolean askConnect(org.telegram.ui.ActionBar.BaseFragment screen, int account, long dialogId, boolean sending, Runnable done, Callback cancelled) {
+        GroupCrypto crypto = crypto(account);
+        if (screen == null || crypto == null || screen.getCurrentAccount() != account || ((ChatActivity) screen).getDialogId() != dialogId
+                || !isLocked(account, dialogId) || !available(account, dialogId)) {
+            return false;
+        }
+        boolean[] chosen = new boolean[1];
+        return screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                .setTitle(t("lock.phoneTitle"))
+                .setMessage(t(crypto.replaced(dialogId) ? "lock.replaced" : "lock.newHere") + "\n\n" + t("lock.phoneText"))
+                .setPositiveButton(t(sending ? "lock.connectSend" : "lock.connect"), (d, w) -> {
+                    chosen[0] = true;
+                    connect(account, dialogId, problem -> {
+                        paintLock(account, dialogId);
+                        if (problem != null) {
+                            if (!sending) {
+                                toast(problem);
+                            }
+                            cancelled.done(problem);
+                            return;
+                        }
+                        toast(t("chat.lockOn"));
+                        done.run();
+                    });
+                })
+                .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
+                .setNeutralButton(sending ? null : t("lock.openLock"), (d, w) -> {
+                    ((ChatActivity) screen).saveDraft();
+                    setLocked(account, dialogId, false);
+                    reopen((ChatActivity) screen);
+                })
+                .create(), d -> {
+                    if (!chosen[0]) {
+                        cancelled.done(null);
+                    }
+                }) != null;
     }
 
     private static void onSafeClick(ChatActivity chat, GroupCrypto crypto) {
@@ -1451,6 +1556,17 @@ public final class Groups {
     private static void tellChanged(int account, long dialogId) {
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
+            boolean away = crypto != null && !connected(crypto, dialogId);
+            AndroidUtilities.runOnUIThread(() -> paintLock(account, dialogId));
+            if (away) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
+                    if (!connecting.containsKey(key) && !connected(crypto, dialogId) && !askedConnect.contains(key) && askConnect(BackupHints.screen(true), account, dialogId, false, () -> tellChanged(account, dialogId), problem -> {})) {
+                        askedConnect.add(key);
+                    }
+                });
+                return;
+            }
             Map<Long, String> changed = crypto == null ? new HashMap<>() : crypto.changedKeys(dialogId);
             if (changed.isEmpty()) {
                 return;

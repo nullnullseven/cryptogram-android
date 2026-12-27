@@ -271,12 +271,31 @@ public final class GroupCrypto {
             }
             ECPrivateKey key = ECPrivateKey.generate();
             byte[] unsigned = ByteBuffer.allocate(BUNDLE - 64).putLong(me).put(pub(identity.getPublicKey().getPublicKey()))
-                    .put(pub(key.publicKey())).putInt((int) now).array();
+                    .put(pub(key.publicKey())).putInt((int) after(group, now)).array();
             byte[] bundle = concat(unsigned, identity.getPrivateKey().calculateSignature(signedPart("hello", group, unsigned)));
             store.put("g/" + group + "/wrap", concat(key.serialize(), bundle));
             result[0] = bundle;
         });
         return PREFIX + "H" + Base62.encode(result[0]);
+    }
+
+    private long after(long group, long now) {
+        long at = now;
+        for (String slot : new String[]{"/wrap", "/wrapold"}) {
+            byte[] mine = store.get("g/" + group + slot);
+            if (mine != null) {
+                at = Math.max(at, created(Arrays.copyOfRange(mine, 32, mine.length)) + 1);
+            }
+        }
+        byte[] other = store.get("g/" + group + "/other");
+        if (other != null) {
+            at = Math.max(at, ByteBuffer.wrap(other).getLong() + 1);
+        }
+        return Math.min(at, now + 86400);
+    }
+
+    public synchronized boolean replaced(long group) {
+        return !isJoined(group) && store.get("g/" + group + "/wrapold") != null;
     }
 
     public synchronized void leave(long group) {
@@ -336,13 +355,16 @@ public final class GroupCrypto {
         if (from == me) {
             byte[] mine = store.get("g/" + group + "/wrap");
             boolean otherDevice = !Arrays.equals(key, pub(identity.getPublicKey().getPublicKey()));
+            if (relayedBy == 0 && otherDevice) {
+                byte[] other = store.get("g/" + group + "/other");
+                if (other == null || created > ByteBuffer.wrap(other).getLong()) {
+                    store.put("g/" + group + "/other", ByteBuffer.allocate(8).putLong(created).array());
+                }
+            }
             if (relayedBy == 0 && otherDevice && mine != null && created > created(Arrays.copyOfRange(mine, 32, mine.length))) {
                 store.put("g/" + group + "/wrapold", mine);
                 store.delete("g/" + group + "/wrap");
                 return Kind.HELLO_CHANGED;
-            }
-            if (relayedBy == 0 && otherDevice && mine == null) {
-                store.put("g/" + group + "/other", ByteBuffer.allocate(8).putLong(created).array());
             }
             return Kind.SERVICE;
         }
