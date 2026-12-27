@@ -359,7 +359,6 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
 
     private void searchServerStickers(final String emoji, final String originalEmoji) {
         if (org.cryptogram.Groups.encryptedChatOpen()) {
-            // would show Telegram the emoji before it is encrypted
             return;
         }
         TLRPC.TL_messages_getStickers req = new TLRPC.TL_messages_getStickers();

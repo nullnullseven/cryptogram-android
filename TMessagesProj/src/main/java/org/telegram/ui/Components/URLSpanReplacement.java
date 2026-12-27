@@ -20,7 +20,6 @@ public class URLSpanReplacement extends URLSpan {
 
     private TextStyleSpan.TextStyleRun style;
     private boolean navigateToPremiumBot;
-    /** What the text says at this link, see org.cryptogram.Links. */
     public String cryptogramText;
 
     public URLSpanReplacement(String url) {

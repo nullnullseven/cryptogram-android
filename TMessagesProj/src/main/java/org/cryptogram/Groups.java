@@ -40,17 +40,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
-/** Connects GroupCrypto to Telegram: what is shown, what is sent, and the lock in the chat header. */
 public final class Groups {
 
-    /** The protocol manages 1000, but each rotation costs a message per 29 people, and Telegram limits frequent sending. */
     public static final int MAX_MEMBERS = 200;
 
     private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMS][0-9A-Za-z]{12,}");
 
     private static final ConcurrentHashMap<Long, GroupCrypto> cryptos = new ConcurrentHashMap<>();
     private static final DispatchQueue queue = new DispatchQueue("cryptogram");
-    /** Decrypted texts of the messages seen recently; only in memory. */
     private static final Map<String, Opened> shown = new LinkedHashMap<String, Opened>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Entry<String, Opened> eldest) {
@@ -63,9 +60,7 @@ public final class Groups {
 
     private static final class Opened {
         final String text;
-        /** not null if the message carries an encrypted file; the text is then the caption */
         final FileCrypto.Info file;
-        /** false if the text is only an explanation why the message cannot be read */
         final boolean ok;
         Opened(String text, FileCrypto.Info file, boolean ok) { this.text = text; this.file = file; this.ok = ok; }
     }
@@ -89,7 +84,7 @@ public final class Groups {
                 if (crypto == null) {
                     long since = android.os.SystemClock.elapsedRealtime() - storeFailed;
                     if (storeFailed != 0 && since < 10_000) {
-                        return null; // every message on the screen asks
+                        return null;
                     }
                     try {
                         crypto = new GroupCrypto(CryptoDb.open(ApplicationLoader.applicationContext, userId), userId);
@@ -106,26 +101,20 @@ public final class Groups {
         return crypto;
     }
 
-    /** When the keys could not be opened last time; under the lock of "cryptos". */
     private static long storeFailed;
 
     private static long now(int account) {
         return ConnectionsManager.getInstance(account).getCurrentTime();
     }
 
-    // ---- state ----
-
-    /** Groups, private chats and "Saved Messages"; not Telegram's own secret chats. */
     private static boolean supported(int account, long dialogId) {
         return DialogObject.isChatDialog(dialogId) || DialogObject.isUserDialog(dialogId);
     }
 
-    /** "Saved Messages": no other people, no handing out of keys, see "the safe" in GroupCrypto. */
     static boolean isSafe(int account, long dialogId) {
         return dialogId != 0 && dialogId == UserConfig.getInstance(account).getClientUserId();
     }
 
-    /** Private groups (in a public one anybody can come and read) and chats with people. */
     public static boolean available(int account, long dialogId) {
         if (isSafe(account, dialogId)) {
             return true;
@@ -146,13 +135,10 @@ public final class Groups {
 
     private static final Map<String, Boolean> lockCache = new ConcurrentHashMap<>();
 
-    /** The lock is closed: texts are sent encrypted and shown decrypted. */
     public static boolean isLocked(int account, long dialogId) {
-        // other encrypted chats are hidden with the spare passcode, but "Saved Messages" can be opened and must behave as usual there
         return !(Duress.isActive() && isSafe(account, dialogId)) && lockClosed(account, dialogId);
     }
 
-    /** A draft written behind the lock must not go to the cloud, whatever passcode is entered later. */
     public static boolean keepsDraft(int account, long dialogId) {
         return lockClosed(account, dialogId);
     }
@@ -165,8 +151,6 @@ public final class Groups {
         Boolean value = lockCache.get(key);
         if (value == null) {
             GroupCrypto crypto = crypto(account);
-            // the wish to encrypt is remembered outside of the database too: if the keys cannot be opened,
-            // nothing may silently go out as plain text
             value = prefs().getBoolean("lock_" + key, false);
             if (crypto != null || value) {
                 lockCache.put(key, value);
@@ -182,7 +166,6 @@ public final class Groups {
         touched(account).add(dialogId);
     }
 
-    /** Chats where encryption has ever been used, by the user or by the others. The spare passcode hides them. */
     private static final ConcurrentHashMap<Long, Set<Long>> touched = new ConcurrentHashMap<>();
 
     static Set<Long> touched(int account) {
@@ -212,7 +195,6 @@ public final class Groups {
         }
     }
 
-    /** True if the chat may show what is decrypted in it. */
     static boolean opens(int account, long dialogId) {
         return !Duress.isActive() && isLocked(account, dialogId);
     }
@@ -232,7 +214,6 @@ public final class Groups {
         return result;
     }
 
-    /** After restoring: the chat is shown decrypted, and nothing can go out as plain text by mistake. */
     static void restoreLock(int account, long dialogId) {
         if (supported(account, dialogId) && !prefs().contains("lock_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId)) {
             setLocked(account, dialogId, true);
@@ -243,10 +224,6 @@ public final class Groups {
         return "lock_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
     }
 
-    /**
-     * Telegram turns a group into a supergroup with another id, sometimes just because of a changed setting. The lock must
-     * stay closed there, otherwise the next message would go out as plain text. The keys move too, see GroupCrypto.move().
-     */
     public static void onMigrated(int account, TLRPC.Chat chat) {
         if (chat.migrated_to == null || chat.migrated_to.channel_id == 0) {
             return;
@@ -263,7 +240,6 @@ public final class Groups {
         }
     }
 
-    /** Asked once per start of the app: Telegram shows us the old group again and again. */
     private static final Set<String> moved = ConcurrentHashMap.newKeySet();
 
     private static void move(int account, long from, long to) {
@@ -275,7 +251,6 @@ public final class Groups {
         if (!crypto.move(from, to)) {
             return;
         }
-        // what has come to the new group before is read once more, now with the keys
         String chat = account + "/" + to + "/";
         synchronized (shown) {
             shown.keySet().removeIf(key -> key.startsWith(chat));
@@ -288,10 +263,6 @@ public final class Groups {
         handOut(account, to);
     }
 
-    /**
-     * On the storage queue, before Telegram deletes messages from its database: what was decrypted from them goes too,
-     * and so it does not get into the next backup. dialogId == 0: ordinary groups and private chats, their message ids are not repeated.
-     */
     public static void onDeleting(int account, org.telegram.SQLite.SQLiteDatabase database, long dialogId, String condition) {
         try {
             if (dialogId != 0 && !prefs().contains(lockKey(account, dialogId))) {
@@ -322,7 +293,6 @@ public final class Groups {
                         }
                         TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                         data.reuse();
-                        // a forwarded copy may still have its original in another place
                         if (isOurs(message) && message.fwd_from == null && GroupCrypto.isMessage(message.message)) {
                             texts.add(message.message);
                         }
@@ -364,15 +334,12 @@ public final class Groups {
         }
     }
 
-    /** The texts in memory are out of date after cleaning or restoring. */
     static void forgetShown() {
         synchronized (shown) {
             shown.clear();
         }
         searched.clear();
     }
-
-    // ---- showing ----
 
     public static boolean isOurs(TLRPC.Message message) {
         return message != null && message.action == null && GroupCrypto.isOurs(message.message);
@@ -382,10 +349,6 @@ public final class Groups {
         return Base62.encode(GroupCrypto.sha(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
-    /**
-     * What to show instead of the letters and digits; null for every ordinary message.
-     * TLRPC.Message itself is never changed, so the decrypted text cannot leak into Telegram's database or requests.
-     */
     public static CharSequence show(int account, TLRPC.Message message) {
         if (!isOurs(message)) {
             return null;
@@ -416,7 +379,6 @@ public final class Groups {
             }
             return t("msg.keys");
         }
-        // messages of other chats forwarded to "Saved Messages" were always shown there
         boolean open = isLocked(account, dialogId) || type == 'M' && isSafe(account, dialogId);
         if (!open) {
             if (type == 'M' && message.fwd_from == null && !message.out && DialogObject.isUserDialog(dialogId) && available(account, dialogId)) {
@@ -429,7 +391,7 @@ public final class Groups {
         }
         if (result != null && result.file != null && TextUtils.isEmpty(result.text)) {
             if (message instanceof Media.Shown) {
-                return null; // Telegram itself writes "Photo", "Voice message" and so on
+                return null;
             }
             return "🔒 " + t("msg.file");
         }
@@ -444,7 +406,6 @@ public final class Groups {
                 : "🔒 " + (DialogObject.isUserDialog(dialogId) && !message.out && message.fwd_from == null && !isSafe(account, dialogId) ? t("msg.keyLater") : t("msg.noKey"));
     }
 
-    /** The text under a file, for the places that do not use show(). */
     public static String caption(int account, TLRPC.Message message) {
         if (!isOurs(message)) {
             return message.message;
@@ -453,7 +414,6 @@ public final class Groups {
         return text == null ? "" : text.toString();
     }
 
-    /** What is inside the encrypted file; null if there is no key or it is not a file. */
     static FileCrypto.Info fileInfo(int account, TLRPC.Message message) {
         Opened opened = process(account, MessageObject.getDialogId(message), message);
         return opened == null ? null : opened.file;
@@ -462,7 +422,6 @@ public final class Groups {
     private static long senderOf(int account, TLRPC.Message message) {
         long dialogId = MessageObject.getDialogId(message);
         if (DialogObject.isUserDialog(dialogId)) {
-            // from_id is often empty here, and Telegram then puts the other person into it even for our own messages
             return message.out ? UserConfig.getInstance(account).getClientUserId() : dialogId;
         }
         if (message.from_id instanceof TLRPC.TL_peerUser) {
@@ -476,7 +435,6 @@ public final class Groups {
         return user == null ? t("msg.member") : UserObject.getUserName(user);
     }
 
-    /** Feeds a message to the protocol. Returns the text or an explanation; null if there is no key. */
     private static Opened process(int account, long dialogId, TLRPC.Message message) {
         String text = message.message;
         char type = text.charAt(GroupCrypto.PREFIX.length());
@@ -509,7 +467,6 @@ public final class Groups {
                 break;
             case HELLO:
                 if (type == 'K' && DialogObject.isUserDialog(dialogId)) {
-                    // our texts will be opened with this key, and no other line in the chat would say so; in a group see the list of members
                     crypto.setFlag("first/" + digest(text), true);
                 }
                 break;
@@ -550,7 +507,6 @@ public final class Groups {
         return opened;
     }
 
-    /** 0 - ordinary message, 1 - grey line in the middle, 2 - not shown in the chat at all. */
     public static int lineType(int account, TLRPC.Message message) {
         if (!isOurs(message)) {
             return 0;
@@ -570,12 +526,10 @@ public final class Groups {
         return crypto != null && (crypto.flag("first/" + id) || crypto.flag("changed/" + id) || crypto.flag("blocked/" + id)) ? 1 : 2;
     }
 
-    /** Notifications made by Telegram's push server contain the raw letters. */
     public static String cleanPush(String text) {
         return text == null || !text.contains(GroupCrypto.PREFIX) ? text : IN_PUSH.matcher(text).replaceAll(Duress.isActive() ? org.telegram.messenger.LocaleController.getString(R.string.Message) : "🔒 " + t("msg.encrypted"));
     }
 
-    /** Key handouts must not ring. */
     public static void removeService(Collection<MessageObject> messages) {
         if (messages == null) {
             return;
@@ -587,8 +541,6 @@ public final class Groups {
             }
         }
     }
-
-    // ---- a message came before its key ----
 
     private static void wait(int account, long dialogId, long from, TLRPC.Message message) {
         String key = account + "/" + dialogId;
@@ -603,7 +555,7 @@ public final class Groups {
         }
         GroupCrypto crypto = crypto(account);
         if (crypto == null || !crypto.isJoined(dialogId)) {
-            return; // the keys may still move here from the old group
+            return;
         }
         String person = key + "/" + from;
         Long last = searched.get(person);
@@ -614,10 +566,6 @@ public final class Groups {
         AndroidUtilities.runOnUIThread(() -> searchHandout(account, dialogId, from, message.id, 5));
     }
 
-    /**
-     * The handout is usually earlier than the text, so it is looked for among older messages of the same person. If the text was
-     * waiting for us, the handout is later and comes by itself. beforeId == 0: from the newest message.
-     */
     private static void searchHandout(int account, long dialogId, long from, int beforeId, int pages) {
         MessagesController controller = MessagesController.getInstance(account);
         TLObject request;
@@ -661,7 +609,6 @@ public final class Groups {
         }));
     }
 
-    /** Returns how many messages are still closed. */
     private static int retryWaiting(int account, long dialogId) {
         List<TLRPC.Message> list;
         String key = account + "/" + dialogId;
@@ -674,7 +621,6 @@ public final class Groups {
         }
         ArrayList<MessageObject> opened = new ArrayList<>();
         for (TLRPC.Message message : list) {
-            // a message that is still closed puts itself back into the waiting list
             if (process(account, dialogId, message) != null) {
                 opened.add(new MessageObject(account, message, true, true));
             }
@@ -686,7 +632,6 @@ public final class Groups {
         return list.size() - opened.size();
     }
 
-    /** Main thread. */
     static void refreshPreviews(int account) {
         androidx.collection.LongSparseArray<ArrayList<MessageObject>> all = MessagesController.getInstance(account).dialogMessage;
         for (int i = 0; i < all.size(); i++) {
@@ -709,20 +654,17 @@ public final class Groups {
                 if (message != null && isOurs(message.messageOwner)) {
                     message.messageOwner = Media.wrap(account, message.messageOwner);
                     message.updateMessageText();
-                    message.contentType = 0; // could have been hidden with the spare passcode
+                    message.contentType = 0;
                     message.setType();
-                    message.caption = null; // otherwise the old one stays
+                    message.caption = null;
                     message.generateCaption();
                 }
             }
         }
     }
 
-    // ---- the other person has joined after we wrote ----
-
     private static final Set<String> handing = new HashSet<>();
 
-    /** Sends the key to the texts that are waiting for this person, or to a group that has moved. Does nothing in all other cases. */
     private static void handOut(int account, long dialogId) {
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
@@ -743,14 +685,11 @@ public final class Groups {
                 if (controller.blockePeers.indexOfKey(dialogId) >= 0 || !handing.add(key)) {
                     return;
                 }
-                // if it fails, the next connection or the next text tries again
-                // (in a group not at once: every key that comes from the others would ask again)
                 shareKeys(account, dialogId, error -> AndroidUtilities.runOnUIThread(() -> handing.remove(key), error != null && dialogId < 0 ? 60_000 : 0));
             });
         });
     }
 
-    /** Main thread. */
     public static void onConnected(int account) {
         if (UserConfig.getInstance(account).getClientUserId() == 0 || touched(account).isEmpty()) {
             return;
@@ -770,19 +709,13 @@ public final class Groups {
 
     private static final Set<String> toldLater = new HashSet<>();
 
-    /** Main thread. Once per start of the app for each chat. */
     private static void tellLater(int account, long dialogId) {
-        // a video is sent long after the user has touched the screen, which may be locked by now
         if (!Duress.covered() && toldLater.add(account + "/" + dialogId)) {
             toast(t("send.later"));
-            // perhaps they joined long ago and this phone has not seen it
             searchHandout(account, dialogId, dialogId, 0, 5);
         }
     }
 
-    // ---- sending ----
-
-    /** True if the message was taken over (or refused) and must not go out in the usual way. */
     public static boolean interceptSend(int account, SendMessagesHelper.SendMessageParams p) {
         if (p.replyQuote != null && p.replyQuote.message != null && isOurs(p.replyQuote.message.messageOwner)) {
             p.replyQuote = null;
@@ -805,7 +738,7 @@ public final class Groups {
             return true;
         }
         p.replyQuote = null;
-        p.effect_id = 0; // Telegram would see the effect, and it says something about the text
+        p.effect_id = 0;
         if (!media) {
             encryptAndSend(account, new Outgoing(p, null));
             return true;
@@ -825,14 +758,12 @@ public final class Groups {
         return true;
     }
 
-    /** Forwarding. True if it was taken over (or refused) and Telegram must not forward in its own way. */
     public static boolean interceptForward(int account, ArrayList<MessageObject> messages, long peer, boolean hideSender, boolean hideCaption,
                                            boolean notify, int scheduleDate, MessageObject topic, long payStars, boolean special) {
         if (!isLocked(account, peer)) {
             if (!isSafe(account, peer)) {
                 for (MessageObject m : messages) {
                     if (m != null && m.messageOwner != null && GroupCrypto.isSafe(m.messageOwner.message)) {
-                        // Telegram would copy the letters and digits, and nobody else has the key to them
                         toast(t("send.fromSafe"));
                         return true;
                     }
@@ -848,7 +779,6 @@ public final class Groups {
         return true;
     }
 
-    /** The decrypted text or caption for a repost; null if the message is not open right now. */
     static String openedText(int account, TLRPC.Message message) {
         if (!GroupCrypto.isMessage(message.message) || !isLocked(account, MessageObject.getDialogId(message))) {
             return null;
@@ -868,12 +798,10 @@ public final class Groups {
         return true;
     }
 
-    /** Telegram sees every reaction: whose, to which message and which one. */
     public static boolean reactionsOff(MessageObject message) {
         return message != null && !Extras.lockedReactions() && (isOurs(message.messageOwner) || isLocked(message.currentAccount, message.getDialogId()));
     }
 
-    /** The AI editor works on Telegram's servers and would show them the text before it is encrypted. */
     public static boolean refuseAi(int account, long dialogId) {
         if (!isLocked(account, dialogId)) {
             return false;
@@ -882,7 +810,6 @@ public final class Groups {
         return true;
     }
 
-    /** For code that does not know its chat: is an encrypted chat open right now? */
     public static boolean encryptedChatOpen() {
         org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getLastFragment();
         if (fragment == null) {
@@ -891,13 +818,11 @@ public final class Groups {
         if (fragment instanceof ChatActivity) {
             return isLocked(fragment.getCurrentAccount(), ((ChatActivity) fragment).getDialogId());
         }
-        // an editor opened from the chat lies right above it
         List<org.telegram.ui.ActionBar.BaseFragment> stack = fragment.getParentLayout() == null ? null : fragment.getParentLayout().getFragmentStack();
         org.telegram.ui.ActionBar.BaseFragment under = stack == null || stack.size() < 2 ? null : stack.get(stack.size() - 2);
         return under instanceof ChatActivity && isLocked(under.getCurrentAccount(), ((ChatActivity) under).getDialogId());
     }
 
-    /** Translation and AI: the text being written would be shown to the server. */
     public static boolean refuseServer() {
         if (!encryptedChatOpen()) {
             return false;
@@ -918,11 +843,9 @@ public final class Groups {
     }
 
     private interface Callback {
-        /** error is null on success */
         void done(String error);
     }
 
-    // one text at a time for each group, otherwise a short message could overtake a long one
     private static final Map<String, ArrayList<Outgoing>> outbox = new HashMap<>();
 
     static final class Outgoing {
@@ -982,7 +905,6 @@ public final class Groups {
                         FileCrypto.Info info = item.file.info;
                         text = "";
                         if (info.encode().length > GroupCrypto.MAX_FILE_BYTES) {
-                            // a long caption does not fit under a file and follows as a separate message
                             text = info.caption;
                             info.caption = "";
                         }
@@ -1037,7 +959,6 @@ public final class Groups {
 
     private static void notSent(String error, String text) {
         if (Duress.covered()) {
-            // the text must not be seen over the lock screen or with the spare passcode, and must not be lost either
             AndroidUtilities.runOnUIThread(() -> notSent(error, text), 3000);
             return;
         }
@@ -1046,7 +967,6 @@ public final class Groups {
             toast(t("send.failedWhy", error));
             return;
         }
-        // the text has already left the input field; without this it would be lost
         new AlertDialog.Builder(fragment.getParentActivity())
                 .setTitle(t("send.failed"))
                 .setMessage(error + "\n\n" + t("send.yourText") + "\n" + text)
@@ -1054,13 +974,12 @@ public final class Groups {
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null)
                 .setOnDismissListener(d -> {
                     if (Duress.isActive()) {
-                        notSent(error, text); // closed by the spare passcode, not by the user
+                        notSent(error, text);
                     }
                 })
                 .show();
     }
 
-    /** Makes sure that everyone who joined has our current key. The callback comes on the main thread. */
     private static void shareKeys(int account, long dialogId, Callback callback) {
         if (isSafe(account, dialogId)) {
             callback.done(crypto(account) == null ? t("msg.noStore") : null);
@@ -1116,7 +1035,6 @@ public final class Groups {
         });
     }
 
-    /** Seconds; 0 if messages are not deleted. Main thread. */
     private static int autoDelete(int account, long dialogId) {
         MessagesController controller = MessagesController.getInstance(account);
         TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
@@ -1173,7 +1091,6 @@ public final class Groups {
         });
     }
 
-    /** In private chats the answer has no text; without the message itself our own "connected" line would not be in the chat. */
     private static TLRPC.Updates whole(int account, long dialogId, String text, TLRPC.TL_updateShortSentMessage sent) {
         TLRPC.TL_message message = new TLRPC.TL_message();
         message.id = sent.id;
@@ -1201,13 +1118,10 @@ public final class Groups {
         return updates;
     }
 
-    // ---- who is in the group ----
-
     private interface MembersCallback {
         void done(Set<Long> ids, String error);
     }
 
-    /** On the main thread. The answer is at most 20 seconds old: a person who has left must not get new keys. */
     private static void loadMembers(int account, long dialogId, MembersCallback callback) {
         if (DialogObject.isUserDialog(dialogId)) {
             Set<Long> two = new HashSet<>();
@@ -1301,13 +1215,10 @@ public final class Groups {
         callback.done(ids, null);
     }
 
-    // ---- the lock ----
-
     public static int lockIcon(int account, long dialogId) {
         return isLocked(account, dialogId) ? R.drawable.wallet_comment_locked : R.drawable.wallet_comment_unlocked;
     }
 
-    /** A thin line above an ordinary chat. Nothing is forbidden there, the user just knows. Only the small sign on the right can be tapped: the line itself is easily touched while scrolling. */
     public static android.view.View openChatWarning(ChatActivity chat) {
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
@@ -1333,7 +1244,7 @@ public final class Groups {
                     downY = event.getY();
                     calm = chat.getChatListView() == null || chat.getChatListView().getScrollState() == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE;
                 } else if (Math.hypot(event.getX() - downX, event.getY() - downY) > AndroidUtilities.dp(8)) {
-                    calm = false; // a swipe that has begun here
+                    calm = false;
                 }
                 if (!calm) {
                     setPressed(false);
@@ -1374,7 +1285,6 @@ public final class Groups {
                     .setTitle(t("lock.openTitle"))
                     .setMessage(t("lock.openText"))
                     .setPositiveButton(t("lock.open"), (d, w) -> {
-                        // what is typed but not sent stays on the phone: after opening the lock it would go to the cloud as a draft
                         chat.saveDraft();
                         setLocked(account, dialogId, false);
                         reopen(chat);
@@ -1407,7 +1317,6 @@ public final class Groups {
                     String hello = crypto.join(dialogId, now(account));
                     sendService(account, dialogId, hello, problem -> {
                         if (problem != null) {
-                            // nobody has seen the key: forget it, so that the next attempt posts a new one
                             crypto.leave(dialogId);
                             toast(problem);
                             return;
@@ -1531,7 +1440,6 @@ public final class Groups {
         });
     }
 
-    /** The chat is on the screen. */
     public static void onChatOpened(ChatActivity chat) {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
@@ -1540,7 +1448,6 @@ public final class Groups {
         }
     }
 
-    /** Somebody's key has changed: says so until the user has agreed, even if the line in the chat was missed or is gone. */
     private static void tellChanged(int account, long dialogId) {
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
@@ -1552,7 +1459,7 @@ public final class Groups {
             AndroidUtilities.runOnUIThread(() -> {
                 org.telegram.ui.ActionBar.BaseFragment screen = BackupHints.screen(true);
                 if (screen == null || screen.getCurrentAccount() != account || ((ChatActivity) screen).getDialogId() != dialogId || !isLocked(account, dialogId)) {
-                    return; // when the chat is opened next time
+                    return;
                 }
                 StringBuilder names = new StringBuilder();
                 for (int i = 0; i < Math.min(5, users.size()); i++) {
@@ -1599,7 +1506,6 @@ public final class Groups {
                     handOut(account, dialogId);
                     toast(t("lock.confirmed"));
                     if (member.blocked) {
-                        // what was refused because of the unconfirmed key deserves another try
                         synchronized (shown) {
                             shown.clear();
                         }

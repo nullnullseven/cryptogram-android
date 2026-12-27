@@ -451,8 +451,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         public void update(boolean diff) {
             ArrayList<Integer> oldHashes = new ArrayList<>(hashes);
-            // on the first update there is nothing to diff against, the empty old list would
-            // make DiffUtil report inserts for sections the adapter has not counted yet
             boolean hadHashes = hashesComputed;
             updateHashes();
 

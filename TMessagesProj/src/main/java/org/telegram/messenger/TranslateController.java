@@ -168,7 +168,7 @@ public class TranslateController extends BaseController {
             !messageObject.isOutOwner() &&
             !messageObject.isRestrictedMessage &&
             !messageObject.isSponsored() &&
-            !org.cryptogram.Groups.isOurs(messageObject.messageOwner) && // a voice message turned into text here would go to the server
+            !org.cryptogram.Groups.isOurs(messageObject.messageOwner) &&
             !(MessageObject.getMedia(messageObject) instanceof TLRPC.TL_messageMediaWidget) &&
             (
                 messageObject.type == MessageObject.TYPE_TEXT ||

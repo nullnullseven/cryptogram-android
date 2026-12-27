@@ -69,7 +69,6 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
 
     private boolean isGroup;
     private ArrayList<Long> uidArray;
-    /** Cryptogram: with the hidden people, who are not shown but must not be lost. */
     private ArrayList<Long> cryptogramAll;
     private boolean isAlwaysShare;
     public int rulesType;

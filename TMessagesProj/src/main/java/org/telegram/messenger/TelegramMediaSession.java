@@ -130,7 +130,6 @@ public class TelegramMediaSession {
                 }, NotificationCenter.activeAccountChanged);
     }
 
-    /** Cryptogram: the passcode mode has changed, what was loaded in the other one is forgotten. Main thread. */
     public static void cryptogramReset() {
         if (instance != null) {
             instance.onAccountSwitched();

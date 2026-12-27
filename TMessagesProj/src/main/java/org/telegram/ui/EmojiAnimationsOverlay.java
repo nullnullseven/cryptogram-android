@@ -884,7 +884,6 @@ public class EmojiAnimationsOverlay implements NotificationCenter.NotificationCe
             return;
         }
         if (org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
-            // would tell Telegram which emoji is inside the encrypted message
             clearSendingInfo();
             return;
         }

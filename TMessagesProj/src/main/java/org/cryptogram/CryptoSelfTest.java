@@ -20,7 +20,6 @@ import org.signal.libsignal.protocol.state.impl.InMemorySignalProtocolStore;
 
 import java.nio.charset.StandardCharsets;
 
-/** Two imaginary people talk in memory only. Nothing is saved or sent anywhere. */
 public final class CryptoSelfTest {
 
     public static String run() {

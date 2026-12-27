@@ -43,30 +43,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Backups on the phone (Downloads/Backup) or in any file, and cleaning of this phone. They are never sent to Telegram.
- *
- * A series: files with the same 8 letters in the name come from one phone, each newer one contains all of the older ones.
- * Only within a series may old files be removed. After the texts were wiped (or restored) a new series begins, so the file
- * with the wiped texts is never replaced by a poorer one.
- */
 final class Backups {
 
     private static final Pattern NAME = Pattern.compile("(?:backup|cryptogram-copy)-([0-9a-f]{8})-[0-9]{8}-[0-9]{6}\\.bin");
-    /** Whatever is not in a copy is lost with the phone or the app, so a copy follows the messages closely. */
     private static final long SOON = 15_000L, INTERVAL = 10 * 60_000L;
-    /** length of "yyyyMMdd-HHmmss.bin" at the end of the name */
     private static final int DATE = 19;
 
     private static final DispatchQueue queue = new DispatchQueue("cryptogramBackup");
-    /** account - since when; after an hour without an answer another attempt is allowed */
     private static final Map<Integer, Long> sending = new ConcurrentHashMap<>();
     private static final Map<Integer, Runnable> scheduled = new ConcurrentHashMap<>();
 
     private Backups() {}
 
     interface Done<T> {
-        /** On the main thread; error is null on success. */
         void done(T result, String error);
     }
 
@@ -78,23 +67,17 @@ final class Backups {
         File file;
         long size;
         Set<String> texts = new HashSet<>();
-        /** the texts and the keys of the safe: all that is removed by a cleaning */
         Set<String> all = new HashSet<>();
         String mark;
     }
 
     static final class Restored {
         int files, added, otherCode, failed;
-        /** all messages in the files of this account, also those that are already on the phone */
         final Set<String> texts = new HashSet<>();
-        /** made in other accounts */
         int foreign;
-        /** which secret the closed files ask for */
         boolean needPassword, needCode;
         long time;
     }
-
-    // ---- settings ----
 
     private static SharedPreferences prefs() {
         return Groups.prefs();
@@ -109,7 +92,6 @@ final class Backups {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    /** What new copies are locked with; null if backups are off. */
     static Backup.Secret secret(int account) {
         return secret(Groups.crypto(account));
     }
@@ -123,7 +105,6 @@ final class Backups {
         return code == null ? null : Backup.Secret.ofCode(code);
     }
 
-    /** Older copies of this phone may still be locked with the previous password or with the code. */
     private static List<Backup.Secret> known(GroupCrypto crypto) {
         List<Backup.Secret> list = new ArrayList<>();
         for (String name : new String[]{"backup_key", "backup_oldkey"}) {
@@ -143,7 +124,6 @@ final class Backups {
         return new Backup.Keyring(known(Groups.crypto(account)), typedCode, typedPassword);
     }
 
-    /** One password (or paper) is enough for all accounts of this phone. */
     static Backup.Secret secretOfOtherAccount(int account) {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (a != account && UserConfig.getInstance(a).isClientActivated()) {
@@ -159,7 +139,6 @@ final class Backups {
     static void setSecret(int account, Backup.Secret secret) {
         GroupCrypto crypto = Groups.crypto(account);
         boolean first = secret(crypto) == null;
-        // first the new series: copies locked in the old way are not replaced by new ones
         newSeries(crypto);
         String old = saved(crypto, "backup_key");
         if (old != null) {
@@ -176,7 +155,6 @@ final class Backups {
         }
     }
 
-    /** Argon2 takes a second or two, so not on the main thread. */
     static void makePassword(String password, Done<Backup.Secret> callback) {
         queue.postRunnable(() -> {
             Backup.Secret secret = null;
@@ -215,12 +193,10 @@ final class Backups {
         prefs().edit().putBoolean("backup_auto_" + user(account), value).apply();
     }
 
-    /** Before Android 10 a file cannot be put into Downloads without a permission for all files. */
     static boolean phoneAvailable() {
         return Build.VERSION.SDK_INT >= 29;
     }
 
-    /** When the last copy was written and checked; 0 if never. */
     static long lastTime(int account) {
         return prefs().getLong("backup_time_" + user(account), 0);
     }
@@ -230,9 +206,6 @@ final class Backups {
         return since != null && Math.abs(System.currentTimeMillis() - since) < 3600_000L;
     }
 
-    // ---- making ----
-
-    /** Writes the file and reads it back: a backup that cannot be opened is worse than none. */
     static void create(int account, Done<Copy> callback) {
         long user = user(account);
         queue.postRunnable(() -> {
@@ -244,7 +217,6 @@ final class Backups {
                     copy = make(account, user, crypto);
                 } catch (GroupCrypto.DamagedException e) {
                     FileLog.e(e);
-                    // first the new series: the earlier copies may still have what cannot be read here any more
                     newSeries(crypto);
                     crypto.dropDamaged(e.keys);
                     copy = make(account, user, crypto);
@@ -312,12 +284,9 @@ final class Backups {
         }
     }
 
-    // ---- Downloads/Backup ----
-
     private static final String FOLDER = Environment.DIRECTORY_DOWNLOADS + "/Backup";
     private static volatile boolean tidied;
 
-    /** Earlier copies lay in a folder with the name of the app, and the files had it too. They are only renamed. */
     static void tidy() {
         if (tidied || !phoneAvailable()) {
             return;
@@ -338,7 +307,6 @@ final class Backups {
                 }
             }
             try {
-                // does nothing if something is left inside
                 new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Cryptogram").delete();
             } catch (Throwable t) {
                 FileLog.e(t);
@@ -346,10 +314,6 @@ final class Backups {
         });
     }
 
-    /**
-     * Main thread. Two newest files of a series stay.
-     * @param wipe after that remove from this phone exactly those texts and keys that are in the copy
-     */
     static void save(int account, boolean wipe, Done<Copy> callback) {
         if (!phoneAvailable()) {
             callback.done(null, t("err.android"));
@@ -381,7 +345,6 @@ final class Backups {
         });
     }
 
-    /** True only if the file has been read back and is the same. */
     private static boolean toDownloads(File file) {
         if (!phoneAvailable()) {
             return false;
@@ -438,7 +401,6 @@ final class Backups {
         }
     }
 
-    /** Name - address, the newest first. Android shows only the files that this installation has made. */
     private static LinkedHashMap<String, Uri> onPhone() {
         LinkedHashMap<String, Uri> result = new LinkedHashMap<>();
         if (!phoneAvailable()) {
@@ -451,7 +413,6 @@ final class Backups {
             while (c != null && c.moveToNext()) {
                 String name = c.getString(1);
                 if (name != null && NAME.matcher(name).matches()) {
-                    // date first, then the series
                     byDate.put(name.substring(name.length() - DATE) + name, ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)));
                 }
             }
@@ -475,11 +436,6 @@ final class Backups {
         }
     }
 
-    /**
-     * Two files of the series stay: the one just made (even if the clock was ahead when the others were made) and the last one
-     * of an earlier day, or simply the previous one if there is none. Files of other series are never touched.
-     * @param names the newest first
-     */
     static List<String> outdated(java.util.Collection<String> names, String fresh) {
         List<String> old = new ArrayList<>();
         boolean kept = false;
@@ -507,15 +463,10 @@ final class Backups {
         return !onPhone().isEmpty();
     }
 
-    /** A file of ours, also one that a file manager has copied: "backup-....bin", "backup-... (1).bin", "backup-....bin.bin". */
     static boolean isCopy(String name) {
         return name != null && name.matches("(?i)(backup|cryptogram-copy)-[0-9a-f]{8}-[0-9]{8}-[0-9]{6}\\D.*") && !name.endsWith(".part");
     }
 
-    /**
-     * After the app was installed again Android hides the earlier copies from it, although they lie where they were.
-     * They become visible when the user shows the folder. Not on the main thread.
-     */
     static List<Opener> filesIn(Uri folder) {
         List<Opener> list = new ArrayList<>();
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder));
@@ -539,12 +490,11 @@ final class Backups {
         });
     }
 
-    /** Is there anything in this file? Then a copy must not be written over it: it may be the only one with the old messages. */
     static boolean isTaken(Opener file) {
         try (InputStream in = file.open()) {
             return in.read() >= 0;
         } catch (Throwable e) {
-            return false; // a new document of some clouds cannot be read before it is written
+            return false;
         }
     }
 
@@ -589,7 +539,6 @@ final class Backups {
             String error = null;
             try {
                 GroupCrypto crypto = Groups.crypto(account);
-                // first the new series: if the app is stopped here, the full copy is already safe from being replaced
                 newSeries(crypto);
                 crypto.setFlag("wiped", true);
                 crypto.stopWaiting();
@@ -620,7 +569,6 @@ final class Backups {
         });
     }
 
-    /** After writing to the safe: a new key is only on this phone, so a copy is made at once. */
     static void onSafeKey(int account) {
         GroupCrypto crypto = Groups.crypto(account);
         if (crypto != null && crypto.flag("safe_new")) {
@@ -630,7 +578,6 @@ final class Backups {
         }
     }
 
-    /** Called whenever an encrypted message is opened or sent, and when the list of chats is shown: a copy is made soon if there is something new. */
     static void touch(int account) {
         long user = user(account);
         if (user == 0 || !isAuto(account) || !phoneAvailable() || Duress.isActive() || scheduled.containsKey(account)) {
@@ -649,7 +596,6 @@ final class Backups {
         return last <= 0 || last > now ? SOON : Math.max(SOON, last + INTERVAL - now);
     }
 
-    /** The app goes into the background, where Android may stop it (or the user may remove it): what is waiting is done now. */
     static void onLeave() {
         for (Runnable task : scheduled.values()) {
             queue.cancelRunnable(task);
@@ -665,7 +611,7 @@ final class Backups {
             }
             prefs().edit().putLong("backup_try_" + user, System.currentTimeMillis()).apply();
             if (isSending(account)) {
-                touch(account); // the copy that is being made may not have the last messages
+                touch(account);
                 return;
             }
             if (crypto.countTexts() == 0 && !crypto.hasSafe()) {
@@ -692,19 +638,12 @@ final class Backups {
         }
     }
 
-    /** Nobody sees this failure; if it lasts, BackupHints tells the user. */
     private static void failedByItself(long user) {
         if (!prefs().contains("backup_fail_" + user)) {
             prefs().edit().putLong("backup_fail_" + user, System.currentTimeMillis()).apply();
         }
     }
 
-    // ---- restoring ----
-
-    /**
-     * First every file is checked to its end, nothing is changed yet. Then they are added, the newest first: what is already there
-     * is never replaced, so otherwise an old copy would put an outdated key of somebody in the place of the current one.
-     */
     static void restoreFromFiles(int account, Backup.Keyring keys, List<Opener> files, Done<Restored> callback) {
         long user = user(account);
         queue.postRunnable(() -> {
@@ -731,7 +670,6 @@ final class Backups {
                     sum.files++;
                     sum.time = Math.max(sum.time, file.time);
                 } catch (IllegalStateException | android.database.SQLException e) {
-                    // the file has just been read to its end, it is the phone that cannot save
                     FileLog.e(e);
                     sum.failed++;
                     error = t("err.notAdded");
@@ -744,7 +682,6 @@ final class Backups {
                 if (sum.files > 0) {
                     finishRestore(account, keys, sum, callback);
                 } else {
-                    // if something has opened but could not be added, another password will not help
                     boolean closed = sum.otherCode > 0 && good.isEmpty();
                     callback.done(closed ? sum : null, closed ? t("err.secret") : problem == null ? t("err.noFiles") : problem);
                 }
@@ -828,11 +765,8 @@ final class Backups {
         }
     }
 
-    // ---- files on this phone ----
-
     static final class Sizes {
         long total;
-        /** group - bytes */
         final Map<Long, Long> groups = new LinkedHashMap<>();
     }
 
@@ -877,7 +811,6 @@ final class Backups {
         });
     }
 
-    /** Decrypted files only; the keys stay, so that Telegram can bring them back. group == 0: of all chats and accounts. */
     static void deleteFiles(int account, long group, Done<Long> callback) {
         queue.postRunnable(() -> {
             long freed = 0;

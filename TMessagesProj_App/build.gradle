@@ -131,7 +131,6 @@ android {
         }
         afat {
             ndk {
-                // Cryptogram: -Parm64 makes a file for modern phones only, half the size
                 if (project.hasProperty("arm64")) {
                     abiFilters "arm64-v8a"
                 } else {

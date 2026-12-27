@@ -25,36 +25,27 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Nothing opens by a link until the user has seen where it really leads. Main thread only. */
 public final class Links {
 
     private Links() {}
 
-    /** One "yes" is enough for the whole way of a link: an article is first looked up on the server, then opened. */
     private static final long CONFIRMED_FOR = 60_000;
 
     private static String confirmed;
     private static long confirmedAt;
     private static AlertDialog shown;
 
-    /** The text of the last link that was pressed, and where it leads. */
     private static String pressedText, pressedKey;
 
-    /** Has this link to be shown to the user first? A false one always, even if the question is switched off. */
     public static boolean asks(String url) {
         return !Duress.isActive() && (Extras.confirmLinks() || url != null && falseText(CleanLinks.clean(Uri.parse(url))) != null);
     }
 
-    /** A link in a text is being pressed: remember what the text says. Only a {@link URLSpanReplacement} may lead elsewhere. */
     public static void pressed(Object span) {
         final URLSpanReplacement link = span instanceof URLSpanReplacement ? (URLSpanReplacement) span : null;
         pressed(link == null ? null : link.cryptogramText, link == null ? null : link.getURL());
     }
 
-    /**
-     * What a reader sees at a link: its words, and if there is no address in them, also what is joined to them.
-     * Otherwise a link on "google" with a plain ".com" after it would promise nothing.
-     */
     public static String around(CharSequence text, int start, int end) {
         if (text == null || start < 0 || end > text.length() || start >= end) {
             return null;
@@ -82,7 +73,6 @@ public final class Links {
         pressedKey = url == null ? null : key(CleanLinks.clean(Uri.parse(url)));
     }
 
-    /** The address in the text of the pressed link if the link leads somewhere else, otherwise null. */
     private static String falseText(Uri uri) {
         final String key = pressedKey == null ? null : key(CleanLinks.clean(uri));
         return key != null && key.equals(pressedKey) ? claimed(pressedText, key) : null;
@@ -90,7 +80,6 @@ public final class Links {
 
     private static final Pattern NAME = Pattern.compile("(?<![\\p{L}\\p{N}_@./])@([A-Za-z][A-Za-z0-9_]{3,31})(?![\\p{L}\\p{N}_])");
 
-    /** A text without any address promises nothing. A name may lead to a page of the same person elsewhere, but not to another chat. */
     static String claimed(String text, String url) {
         if (text == null || url == null) {
             return null;
@@ -122,7 +111,6 @@ public final class Links {
         return text[0].equals(target[0]) || text[0].endsWith("." + target[0]) || target[0].endsWith("." + text[0]);
     }
 
-    /** The site; for Telegram "t.me" and whose link it is. */
     private static String[] place(String url) {
         final String low = url.trim().replace('\\', '/').toLowerCase(Locale.ROOT);
         if (low.startsWith("tg:")) {
@@ -142,7 +130,6 @@ public final class Links {
         try {
             host = java.net.IDN.toUnicode(host).toLowerCase(Locale.ROOT);
         } catch (Exception ignore) {
-            // stays as it is written
         }
         for (String own : new String[]{"t.me", "telegram.me", "telegram.dog"}) {
             if (host.endsWith("." + own)) {
@@ -156,7 +143,6 @@ public final class Links {
         return new String[]{host, ""};
     }
 
-    /** The user has already agreed to this very link. */
     public static void allow(String url) {
         confirmed = key(Uri.parse(url));
         confirmedAt = SystemClock.elapsedRealtime();
@@ -166,7 +152,6 @@ public final class Links {
         return Browser.withoutWebAuthTokens(uri).toString();
     }
 
-    /** True if the link has to wait: open is run after the user agrees. */
     public static boolean hold(Context context, Uri uri, Runnable open) {
         if (uri == null || Duress.isActive()) {
             return false;
@@ -177,10 +162,10 @@ public final class Links {
         }
         final String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
         if (scheme.equals("tel") || scheme.equals("mailto") || "https".equals(scheme) && "telegram.org".equalsIgnoreCase(uri.getEncodedAuthority())) {
-            return false; // the dialer and the mail ask themselves; Telegram's own help
+            return false;
         }
         if (SharedConfig.appLocked) {
-            return true; // an answer that came too late: nothing opens behind the lock and no question lies over it
+            return true;
         }
         final String key = key(uri);
         if (key.equals(confirmed) && SystemClock.elapsedRealtime() - confirmedAt < CONFIRMED_FOR) {
@@ -191,7 +176,7 @@ public final class Links {
             activity = LaunchActivity.instance;
         }
         if (activity == null || activity.isFinishing()) {
-            return false; // no screen to ask on
+            return false;
         }
         final Activity on = activity;
         AndroidUtilities.runOnUIThread(() -> {
@@ -216,7 +201,6 @@ public final class Links {
         return true;
     }
 
-    /** In bold where it leads, below the whole address, then what is wrong with it. */
     private static CharSequence describe(String url, String falseText) {
         String where = null, warning = null;
         try {
@@ -243,7 +227,6 @@ public final class Links {
             text.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             text.append("\n\n");
         }
-        // letters that turn the text around would show another address
         String address = String.valueOf(Browser.formatUrlForDisplay(url, true)).replaceAll("[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\s]", " ");
         if (address.length() > 300) {
             address = address.substring(0, 300) + "…";
@@ -258,7 +241,6 @@ public final class Links {
         return text;
     }
 
-    /** What a link inside Telegram does, null if it is not one. */
     private static String telegram(String url) {
         Uri uri = Uri.parse(url);
         String name = null, action = null;

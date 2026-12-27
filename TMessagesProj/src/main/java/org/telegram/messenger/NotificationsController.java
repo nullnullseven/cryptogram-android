@@ -203,7 +203,7 @@ public class NotificationsController extends BaseController implements Notificat
 
     public NotificationsController(int instance) {
         super(instance);
-        notificationId = currentAccount < 4 ? currentAccount + 1 : 1000 + currentAccount; // 5 and 6 are taken by services
+        notificationId = currentAccount < 4 ? currentAccount + 1 : 1000 + currentAccount;
         notificationGroup = "messages" + (currentAccount == 0 ? "" : currentAccount);
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
         inChatSoundEnabled = preferences.getBoolean("EnableInChatSound", true);
@@ -1913,7 +1913,7 @@ public class NotificationsController extends BaseController implements Notificat
                         preview[0] = false;
                     }
                     if (cryptogramHides && messageObject.isReactionPush) {
-                        return org.cryptogram.Lang.t("push.reaction"); // Telegram quotes the message in it
+                        return org.cryptogram.Lang.t("push.reaction");
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);
@@ -2615,7 +2615,7 @@ public class NotificationsController extends BaseController implements Notificat
                         preview[0] = false;
                     }
                     if (cryptogramHides && messageObject.isReactionPush) {
-                        return org.cryptogram.Lang.t("push.reaction"); // Telegram quotes the message in it
+                        return org.cryptogram.Lang.t("push.reaction");
                     }
                     if (messageObject.messageOwner.peer_id.channel_id != 0 && !messageObject.isSupergroup()) {
                         return LocaleController.formatString(R.string.ChannelMessageNoText, messageObject.localName);
@@ -3691,10 +3691,6 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
-    /**
-     * Cryptogram: the settings of Android list the names of accounts and of chats with a sound of their own, and the latest
-     * conversations. What the spare passcode hides leaves these lists; with the next notification it is made anew.
-     */
     public void cryptogramForgetHidden() {
         Runnable forget = () -> {
             try {
@@ -3710,7 +3706,6 @@ public class NotificationsController extends BaseController implements Notificat
                     for (NotificationChannel channel : systemNotificationManager.getNotificationChannels()) {
                         String id = channel.getId();
                         int end = id.startsWith(start) ? id.indexOf('_', start.length()) : -1;
-                        // the common channels have a word there and not a number
                         if (end > 0 && org.cryptogram.Duress.hides(currentAccount, Utilities.parseLong(id.substring(start.length(), end)))) {
                             systemNotificationManager.deleteNotificationChannel(id);
                         }
@@ -3731,7 +3726,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
         };
         notificationsQueue.postRunnable(forget);
-        notificationsQueue.postRunnable(forget, 5000); // a notification that was on its way could bring them back
+        notificationsQueue.postRunnable(forget, 5000);
     }
 
     private boolean unsupportedNotificationShortcut() {

@@ -1209,7 +1209,6 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		simpleActionBar.setActionModeCount(selectedIds.size(), updateAnimated);
 	}
 
-	/** Cryptogram: where to go on if nothing of the loaded page may be shown. */
 	private int cryptogramNext;
 
 	private void getCalls(int max_id, final int count) {
@@ -1247,7 +1246,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					if (org.cryptogram.Duress.hides(currentAccount, userID)) {
 						continue;
 					}
-					cryptogramNext = 0; // something of this page is shown
+					cryptogramNext = 0;
 					final Set<Long> userIds = new HashSet<>();
 					int callType = MessageObject.getFromChatId(msg) == getUserConfig().getClientUserId() ? TYPE_OUT : TYPE_IN;
 					if (msg.action instanceof TLRPC.TL_messageActionConferenceCall) {
@@ -1350,7 +1349,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			}
 			loading = false;
 			if (cryptogramNext != 0) {
-				getCalls(cryptogramNext, 100); // the whole page was hidden, and scrolling would ask for it again
+				getCalls(cryptogramNext, 100);
 				return;
 			}
 			if (!firstLoaded) {

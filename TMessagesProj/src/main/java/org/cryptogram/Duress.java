@@ -46,25 +46,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import androidx.collection.LongSparseArray;
 
-/**
- * The spare passcode opens the app as if it were the usual Telegram: chosen chats are hidden, and so is every trace of
- * Cryptogram: locks, warnings, settings and all chats where encryption has ever been used. If one account is chosen,
- * the others are hidden too, with their notifications and calls.
- *
- * The mode survives a restart of the app and ends only when the main passcode is entered on the lock screen.
- * This protects against a person looking through the app. It does not protect against forensic analysis:
- * hidden chats stay in the local Telegram database and on Telegram's servers.
- */
 public final class Duress {
 
     private static final String KEY_HASH = "duress_hash";
     private static final String KEY_SALT = "duress_salt";
     private static final String KEY_ACTIVE = "duress_active";
     private static final String KEY_HIDDEN = "duress_hidden_";
-    private static final String KEY_ACCOUNT = "duress_account"; // the only account to be shown, by user id; 0: all
-    private static final String KEY_OTHERS = "duress_others"; // while the mode is on: accounts that are not shown
-    private static final String KEY_BACK = "duress_back"; // the account to return to
-    private static final String KEY_SINCE = "duress_since"; // when the mode was turned on
+    private static final String KEY_ACCOUNT = "duress_account";
+    private static final String KEY_OTHERS = "duress_others";
+    private static final String KEY_BACK = "duress_back";
+    private static final String KEY_SINCE = "duress_since";
 
     private static final ConcurrentHashMap<Long, Set<Long>> hidden = new ConcurrentHashMap<>();
     private static volatile boolean active;
@@ -73,7 +64,6 @@ public final class Duress {
     static {
         SharedPreferences p = prefs();
         if (p.contains("duress_mode") || p.contains("duress_hash_clean")) {
-            // one version had two spare passcodes; the second one stays, or the first if it was the only one
             SharedPreferences.Editor editor = p.edit();
             String hash = p.getString("duress_hash_clean", null), salt = p.getString("duress_salt_clean", null);
             if (hash != null && salt != null) {
@@ -93,13 +83,10 @@ public final class Duress {
         return ApplicationLoader.applicationContext.getSharedPreferences("cryptogram", Activity.MODE_PRIVATE);
     }
 
-    // ---- passcode ----
-
     public static boolean isConfigured() {
         return prefs().contains(KEY_HASH);
     }
 
-    /** True while the app is open with the spare passcode and has to look like the usual Telegram. */
     public static boolean isActive() {
         return active;
     }
@@ -113,13 +100,11 @@ public final class Duress {
                 .commit();
     }
 
-    /** Turns the spare passcode off. The list of chats is kept. */
     public static void removePasscode() {
         prefs().edit().remove(KEY_HASH).remove(KEY_SALT).commit();
         setActive(false);
     }
 
-    /** Everything is forgotten: used when the last account logs out. */
     public static void clear() {
         prefs().edit().clear().commit();
         Extras.forgetFeed();
@@ -131,13 +116,11 @@ public final class Duress {
         }
     }
 
-    /** The colours of Cryptogram go with the spare passcode and come back with the main one. */
     private static void refreshColors() {
         if (!Extras.cyberChosen()) {
             return;
         }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            // at once: the screens are built again right after the passcode and must not see the old colours
             org.telegram.ui.ActionBar.Theme.refreshThemeColors();
         } else {
             AndroidUtilities.runOnUIThread(org.telegram.ui.ActionBar.Theme::refreshThemeColors);
@@ -166,7 +149,6 @@ public final class Duress {
         }
     }
 
-    /** Lock screen: the passcode that was entered decides which mode the app opens in. */
     public static boolean unlock(String passcode) {
         if (SharedConfig.checkPasscode(passcode)) {
             setActive(false);
@@ -179,7 +161,6 @@ public final class Duress {
         return false;
     }
 
-    /** Confirmation inside the open app: never switches the mode. */
     public static boolean confirm(String passcode) {
         return active ? matches(passcode) : SharedConfig.checkPasscode(passcode);
     }
@@ -202,9 +183,7 @@ public final class Duress {
         screensStale = true;
         refreshColors();
         if (value) {
-            // music or a voice message from a hidden chat would keep showing its name
             MediaController.getInstance().cryptogramStop();
-            // and so would the panel of a call that is going on
             VoIPService call = VoIPService.getSharedInstance();
             if (call != null && (hidesAccount(call.getAccount()) || hides(call.getAccount(), call.getCallerId()))) {
                 call.hangUp();
@@ -212,18 +191,15 @@ public final class Duress {
         }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
-                // the settings of the phone list the accounts, its phone book has their contacts
                 ContactsController.getInstance(a).checkAppAccount();
-                // the last messages in the chat list keep the text they were made with
                 Groups.refreshPreviews(a);
                 refresh(a);
             }
         }
         refreshWidgets();
-        org.telegram.messenger.TelegramMediaSession.cryptogramReset(); // other players and cars get the names of chats with music
+        org.telegram.messenger.TelegramMediaSession.cryptogramReset();
     }
 
-    /** Widgets on the home screen may belong to an account that has just been hidden or shown. */
     private static void refreshWidgets() {
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(ApplicationLoader.applicationContext);
@@ -242,44 +218,36 @@ public final class Duress {
         if (active) {
             NotificationsController.getInstance(account).cryptogramForgetHidden();
         }
-        // a non-null argument makes sorting work even while the main screen is paused
         MessagesController.getInstance(account).sortDialogs(new LongSparseArray<>());
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.reloadHints);
-        // rebuilds notifications and the unread counter from the database
         MessagesStorage.getInstance(account).loadUnreadMessages();
         MessagesStorage.getInstance(account).updateWidgetsOf(concealed(account));
-        // the alphabetical lists of contacts are built without the hidden people
         ContactsController.getInstance(account).loadContacts(true, 0);
     }
 
-    /** An encrypted message has come to a chat that had none before: with the spare passcode the chat has to go. */
     static void onTouched(int account) {
         if (active) {
             AndroidUtilities.runOnUIThread(() -> refresh(account));
         }
     }
 
-    /** True once after the mode has changed: screens opened before that must be closed. */
     public static boolean takeScreensStale() {
         boolean result = screensStale;
         screensStale = false;
         return result;
     }
 
-    /** The app shows the lock screen or pretends to be the usual Telegram: no window of Cryptogram may come up now. */
     static boolean covered() {
         return active || SharedConfig.appLocked;
     }
 
     private static final Set<Dialog> windows = Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
-    /** Every alert and sheet reports here: many of them belong to no screen and would outlive it. Main thread. */
     public static void opened(Dialog window) {
         windows.add(window);
     }
 
-    /** What was opened in one mode must not be seen in the other. */
     public static void closeWindows() {
         for (Dialog window : new ArrayList<>(windows)) {
             try {
@@ -287,10 +255,10 @@ public final class Duress {
                     continue;
                 }
                 if (window.getWindow() != null) {
-                    window.getWindow().getDecorView().setVisibility(View.INVISIBLE); // the closing animation would show it
+                    window.getWindow().getDecorView().setVisibility(View.INVISIBLE);
                 }
                 if (window instanceof BottomSheet) {
-                    ((BottomSheet) window).dismissInternal(); // the usual way may ask whether to close
+                    ((BottomSheet) window).dismissInternal();
                 } else {
                     window.dismiss();
                 }
@@ -301,9 +269,6 @@ public final class Duress {
         windows.clear();
     }
 
-    // ---- the only account to be shown ----
-
-    /** User id of the account that stays with the spare passcode; 0: all accounts stay. */
     public static long getAccount() {
         return prefs().getLong(KEY_ACCOUNT, 0);
     }
@@ -312,7 +277,6 @@ public final class Duress {
         prefs().edit().putLong(KEY_ACCOUNT, userId).commit();
     }
 
-    /** The slot where the user is logged in, or -1. */
     public static int slotOf(long userId) {
         for (int a = 0; userId != 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated() && UserConfig.getInstance(a).getClientUserId() == userId) {
@@ -322,12 +286,10 @@ public final class Duress {
         return -1;
     }
 
-    /** With the spare passcode this account must look as if it were not on the phone at all. */
     public static boolean hidesAccount(int account) {
         return active && !others.isEmpty() && account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT && others.contains(UserConfig.getInstance(account).getClientUserId());
     }
 
-    /** For lists of accounts: logged in and not hidden. */
     public static boolean showsAccount(int account) {
         return UserConfig.getInstance(account).isClientActivated() && !hidesAccount(account);
     }
@@ -342,13 +304,12 @@ public final class Duress {
         return count;
     }
 
-    /** The list is fixed here, so that an account added later, with the spare passcode, does not vanish at once. */
     private static void hideOthers() {
         long shown = getAccount(), current = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         Set<Long> ids = new HashSet<>();
         if (shown != 0) {
             if (slotOf(shown) < 0) {
-                shown = current; // the chosen account has logged out: at least the others must not appear
+                shown = current;
             }
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 long id = UserConfig.getInstance(a).getClientUserId();
@@ -372,7 +333,7 @@ public final class Duress {
         prefs().edit().remove(KEY_OTHERS).remove(KEY_BACK).commit();
         for (int a = 0; slot < 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
-                slot = a; // the account that was open has logged out
+                slot = a;
             }
         }
         if (!nothingHidden && slot >= 0) {
@@ -380,7 +341,6 @@ public final class Duress {
         }
     }
 
-    /** The app must never open on a hidden account. The screens follow in LaunchActivity.closeStaleScreens(). */
     public static void ensureAccount() {
         if (!hidesAccount(UserConfig.selectedAccount)) {
             return;
@@ -393,7 +353,7 @@ public final class Duress {
         }
         for (int a = 0; slot < 0 && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!UserConfig.getInstance(a).isClientActivated()) {
-                slot = a; // the shown account has logged out: the login screen
+                slot = a;
             }
         }
         if (slot >= 0) {
@@ -418,9 +378,6 @@ public final class Duress {
         return ids;
     }
 
-    // ---- hidden chats ----
-
-    /** Everything that is hidden or may have to be hidden: chosen by the user and all encrypted chats. */
     private static ArrayList<Long> concealed(int account) {
         Set<Long> all = new HashSet<>(hiddenSet(account));
         all.addAll(Groups.touched(account));
@@ -473,7 +430,6 @@ public final class Duress {
         return set;
     }
 
-    /** A basic group that becomes a supergroup gets a new id and must stay hidden. */
     public static void onMigrated(int account, TLRPC.Chat chat) {
         if (chat == null || chat.migrated_to == null || chat.migrated_to.channel_id == 0) {
             return;
@@ -484,15 +440,10 @@ public final class Duress {
         }
     }
 
-    /** The one question every hook asks: nothing here may show that the user has to do with this chat. */
     public static boolean hides(int account, long dialogId) {
         return active && (conceals(account, dialogId) || Bookmarks.isSecret(account, dialogId));
     }
 
-    /**
-     * The chat cannot even be opened or found. Not so for bookmarks: these are public channels, and if everybody finds them but this
-     * phone does not, that alone gives the bookmark away. They look like channels the user has never been to.
-     */
     private static boolean conceals(int account, long dialogId) {
         if (!active || dialogId == 0) {
             return false;
@@ -525,22 +476,18 @@ public final class Duress {
         return false;
     }
 
-    /** The same for what Telegram's server has found among everything public. */
     public static boolean hidesFound(int account, Object object) {
         return object instanceof TLRPC.Chat ? conceals(account, -((TLRPC.Chat) object).id) : hidesObject(account, object);
     }
 
-    /** Such a channel opens at its end, as for a stranger, and not where the user has stopped reading. */
     public static boolean forgetsPlace(int account, long dialogId) {
         return active && Bookmarks.isSecret(account, dialogId);
     }
 
-    /** "Saved Messages" leave the lists, but the own profile has the same id and must open; what is encrypted is not shown in the chat. */
     private static boolean blocked(int account, long id) {
         return conceals(account, id) && (!Groups.isSafe(account, id) || hiddenSet(account).contains(id));
     }
 
-    /** Encrypted files lie in "Saved Messages" as nameless documents: with the spare passcode the tab "Files" is empty. */
     public static boolean hidesFiles(int account, long dialogId, int mediaType) {
         return active && mediaType == MediaDataController.MEDIA_FILE && Groups.isSafe(account, dialogId) && Groups.touched(account).contains(dialogId);
     }
@@ -553,7 +500,6 @@ public final class Duress {
         return counts;
     }
 
-    /** Stops any screen of a hidden chat (messages, profile, topics) from opening by link, notification or search. */
     public static boolean blocks(BaseFragment fragment) {
         if (!active || fragment == null) {
             return false;
@@ -572,8 +518,6 @@ public final class Duress {
                 || blocked(account, args.getLong("dialog_id", 0))
                 || encId != 0 && hides(account, DialogObject.makeEncryptedDialogId(encId));
     }
-
-    // ---- lists ----
 
     public static ArrayList<TLRPC.Dialog> visible(int account, ArrayList<TLRPC.Dialog> dialogs) {
         if (!active) {
@@ -603,7 +547,6 @@ public final class Duress {
         return result;
     }
 
-    /** For screens with lists of their own (calls, storage, exceptions): whatever belongs to a hidden chat goes. */
     public static <T> void removeHidden(int account, Collection<T> list, java.util.function.ToLongFunction<T> dialogId) {
         if (active && list != null) {
             list.removeIf(item -> hides(account, dialogId.applyAsLong(item)));
@@ -634,7 +577,6 @@ public final class Duress {
         return result;
     }
 
-    /** What is shown of a saved list (a folder, an exception of privacy); after editing it needs {@link #keepHidden}. */
     public static ArrayList<Long> visibleIds(int account, ArrayList<Long> ids) {
         if (!active || ids == null) {
             return ids;
@@ -644,7 +586,6 @@ public final class Duress {
         return result;
     }
 
-    /** The edited list with the hidden chats of the old one: they must not get lost because nobody saw them. */
     public static ArrayList<Long> keepHidden(int account, ArrayList<Long> before, ArrayList<Long> edited) {
         if (!active || before == null) {
             return edited;
@@ -658,7 +599,6 @@ public final class Duress {
         return result;
     }
 
-    /** The history of the browser belongs to no chat, so with the spare passcode only what was opened with it is shown. */
     public static boolean hidesVisit(long time) {
         return active && time < prefs().getLong(KEY_SINCE, Long.MAX_VALUE);
     }
@@ -684,7 +624,6 @@ public final class Duress {
         }
     }
 
-    /** Encrypted notes pinned in "Saved Messages": the bar above the chat must not point to what is not in the chat. */
     public static boolean removePinned(Collection<Integer> ids, java.util.Map<Integer, MessageObject> objects) {
         if (!active) {
             return false;

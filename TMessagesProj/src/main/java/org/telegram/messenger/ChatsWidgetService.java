@@ -201,7 +201,7 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
             CharSequence messageNameString;
             int textColor = mContext.getResources().getColor(R.color.widget_text);
             if (org.cryptogram.Groups.isOurs(message.messageOwner)) {
-                messageString = org.cryptogram.Duress.isActive() ? LocaleController.getString(R.string.Message) : "🔒 " + org.cryptogram.Lang.t("msg.encrypted"); // the screen of the phone is not behind the passcode of the app
+                messageString = org.cryptogram.Duress.isActive() ? LocaleController.getString(R.string.Message) : "🔒 " + org.cryptogram.Lang.t("msg.encrypted");
                 textColor = mContext.getResources().getColor(R.color.widget_action_text);
             } else if (message.messageOwner instanceof TLRPC.TL_messageService) {
                 if (ChatObject.isChannel(chat) && (message.messageOwner.action instanceof TLRPC.TL_messageActionHistoryClear ||

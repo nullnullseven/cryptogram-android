@@ -22,10 +22,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Files: every file has its own random key and is sealed in pieces of 64 KB (AES-256-GCM). The number of the piece and
- * the mark of the last one are in the nonce, so pieces cannot be swapped, dropped or cut off. No Android classes here.
- */
 public final class FileCrypto {
 
     static final int PIECE = 64 * 1024;
@@ -35,7 +31,6 @@ public final class FileCrypto {
 
     private FileCrypto() {}
 
-    /** Everything about a file that Telegram must not know. Travels inside the encrypted message. */
     public static final class Info {
         public static final int FILE = 0, PHOTO = 1, VIDEO = 2, GIF = 3, ROUND = 4, VOICE = 5, MUSIC = 6, STICKER = 7;
         public int kind;
@@ -77,7 +72,6 @@ public final class FileCrypto {
             }
         }
 
-        /** Null if it makes no sense: the sender is a member of the group, but not necessarily a friend. */
         public static Info decode(byte[] data) {
             try {
                 DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
@@ -115,7 +109,6 @@ public final class FileCrypto {
             }
         }
 
-        /** Only for the name on the disk. */
         public String extension() {
             switch (kind) {
                 case PHOTO: return ".jpg";
@@ -140,7 +133,6 @@ public final class FileCrypto {
         }
     }
 
-    /** Cuts to a number of bytes without breaking a letter. */
     static String cut(String s, int max) {
         if (s == null) {
             return "";
@@ -165,7 +157,6 @@ public final class FileCrypto {
         return whole.equals(name) ? name : cut(name, max - ext.getBytes(StandardCharsets.UTF_8).length) + ext;
     }
 
-    /** No paths, no control characters, and no direction marks that make "exe.jpg" out of "gpj.exe". */
     static String cleanName(String name) {
         if (name == null) {
             return "";
@@ -174,11 +165,9 @@ public final class FileCrypto {
         return name.startsWith(".") ? "_" + name.substring(1) : name;
     }
 
-    /** A vector sticker is at most 64 KB when packed, but Telegram keeps it on the phone unpacked, and that is what gets sent. */
     static final int MAX_TGS = 4 * 1024 * 1024;
     private static final int MAX_TGS_DEPTH = 100;
 
-    /** JSON, packed or not, of a sane size and depth: a "bomb" must not reach the native code that draws vector stickers. */
     static boolean isTgs(File file) {
         if (file.length() > MAX_TGS) {
             return false;
@@ -228,12 +217,10 @@ public final class FileCrypto {
         }
     }
 
-    /** The size with padding: otherwise a known sticker or video could be recognized by its exact length. */
     static long padded(long size) {
         if (size <= PIECE) {
             return PIECE;
         }
-        // Padmé: at most 12% more, and only a rough size remains visible
         int e = 63 - Long.numberOfLeadingZeros(size);
         int s = 64 - Long.numberOfLeadingZeros(e);
         long mask = (1L << (e - s)) - 1;
@@ -253,7 +240,6 @@ public final class FileCrypto {
         return cipher;
     }
 
-    /** The key must be new for every call. */
     static void seal(File from, File to, byte[] key, long size) throws IOException, GeneralSecurityException {
         long total = padded(size), done = 0;
         byte[] piece = new byte[PIECE];
@@ -273,7 +259,6 @@ public final class FileCrypto {
         }
     }
 
-    /** Nothing is written that has not been checked. GeneralSecurityException means damaged or forged. */
     static void open(File from, File to, byte[] key, long size) throws IOException, GeneralSecurityException {
         long total = padded(size), done = 0;
         if (from.length() != sealedSize(size)) {
@@ -301,7 +286,6 @@ public final class FileCrypto {
         }
     }
 
-    /** The name on the disk depends on the key only: the same for the sender and for everybody else. */
     static String diskName(Info info) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(info.key);

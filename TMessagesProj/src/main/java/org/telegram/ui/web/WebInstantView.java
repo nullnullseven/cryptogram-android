@@ -269,7 +269,6 @@ public class WebInstantView {
 
     private static final java.util.Set<TLRPC.WebPage> cryptogramMade = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
-    /** Made on the phone from a web page. */
     public static boolean cryptogramIsLocal(TLRPC.WebPage webPage) {
         return webPage != null && cryptogramMade.contains(webPage);
     }
@@ -1213,7 +1212,7 @@ public class WebInstantView {
                 notifyUpdate();
             });
 
-            if (org.cryptogram.WebTraces.OWN_VIEW) { // the address of every page would go to Telegram
+            if (org.cryptogram.WebTraces.OWN_VIEW) {
                 gotRemote = true;
                 return;
             }

@@ -17,24 +17,20 @@ import org.telegram.ui.web.WebMetadataCache;
 
 import java.util.ArrayList;
 
-/** Each time the app locks, the browser inside it forgets what was opened: history, searches, cookies, what sites have stored, cache. */
 public final class WebTraces {
 
     private static boolean planned;
 
     private WebTraces() {}
 
-    /** A web page is about to be shown, see {@link Device#mask}. Without this every lock would start the whole browser only to clean it. */
     public static void used() {
         if (!Extras.webUsed()) {
             Extras.setWebUsed(true);
         }
     }
 
-    /** The quick view of a web page is made on the phone, without asking Telegram, which would see the address. */
     public static final boolean OWN_VIEW = true;
 
-    /** Main thread. The lock screen is shown first. */
     public static void onLock() {
         if (planned || !Extras.wipeWeb() || !Extras.webUsed()) {
             return;
@@ -51,7 +47,7 @@ public final class WebTraces {
         for (ArrayList<?> tabs : BottomSheetTabs.tabs.values()) {
             open |= !tabs.isEmpty();
         }
-        Extras.setWebUsed(open); // a page that is still open will leave new traces: again next time
+        Extras.setWebUsed(open);
         final Context context = ApplicationLoader.applicationContext;
         step(BrowserHistory::cryptogramWipe);
         step(() -> AddressBarList.clearRecentSearches(context));
@@ -62,13 +58,12 @@ public final class WebTraces {
             CookieManager.getInstance().flush();
         });
         step(() -> {
-            final WebView view = new WebView(context); // the cache is one for the whole app
+            final WebView view = new WebView(context);
             view.clearCache(true);
             view.destroy();
         });
     }
 
-    /** One failure must not stop the rest; the phone may have no WebView at all. */
     private static void step(Runnable step) {
         try {
             step.run();

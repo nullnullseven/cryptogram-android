@@ -10547,7 +10547,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             permissons.add(Manifest.permission.WRITE_CONTACTS);
             permissons.add(Manifest.permission.GET_ACCOUNTS);
         }
-        // Cryptogram: the gallery is asked for only when it is needed (attaching a photo and so on), not at the start
         if ((Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             permissons.add(Manifest.permission.READ_EXTERNAL_STORAGE);
             permissons.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
@@ -10761,7 +10760,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
                 filterTabsView.checkTabsCounter();
             }
-            // the avatar view is only created for the community chat list, not for the picker
             if (communityId != 0 && communityAvatarImage != null) {
                 if ((mask & MessagesController.UPDATE_MASK_CHAT) != 0 || (mask & MessagesController.UPDATE_MASK_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0) {
                     community = getMessagesController().getChat(communityId);
@@ -13606,7 +13604,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (switchingTheme) {
                 return;
             }
-            if (org.cryptogram.Extras.cyberLook()) { // Cryptogram: its theme lies over the others and is dark, so this is "to the day"
+            if (org.cryptogram.Extras.cyberLook()) {
                 if (!Theme.getActiveTheme().isDark()) {
                     org.cryptogram.Cyber.switchTo(false, getParentLayout());
                     return;
@@ -13651,7 +13649,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             });
             final boolean simple = org.cryptogram.Extras.simpleLook();
-            // after this menu has closed: the screens are built again
             io.add(R.drawable.msg_list, simple ? org.cryptogram.Lang.t("look.usual") : org.cryptogram.Lang.t("look.simple"), () -> AndroidUtilities.runOnUIThread(() -> {
                 if (getParentActivity() instanceof LaunchActivity && fragmentView != null && !isPaused) {
                     org.cryptogram.Extras.setSimpleLook(!simple);
@@ -13716,7 +13713,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean simpleLook = hasMainTabs && org.cryptogram.Extras.simpleLook();
         if (simpleLook) {
             if (mainTabsActivityController != null) {
-                // after this menu has closed
                 io.add(R.drawable.msg_addbot, getString(R.string.SettingsAccounts), () -> AndroidUtilities.runOnUIThread(() -> {
                     if (getParentActivity() != null && fragmentView != null && !isPaused) {
                         mainTabsActivityController.openAccounts(optionsItem);
@@ -13783,7 +13779,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         statusBarHeight = systemInsets.top;
         if (navigationBarHeight != systemInsets.bottom && viewPages != null) {
-            // the space under the last chat is computed while measuring
             for (ViewPage page : viewPages) {
                 if (page != null && page.listView != null) {
                     page.listView.requestLayout();

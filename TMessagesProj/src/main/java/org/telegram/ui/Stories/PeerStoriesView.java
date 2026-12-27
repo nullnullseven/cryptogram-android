@@ -2273,7 +2273,6 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 if (user == null) {
                     return;
                 }
-                // first_name is null for deleted users
                 String firstName = UserObject.getForcedFirstName(user);
                 int index;
                 if ((index = firstName.indexOf(' ')) > 0) {

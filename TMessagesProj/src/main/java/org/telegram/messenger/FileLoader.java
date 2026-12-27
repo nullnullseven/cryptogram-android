@@ -851,7 +851,6 @@ public class FileLoader extends BaseController {
                 }
                 return null;
             }
-            // it can be read only when it is complete and checked
             stream = null;
         }
         if (cacheType != 10 && !TextUtils.isEmpty(fileName) && !fileName.contains("" + Integer.MIN_VALUE)) {

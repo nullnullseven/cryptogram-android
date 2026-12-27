@@ -42,30 +42,21 @@ import org.telegram.ui.LaunchActivity;
 
 import java.util.ArrayList;
 
-/**
- * Notifications on a phone without Google services: nobody wakes the app there, so it has to stay connected itself.
- * Android lets it only with a permanent notification; Telegram's own service has none and is stopped within a minute.
- * With Google services it is off unless the user turns on "Keep-Alive Service".
- */
 public final class KeepAlive {
 
     private KeepAlive() {}
 
     private static final int ID = 7401;
     private static final String CHANNEL = "keep_alive", WAKE = "org.telegram.keepalive.WAKE";
-    /** A connection lost while the phone slept is noticed only when it wakes up. */
     private static final long WAKE_EVERY = 10 * 60_000L;
 
     private static volatile boolean running;
     private static BroadcastReceiver receiver;
     private static PowerManager.WakeLock wakeLock;
 
-    // ---- settings: one for the whole app, as Telegram reads them ----
-
     public static boolean serviceOn() {
         final SharedPreferences prefs = MessagesController.getGlobalNotificationsSettings();
         return prefs.contains("pushService") ? prefs.getBoolean("pushService", true) : !ApplicationLoader.getPushProvider().hasServices()
-                // the services are there (or microG pretends to be them), but have refused to register the app
                 || TextUtils.isEmpty(SharedConfig.pushString) && "__FIREBASE_FAILED__".equals(SharedConfig.pushStringStatus);
     }
 
@@ -78,7 +69,7 @@ public final class KeepAlive {
     public static void setService(boolean on) {
         final SharedPreferences.Editor editor = MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", on);
         if (on) {
-            editor.putBoolean("pushConnection", true); // the service is of no use without it
+            editor.putBoolean("pushConnection", true);
         }
         editor.commit();
         applyConnection();
@@ -102,15 +93,12 @@ public final class KeepAlive {
         }
     }
 
-    /** Google services gave no address for notifications. */
     public static void onPushFailed() {
         AndroidUtilities.runOnUIThread(() -> {
             applyConnection();
             start();
         });
     }
-
-    // ---- the service ----
 
     private static boolean loggedIn() {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -122,7 +110,6 @@ public final class KeepAlive {
         return false;
     }
 
-    /** At the start of the app, after the phone is switched on, after a change of settings, and when the list of chats opens. */
     public static void start() {
         final Context context = ApplicationLoader.applicationContext;
         final Intent intent = new Intent(context, NotificationsService.class);
@@ -133,11 +120,10 @@ public final class KeepAlive {
                 ContextCompat.startForegroundService(context, intent);
             }
         } catch (Throwable e) {
-            FileLog.e(e); // Android forbids it from the background: the next opening of the app will do it
+            FileLog.e(e);
         }
     }
 
-    /** First thing in the service: Android gives it only a few seconds. */
     public static void onServiceCreated(Service service) {
         try {
             final Notification notification = notification(service);
@@ -215,7 +201,6 @@ public final class KeepAlive {
         }
     }
 
-    /** Says nothing about Cryptogram: it is seen with the spare passcode too. */
     private static Notification notification(Context context) {
         if (Build.VERSION.SDK_INT >= 26) {
             final NotificationChannel channel = new NotificationChannel(CHANNEL, LocaleController.getString(R.string.NotificationsService), NotificationManager.IMPORTANCE_LOW);
@@ -235,9 +220,6 @@ public final class KeepAlive {
                 .build();
     }
 
-    // ---- my own messages ----
-
-    /** Written by the user from another account on this phone: to this account it is an incoming message, but not news to the user. */
     public static boolean isMine(int account, TLRPC.Message message) {
         if (message == null || message.from_id == null || message.from_id.user_id == 0) {
             return false;
@@ -256,8 +238,6 @@ public final class KeepAlive {
         }
     }
 
-    // ---- battery ----
-
     private static final Runnable ask = () -> {
         final SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("cryptogram_extras", Context.MODE_PRIVATE);
         final BaseFragment screen = prefs.getBoolean("battery_asked", false) || !serviceOn() ? null : BackupHints.screen(false);
@@ -266,14 +246,12 @@ public final class KeepAlive {
         }
     };
 
-    /** The list of chats is on the screen. */
     static void onList() {
         start();
         AndroidUtilities.cancelRunOnUIThread(ask);
         AndroidUtilities.runOnUIThread(ask, 3000);
     }
 
-    /** While the phone lies still, Android cuts off the network even from a permanent service unless the user allows it. */
     private static boolean askBattery(BaseFragment screen) {
         final Context context = ApplicationLoader.applicationContext;
         if (screen == null || screen.getParentActivity() == null || Duress.covered()

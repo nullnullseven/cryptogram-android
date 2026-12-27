@@ -82,7 +82,6 @@ public class MessageCustomParamsHelper {
         params.readParams(byteBuffer, true);
     }
 
-    /** What was said in an encrypted voice message stays in memory: Telegram's database is not encrypted. */
     static TLRPC.Message withoutTranscript(TLRPC.Message message) {
         if (!org.cryptogram.Groups.isOurs(message)) {
             return message;

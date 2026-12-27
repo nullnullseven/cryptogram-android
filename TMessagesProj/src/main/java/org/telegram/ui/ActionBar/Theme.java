@@ -9079,10 +9079,6 @@ public class Theme {
         return changed;
     }
 
-    /**
-     * Cryptogram: what the lock screen is drawn from. Always the chosen theme of Telegram, never the colours of Cryptogram
-     * over it: before the passcode is entered nobody should see which mode is going to open.
-     */
     public static final class LockLook {
         public Drawable wallpaper;
         public boolean dark, custom, pattern;

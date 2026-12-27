@@ -401,7 +401,6 @@ public class BottomSheetTabs extends FrameLayout {
         return tabs.isEmpty();
     }
 
-    /** Cryptogram: pages and mini apps folded in one passcode mode are not seen in the other, in no account. */
     public void cryptogramClear() {
         for (ArrayList<WebTabData> list : tabs.values()) {
             for (WebTabData tab : new ArrayList<>(list)) {

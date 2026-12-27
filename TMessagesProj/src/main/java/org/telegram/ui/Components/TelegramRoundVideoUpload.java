@@ -66,7 +66,6 @@ final class TelegramRoundVideoUpload implements
     private final boolean encrypted;
     private final Map<Long, Generation> generations = new HashMap<>();
     private boolean released;
-    /** nothing is uploaded, only the finished file is reported */
     private final boolean localOnly;
 
     TelegramRoundVideoUpload(int currentAccount, boolean encrypted, boolean localOnly) {

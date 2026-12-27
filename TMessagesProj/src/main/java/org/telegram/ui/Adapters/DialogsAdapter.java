@@ -144,7 +144,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     private DialogsPreloader preloader;
     private boolean forceShowEmptyCell;
-    /** Cryptogram: the screen "no chats yet" has been shown and has forbidden scrolling. */
     private boolean scrollLocked;
 
     private DialogsActivity parentFragment;
@@ -1684,7 +1683,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         dialogsCount = array.size();
         isEmpty = false;
         if (scrollLocked && dialogsCount > 0) {
-            // the empty screen is gone without its animation, which was the only one to let the list scroll again
             scrollLocked = false;
             parentFragment.setContactsAlpha(1f);
             parentFragment.setScrollDisabled(false);

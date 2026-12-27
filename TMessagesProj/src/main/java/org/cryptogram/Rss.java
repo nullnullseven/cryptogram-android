@@ -45,19 +45,14 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * News of web sites (RSS and Atom) for {@link FeedActivity}. The phone asks the sites itself, past Telegram and its proxy, and only while
- * the feed is open. What comes is not trusted: https only, limits on size and time, plain text, no pictures, nothing is stored.
- * Kept on the phone: the list of sites. Hidden with the spare passcode together with the feed.
- */
 final class Rss {
 
     static final int MAX_SITES = 50;
     private static final int MAX_BYTES = 3 * 1024 * 1024, MAX_ITEMS = 200, MAX_HTML = 20_000, MAX_TEXT = 8000, MAX_TITLE = 300;
-    private static final int TIMEOUT = 10_000, MAX_TIME = 18_000; // less than the patience of the feed
-    static int maxTime = MAX_TIME; // for tests
-    private static final int AHEAD = 24 * 60 * 60; // clocks and time zones of sites may be wrong
-    private static final String AGENT = "Mozilla/5.0"; // says nothing about the phone
+    private static final int TIMEOUT = 10_000, MAX_TIME = 18_000;
+    static int maxTime = MAX_TIME;
+    private static final int AHEAD = 24 * 60 * 60;
+    private static final String AGENT = "Mozilla/5.0";
 
     private Rss() {}
 
@@ -71,7 +66,6 @@ final class Rss {
             this.title = title;
         }
 
-        /** Stands where channels have theirs; those are below zero. */
         long id() {
             return 1L << 40 | url.hashCode() & 0xffffffffL;
         }
@@ -80,7 +74,7 @@ final class Rss {
     static final class Item {
         Site site;
         int id, date;
-        long edited; // for articles of Nostr
+        long edited;
         String title = "", text = "", link;
 
         String all() {
@@ -92,10 +86,8 @@ final class Rss {
         String title = "";
         final ArrayList<Item> items = new ArrayList<>();
         int undated;
-        boolean partial; // a server is silent: there may be more
+        boolean partial;
     }
-
-    // ---- the list of sites ----
 
     static ArrayList<Site> parseSites(String text) {
         final ArrayList<Site> sites = new ArrayList<>();
@@ -126,7 +118,6 @@ final class Rss {
         return sites;
     }
 
-    /** Replaces the site, or adds it if it is new; null instead of the new one deletes it. */
     static void put(int account, String url, Site now) {
         final ArrayList<Site> sites = sites(account);
         int at = 0;
@@ -150,7 +141,6 @@ final class Rss {
         }
     }
 
-    /** What the user has typed as an https address; null if it cannot be one. */
     static String address(String typed) {
         if (Nostr.hasSecret(typed)) {
             return null;
@@ -172,21 +162,19 @@ final class Rss {
             if (!good || url.getHost().indexOf('.') <= 0 || url.getUserInfo() != null || text.matches("(?s).*[\\s\\p{Cntrl}].*")) {
                 return null;
             }
-            return new URL("https", java.net.IDN.toASCII(url.getHost()), url.getPort(), url.getFile()).toString(); // names like пример.рф
+            return new URL("https", java.net.IDN.toASCII(url.getHost()), url.getPort(), url.getFile()).toString();
         } catch (Exception e) {
             return null;
         }
     }
-
-    // ---- the network; never on the main thread ----
 
     static byte[] load(String address) throws IOException {
         final URL url = new URL(address);
         if (!"https".equalsIgnoreCase(url.getProtocol())) {
             throw new IOException("https?");
         }
-        final HttpURLConnection connection = (HttpURLConnection) url.openConnection(); // follows redirects, but never from https to http
-        final Timer timer = new Timer(true); // a site may answer by one byte: no timeout of a single read would end that
+        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        final Timer timer = new Timer(true);
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
@@ -226,7 +214,6 @@ final class Rss {
     }
 
     interface Answer {
-        /** On the main thread; the error is null if all is well. */
         void run(Site site, Channel channel, String error);
     }
 
@@ -245,7 +232,7 @@ final class Rss {
                 String error = null;
                 try {
                     channel = parse(load(site.url), (int) (System.currentTimeMillis() / 1000));
-                } catch (Throwable e) { // also out of memory: one mad site must not take the app away
+                } catch (Throwable e) {
                     error = reason(e);
                 }
                 final Channel result = channel;
@@ -253,7 +240,7 @@ final class Rss {
                 AndroidUtilities.runOnUIThread(() -> answer.run(site, result, why));
             });
         }
-        threads.shutdown(); // after what has been given to it
+        threads.shutdown();
     }
 
     static String reason(Throwable e) {
@@ -265,7 +252,6 @@ final class Rss {
                 : t("feed.badAnswer");
     }
 
-    /** The address may be that of the site itself: then its page tells where the news are. */
     private static void find(String address, Answer answer) {
         final Thread thread = new Thread(() -> {
             Site site = null;
@@ -303,7 +289,6 @@ final class Rss {
     private static final Pattern LINK = Pattern.compile("<link\\s[^>]{1,1000}>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HREF = Pattern.compile("\\shref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", Pattern.CASE_INSENSITIVE);
 
-    /** Null if this is no web page or it names no feed. */
     static String feedOf(String page, String address) {
         final String start = page.substring(0, Math.min(page.length(), 2000)).toLowerCase(Locale.US);
         if (!start.contains("<html") && !start.contains("<!doctype html")) {
@@ -317,24 +302,21 @@ final class Rss {
                 try {
                     return address(new URL(new URL(address), link.trim().replace("&amp;", "&")).toString());
                 } catch (Exception e) {
-                    // not an address: the next one
                 }
             }
         }
         return null;
     }
 
-    // ---- RSS and Atom ----
-
     static Channel parse(byte[] data, int now) throws Exception {
         if (new String(data, StandardCharsets.ISO_8859_1).contains("<!ENTITY")) {
-            throw new IOException("entities"); // no honest feed has them, and see below
+            throw new IOException("entities");
         }
         final XmlPullParser xml = Xml.newPullParser();
-        xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false); // names as they are written: content:encoded
-        xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false); // no entities of their own: a small file could unfold into gigabytes
+        xml.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false);
+        xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
         try {
-            xml.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true); // small mistakes are forgiven
+            xml.setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -366,7 +348,7 @@ final class Rss {
                 continue;
             }
             checkDepth(xml);
-            if (!known) { // the first of all
+            if (!known) {
                 known = name.equals("rss") || name.equals("feed") || name.equals("rdf:RDF");
                 if (!known) {
                     throw new IOException("not a feed");
@@ -378,7 +360,7 @@ final class Rss {
                 if (name.equals("title") && channel.title.isEmpty()) {
                     channel.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
                 } else if (name.equals("image") || name.equals("textInput")) {
-                    inside(xml); // they have titles of their own
+                    inside(xml);
                 }
             } else {
                 switch (name) {
@@ -409,7 +391,7 @@ final class Rss {
                         date = date == null ? updated : date;
                         break;
                     case "source":
-                        inside(xml); // the feed it was taken from, with a title and dates of its own
+                        inside(xml);
                         break;
                 }
             }
@@ -420,14 +402,12 @@ final class Rss {
         return channel;
     }
 
-    /** The parser gets slower with each tag left open: a hostile file could keep the phone busy for minutes. */
     private static void checkDepth(XmlPullParser xml) throws IOException {
         if (xml.getDepth() > 200) {
             throw new IOException("too deep");
         }
     }
 
-    /** All the text up to the end of this tag. */
     private static String inside(XmlPullParser xml) throws Exception {
         final StringBuilder text = new StringBuilder();
         for (int depth = 1; depth > 0; ) {
@@ -448,7 +428,6 @@ final class Rss {
         return text.toString();
     }
 
-    /** Nothing is loaded or run: tags are thrown away. */
     static String plain(String html, int max) {
         String text = html;
         if (text.indexOf('<') >= 0 || text.indexOf('&') >= 0) {
@@ -458,10 +437,9 @@ final class Rss {
         return clean(text, max);
     }
 
-    /** Invisible signs go, the rest is shown as it is written. */
     static String clean(String text, int max) {
         text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
-                .replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "") // they can turn the text around
+                .replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "")
                 .replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         if (text.length() > max) {
             text = text.substring(0, Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max) + "…";
@@ -472,12 +450,11 @@ final class Rss {
     private static final String[] DATES = {"d MMM yy HH:mm:ss Z", "d MMM yy HH:mm Z", "d MMM yy HH:mm:ss", "yy-MM-dd'T'HH:mm:ssZ", "yy-MM-dd'T'HH:mmZ",
             "yy-MM-dd'T'HH:mm:ss", "yy-MM-dd HH:mm:ss", "yy-MM-dd"};
 
-    /** Seconds; 0 if it cannot be read. */
     static int date(String text) {
         if (text == null || text.trim().length() > 60) {
             return 0;
         }
-        final String value = text.trim().replaceFirst("^\\p{L}+\\.?,?\\s+", "") // the day of the week
+        final String value = text.trim().replaceFirst("^\\p{L}+\\.?,?\\s+", "")
                 .replaceFirst("(:\\d\\d)[.,]\\d+", "$1").replaceFirst("\\s*(Z|UTC?|GMT)$", text.contains("T") && text.indexOf('-') > 0 ? "+0000" : " +0000")
                 .replaceFirst("([+-]\\d\\d):(\\d\\d)$", "$1$2").replaceAll("\\s+", " ");
         for (String pattern : DATES) {
@@ -488,13 +465,10 @@ final class Rss {
                 final long seconds = format.parse(value).getTime() / 1000;
                 return seconds > 0 && seconds < Integer.MAX_VALUE ? (int) seconds : 0;
             } catch (ParseException e) {
-                // the next one
             }
         }
         return 0;
     }
-
-    // ---- the screen ----
 
     public static class Screen extends UniversalFragment {
 

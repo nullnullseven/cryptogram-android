@@ -3,10 +3,6 @@ package org.cryptogram;
 import java.math.BigInteger;
 import java.util.Arrays;
 
-/**
- * Bytes as letters and digits only. Base64 would need two more characters ("+/" or "-_"), and Telegram
- * treats a doubled underscore as formatting. 32 bytes become 43 characters, the same density as Base64.
- */
 public final class Base62 {
 
     private static final String ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -43,7 +39,6 @@ public final class Base62 {
         return out.toString();
     }
 
-    /** Null if the text is not something encode() could have produced. */
     public static byte[] decode(String text, int from) {
         int chars = text.length() - from;
         int full = chars / CHARS[BLOCK];

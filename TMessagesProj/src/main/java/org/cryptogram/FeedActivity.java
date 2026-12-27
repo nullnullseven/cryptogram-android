@@ -50,26 +50,19 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 
-/**
- * The latest posts of the user's channels and of the chosen bookmarks, newest first. Only shows: nothing is stored, marked as read or counted as a view,
- * links do not work here. A tap opens the post in its channel. Never opens under the spare passcode.
- * News of the chosen web sites lie among the posts, see {@link Rss}; a tap opens them in the browser.
- * Kept on the phone: the channels the user has taken out of the feed and the place where the reading stopped.
- */
 public class FeedActivity extends UniversalFragment {
 
     private static final int REFRESH = 1, CHANNELS = 2, SITES = 3;
     private static final int PERIOD = 2 * 24 * 60 * 60, MAX_CHANNELS = 100, PARALLEL = 3;
-    /** Telegram gives at most 100 at once. The other two are only there so that a broken or mad channel cannot fill the memory. */
     private static final int PAGE = 100, MAX_PAGES = 10, MAX_POSTS = 5000;
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
-    private static final int TOP_ITEMS = 6; // the button to the top is not needed there
-    private static final int FIRST_POST = 4; // above it: three buttons and the note
+    private static final int TOP_ITEMS = 6;
+    private static final int FIRST_POST = 4;
     private static final long PATIENCE = 20_000;
 
     private static class Post {
-        MessageObject message; // the first of an album; null if this is from a site
-        Rss.Item item; // from a site
+        MessageObject message;
+        Rss.Item item;
         CharSequence text;
         int count = 1;
         boolean revealed, expanded;
@@ -86,12 +79,10 @@ public class FeedActivity extends UniversalFragment {
             return item != null ? item.date : message.messageOwner.date;
         }
 
-        /** The author's spoiler: a tap shows it. */
         boolean hasSpoiler() {
             return item == null && !revealed && message.messageOwner.media != null && message.messageOwner.media.spoiler;
         }
 
-        /** Adult or paid: only Telegram itself, in the channel, decides whether to show it. Follows the user's Telegram settings. */
         boolean isClosed() {
             return item == null && (message.isHiddenSensitive() || message.needDrawBluredPreview());
         }
@@ -101,20 +92,20 @@ public class FeedActivity extends UniversalFragment {
     private final ArrayList<Post> loaded = new ArrayList<>();
     private ArrayList<Post> posts = new ArrayList<>();
     private int generation, running, failed;
-    private int subscribed, fresh; // channels: all, and with posts in the period
-    private String reason; // why the last one failed
-    private final HashSet<Long> waiting = new HashSet<>(); // channels that have not answered in full
+    private int subscribed, fresh;
+    private String reason;
+    private final HashSet<Long> waiting = new HashSet<>();
     private FeedRefreshLayout pull;
     private boolean loading;
-    private long answered; // when the last answer came
-    private boolean toPlace = true; // after the first loading go to where the reading stopped
-    private int newer; // posts that came since then and are not seen yet
-    private long seen; // the date of the newest post that is seen
+    private long answered;
+    private boolean toPlace = true;
+    private int newer;
+    private long seen;
     private HashSet<String> hidden;
-    private java.util.Set<Long> marks; // bookmarks in the feed, see Bookmarks
+    private java.util.Set<Long> marks;
     private ArrayList<Rss.Site> sites;
-    private int silent; // sites that have not answered yet
-    private final HashSet<Long> removed = new HashSet<>(); // bookmarks and sites taken out while the feed was loading
+    private int silent;
+    private final HashSet<Long> removed = new HashSet<>();
     private TextView topButton;
     private FlagSecureReason flagSecure;
 
@@ -132,7 +123,7 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     public void onFragmentDestroy() {
-        generation++; // late answers are dropped
+        generation++;
         if (flagSecure != null) {
             flagSecure.detach();
         }
@@ -175,7 +166,6 @@ public class FeedActivity extends UniversalFragment {
         return view;
     }
 
-    /** A channel may forbid copying: Telegram allows no screenshots there, so none here either. */
     private boolean hasProtected() {
         for (Post post : posts) {
             if (post.item == null && (getMessagesController().isPeerNoForwards(post.message.getDialogId()) || post.message.messageOwner.noforwards)) {
@@ -191,7 +181,7 @@ public class FeedActivity extends UniversalFragment {
         final HashSet<String> now = Extras.feedHidden(currentAccount);
         final java.util.Set<Long> nowMarks = Bookmarks.inFeed(currentAccount);
         final ArrayList<Rss.Site> nowSites = Rss.inFeed(currentAccount);
-        if (!now.equals(hidden) || !nowMarks.equals(marks) || !Rss.writeSites(nowSites).equals(Rss.writeSites(sites))) { // changed on the other screens
+        if (!now.equals(hidden) || !nowMarks.equals(marks) || !Rss.writeSites(nowSites).equals(Rss.writeSites(sites))) {
             sites = nowSites;
             hidden = now;
             marks = nowMarks;
@@ -218,8 +208,6 @@ public class FeedActivity extends UniversalFragment {
         return t("feed.title");
     }
 
-    // ---- the place in the feed ----
-
     private int positionOf(Post post) {
         for (int i = 0; i < listView.adapter.getItemCount(); i++) {
             final UItem item = listView.adapter.getItem(i);
@@ -230,7 +218,6 @@ public class FeedActivity extends UniversalFragment {
         return -1;
     }
 
-    /** The first post on the screen that is not from this channel (0: from any). */
     private Post visiblePost(long except) {
         final int first = listView == null ? -1 : listView.layoutManager.findFirstVisibleItemPosition();
         for (int i = first; i >= 0 && i < listView.adapter.getItemCount(); i++) {
@@ -244,7 +231,7 @@ public class FeedActivity extends UniversalFragment {
 
     private void savePlace() {
         if (loading || toPlace || posts.isEmpty() || listView == null) {
-            return; // the old one is still right
+            return;
         }
         final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
         Extras.setFeedPlace(currentAccount, post == null ? null : post.dialogId() + ":" + post.id() + ":" + post.date()
@@ -273,7 +260,6 @@ public class FeedActivity extends UniversalFragment {
         listView.post(this::checkTopButton);
     }
 
-    /** Channel, post, its date, the date of the newest post then. */
     private static long[] parsePlace(String text) {
         final String[] parts = text == null ? new String[0] : text.split(":");
         if (parts.length != 4) {
@@ -290,7 +276,6 @@ public class FeedActivity extends UniversalFragment {
         }
     }
 
-    /** That very post, or the first older one if it is gone; -1 if all of them are newer. */
     private static int findPlace(ArrayList<Post> posts, long[] place) {
         int older = -1;
         for (int i = 0; i < posts.size(); i++) {
@@ -316,14 +301,11 @@ public class FeedActivity extends UniversalFragment {
                 topButton.setText(text);
             }
         } else if (!listView.layoutManager.hasPendingScrollPosition()) {
-            newer = 0; // the user has come to the top
+            newer = 0;
         }
         topButton.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
-    // ---- loading: main thread, except for parse() ----
-
-    /** By hand: the button or the pull. Otherwise the feed loads only when it is opened. */
     private void refresh() {
         if (!loading) {
             savePlace();
@@ -347,7 +329,6 @@ public class FeedActivity extends UniversalFragment {
         watch(current, PATIENCE);
     }
 
-    /** Gives up only when nothing has come for a while: many posts may take long. */
     private void watch(int current, long delay) {
         AndroidUtilities.runOnUIThread(() -> {
             if (current != generation || !loading) {
@@ -364,7 +345,6 @@ public class FeedActivity extends UniversalFragment {
         }, delay);
     }
 
-    /** The list of chats is loaded in parts: more of it is needed if even its end is fresh. */
     private void waitForDialogs(int current, int tries) {
         if (current != generation || !loading) {
             return;
@@ -375,7 +355,6 @@ public class FeedActivity extends UniversalFragment {
             AndroidUtilities.runOnUIThread(() -> waitForDialogs(current, tries - 1), 400);
             return;
         }
-        // all of them, the archive too, wherever the list of chats shows them
         subscribed = fresh = 0;
         final HashSet<Long> own = new HashSet<>();
         for (TLRPC.Dialog dialog : channels(controller)) {
@@ -447,7 +426,6 @@ public class FeedActivity extends UniversalFragment {
         });
     }
 
-    /** The channels the user is subscribed to, the last to post first. */
     private static ArrayList<TLRPC.Dialog> channels(MessagesController controller) {
         final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(controller.getAllDialogs());
         dialogs.removeIf(dialog -> {
@@ -458,18 +436,16 @@ public class FeedActivity extends UniversalFragment {
         return dialogs;
     }
 
-    /** True if it is worth waiting for more chats of this folder (1 is the archive). */
     private static boolean loadMore(MessagesController controller, int folder, int since) {
         final ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(folder);
         final boolean fromCache = !controller.isDialogsEndReached(folder);
         if (!fromCache && controller.isServerDialogsEndReached(folder) || !dialogs.isEmpty() && dialogs.get(dialogs.size() - 1).last_message_date <= since) {
             return false;
         }
-        controller.loadDialogs(folder, -1, 100, fromCache); // does nothing while it is already loading
+        controller.loadDialogs(folder, -1, 100, fromCache);
         return true;
     }
 
-    /** A few channels at a time: Telegram slows down those who ask for everything at once. */
     private void next(int current, int since) {
         while (running < PARALLEL && !queue.isEmpty()) {
             final long dialogId = queue.remove(0);
@@ -481,7 +457,6 @@ public class FeedActivity extends UniversalFragment {
         }
     }
 
-    /** Page after page, back to the beginning of the period. All pages are parsed together: an album may lie on two of them. */
     private void load(int current, int since, long dialogId, ArrayList<TLRPC.Message> messages, int offset, int page) {
         final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
         req.peer = getMessagesController().getInputPeer(dialogId);
@@ -498,7 +473,7 @@ public class FeedActivity extends UniversalFragment {
                     older = page < MAX_PAGES ? nextOffset(received, since, offset) : 0;
                 }
                 if (older == 0) {
-                    parsed = parse(messages, dialogId, since); // after an error: what has come before it
+                    parsed = parse(messages, dialogId, since);
                 }
             } catch (Exception e) {
                 FileLog.e(e);
@@ -537,7 +512,6 @@ public class FeedActivity extends UniversalFragment {
         getConnectionsManager().bindRequestToGuid(id, classGuid);
     }
 
-    /** From which post to ask for older ones; 0 if this page has reached the beginning of the period or of the channel. */
     private static int nextOffset(ArrayList<TLRPC.Message> page, int since, int offset) {
         if (page.size() < PAGE) {
             return 0;
@@ -548,7 +522,6 @@ public class FeedActivity extends UniversalFragment {
 
     private void finish() {
         if (listView != null && !isPaused && listView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
-            // not under the finger
             final int current = generation;
             answered = SystemClock.elapsedRealtime();
             AndroidUtilities.runOnUIThread(() -> {
@@ -559,7 +532,7 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         keepOld(posts, loaded, waiting, getConnectionsManager().getCurrentTime() - PERIOD);
-        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId())) || removed.contains(post.dialogId())); // taken out while it was loading
+        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId())) || removed.contains(post.dialogId()));
         loaded.sort((a, b) -> {
             final int byDate = Integer.compare(b.date(), a.date());
             return byDate != 0 ? byDate : Integer.compare(b.id(), a.id());
@@ -567,7 +540,6 @@ public class FeedActivity extends UniversalFragment {
         final ArrayList<Post> renewedPosts = new ArrayList<>(loaded.subList(0, Math.min(loaded.size(), MAX_POSTS)));
         loaded.clear();
 
-        // the post that is being read stays where it is
         final int first = listView == null || toPlace || posts.isEmpty() ? -1 : listView.layoutManager.findFirstVisibleItemPosition();
         final Post reading = first < FIRST_POST ? null : visiblePost(0);
         final View view = reading == null ? null : listView.layoutManager.findViewByPosition(positionOf(reading));
@@ -596,7 +568,6 @@ public class FeedActivity extends UniversalFragment {
         }
     }
 
-    /** What the user has opened stays open, and a channel that has not answered keeps the posts it had. */
     private static void keepOld(ArrayList<Post> old, ArrayList<Post> loaded, HashSet<Long> waiting, int since) {
         final HashMap<String, Post> now = new HashMap<>();
         for (Post post : loaded) {
@@ -635,7 +606,7 @@ public class FeedActivity extends UniversalFragment {
             try {
                 object = new MessageObject(currentAccount, message, false, false);
             } catch (Exception e) {
-                FileLog.e(e); // one bad post must not take the whole channel away
+                FileLog.e(e);
                 continue;
             }
             final CharSequence text = text(message);
@@ -649,7 +620,7 @@ public class FeedActivity extends UniversalFragment {
             } else {
                 post.count++;
             }
-            post.message = object; // they come from the newest to the oldest
+            post.message = object;
             if (!TextUtils.isEmpty(text)) {
                 post.text = text;
             }
@@ -657,7 +628,6 @@ public class FeedActivity extends UniversalFragment {
         return result;
     }
 
-    /** Plain text; what the author has hidden stays hidden. */
     private static CharSequence text(TLRPC.Message message) {
         if (TextUtils.isEmpty(message.message)) {
             return null;
@@ -679,7 +649,6 @@ public class FeedActivity extends UniversalFragment {
         return text.toString().trim();
     }
 
-    /** The beginning of a long text; the same object if it is short enough. */
     private static CharSequence shorten(CharSequence text) {
         int end = Math.min(text.length(), SHORT_TEXT);
         for (int i = 0, lines = 0; i < end; i++) {
@@ -691,7 +660,7 @@ public class FeedActivity extends UniversalFragment {
             return text;
         }
         for (int i = end; i > end - 40 && i > 0; i--) {
-            if (Character.isWhitespace(text.charAt(i))) { // not in the middle of a word
+            if (Character.isWhitespace(text.charAt(i))) {
                 end = i;
                 break;
             }
@@ -701,8 +670,6 @@ public class FeedActivity extends UniversalFragment {
         }
         return text.subSequence(0, end).toString().trim() + "…";
     }
-
-    // ---- list ----
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
@@ -747,7 +714,7 @@ public class FeedActivity extends UniversalFragment {
             }
             if (post.item != null) {
                 if (post.item.link != null) {
-                    Browser.openUrl(getContext(), post.item.link, true, false); // false: do not ask Telegram for its quick view of the page
+                    Browser.openUrl(getContext(), post.item.link, true, false);
                 }
                 return;
             }
@@ -796,7 +763,6 @@ public class FeedActivity extends UniversalFragment {
         BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t(site ? "rss.removedToast" : "feed.removedToast")).show();
     }
 
-    /** Which channels are in the feed. The subscriptions themselves are not touched. */
     public static class Channels extends UniversalFragment {
 
         private static final int ALL = 1, FIRST = 100, FIRST_MARK = 1_000_000;
@@ -916,7 +882,7 @@ public class FeedActivity extends UniversalFragment {
             picture.setRoundRadius(dp(10));
             frame = new FrameLayout(context);
             frame.addView(picture, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            badge = textView(15); // what is behind the still picture
+            badge = textView(15);
             badge.setTypeface(AndroidUtilities.bold());
             badge.setTextColor(0xFFFFFFFF);
             badge.setPadding(dp(10), dp(5), dp(10), dp(5));
@@ -925,7 +891,7 @@ public class FeedActivity extends UniversalFragment {
             addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 10, 0, 0));
             label = textView(14);
             addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
-            text = textView(Math.max(16, org.telegram.messenger.SharedConfig.fontSize)); // the size chosen for messages
+            text = textView(Math.max(16, org.telegram.messenger.SharedConfig.fontSize));
             addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
             more = textView(16);
             more.setTypeface(AndroidUtilities.bold());
@@ -988,9 +954,8 @@ public class FeedActivity extends UniversalFragment {
             } else if (post.count > 1) {
                 what = t("feed.album", post.count);
             } else if (kind != null) {
-                what = shown ? null : kind; // it is on the picture
+                what = shown ? null : kind;
             } else if ((media || TextUtils.isEmpty(post.text)) && !shown && message.messageText != null) {
-                // what it is, without the text: that is below
                 what = TextUtils.isEmpty(post.text) ? message.messageText.toString() : t("feed.attachment");
             }
             label.setVisibility(what == null ? GONE : VISIBLE);
@@ -998,7 +963,6 @@ public class FeedActivity extends UniversalFragment {
             label.setText(what);
         }
 
-        /** The picture together with the line under it. */
         boolean isPicture(float y) {
             return frame.getVisibility() == VISIBLE && y >= frame.getTop() && y <= Math.max(frame.getBottom(), label.getBottom());
         }
@@ -1007,7 +971,6 @@ public class FeedActivity extends UniversalFragment {
             return more.getVisibility() == VISIBLE && y >= more.getTop() && y <= more.getBottom() + dp(14);
         }
 
-        /** Videos are never loaded, only their still picture, mostly a small one. Big photos and video covers follow the user's auto-download settings. */
         private boolean setPicture(MessageObject message, boolean hidden) {
             if (message.photoThumbs == null || !(message.isPhoto() || message.isVideo() || message.isGif() || message.isWebpage())) {
                 return false;
@@ -1030,7 +993,6 @@ public class FeedActivity extends UniversalFragment {
             frame.requestLayout();
             final ColorDrawable empty = new ColorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
             if (hidden) {
-                // the tiny blurred thumbnail that comes with the post, nothing is loaded
                 picture.setImageDrawable(message.strippedThumb != null ? message.strippedThumb : empty);
                 return true;
             }
@@ -1044,7 +1006,6 @@ public class FeedActivity extends UniversalFragment {
         public static class Factory extends UItem.UItemFactory<Cell> {
             static { setup(new Factory()); }
 
-            /** Items are made only here: the call is what runs the setup above, a mere Factory.class does not. */
             static UItem of(Post post) {
                 final UItem item = UItem.ofFactory(Factory.class);
                 item.object = post;

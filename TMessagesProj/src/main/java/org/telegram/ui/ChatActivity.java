@@ -7118,7 +7118,7 @@ public class ChatActivity extends BaseFragment implements
                 checkScrollForLoad(true);
                 if (firstVisibleItem != RecyclerView.NO_POSITION) {
                     int totalItemCount = chatAdapter.getItemCount();
-                    if (forwardEndReached[0] && firstVisibleItem <= getSponsoredMessagesCount()) { // Cryptogram: only an ad may be below
+                    if (forwardEndReached[0] && firstVisibleItem <= getSponsoredMessagesCount()) {
                         if (dy >= 0) {
                             canShowPagedownButton = false;
                             updatePagedownButtonVisibility(true);
@@ -8006,7 +8006,6 @@ public class ChatActivity extends BaseFragment implements
         contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         if (chatMode == 0 && currentEncryptedChat == null && !inPreviewMode && !isInsideContainer && (threadMessageId == 0 || isTopic)
                 && !org.cryptogram.Duress.isActive() && org.cryptogram.Groups.available(currentAccount, dialog_id) && !org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
-            // the chat is created anew when the lock is closed or opened, so this never has to change
             final View cryptogramOpen = org.cryptogram.Groups.openChatWarning(this);
             topPanelLayout.addView(cryptogramOpen, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));
             topPanelLayout.setPriority(cryptogramOpen, 1);
@@ -14614,7 +14613,6 @@ public class ChatActivity extends BaseFragment implements
         return contentView.getKeyboardHeight() > AndroidUtilities.dp(20);
     }
 
-    /** Cryptogram: a whole page may consist of messages that are not shown; the next page has to be older, not the same one again. */
     private int cryptogramOlderThan() {
         return (chatMode == 0 || chatMode == MODE_SAVED) && currentEncryptedChat == null && maxMessageId[0] > 0 && maxMessageId[0] != Integer.MAX_VALUE ? maxMessageId[0] : 0;
     }
@@ -14622,7 +14620,7 @@ public class ChatActivity extends BaseFragment implements
     private void cryptogramFilterPinned() {
         if (org.cryptogram.Duress.removePinned(pinnedMessageIds, pinnedMessageObjects)) {
             loadedPinnedMessagesCount = totalPinnedMessagesCount = pinnedMessageIds.size();
-            pinnedEndReached = true; // the same page must not be asked for again and again
+            pinnedEndReached = true;
         }
     }
 
@@ -14957,7 +14955,6 @@ public class ChatActivity extends BaseFragment implements
 
     public void searchLinks(final CharSequence charSequence, final boolean force) {
         if (org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
-            // a link preview is made by Telegram from the text being typed
             return;
         }
         if (currentEncryptedChat != null && getMessagesController().secretWebpagePreview == 0 || editingMessageObject != null && (!editingMessageObject.isWebpage() || editingMessageObject.messageOwner.media.webpage instanceof TLRPC.TL_webPagePending)) {
@@ -16525,7 +16522,6 @@ public class ChatActivity extends BaseFragment implements
 
     private void moveScrollToLastMessage(boolean skipSponsored) {
         if (chatListView != null && !messages.isEmpty() && !pinchToZoomHelper.isInOverlayMode()) {
-            // Cryptogram: always the last real post, the ad stays below it
             int position = getSponsoredMessagesCount();
             if (position >= messages.size()) {
                 position = 0;
@@ -23443,7 +23439,6 @@ public class ChatActivity extends BaseFragment implements
             loadSendAsPeers(true);
         } else if (id == NotificationCenter.didLoadSponsoredMessages) {
             if (chatLayoutManager != null && chatLayoutManager.hasPendingScrollPosition()) {
-                // Cryptogram: the list is about to go to a post by its number, an ad added now would take that number
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!isFinished && chatListView != null) {
                         addSponsoredMessages(true);
@@ -34590,9 +34585,8 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (visibleReaction != null && (visibleReaction.isStar || !primaryMessage.hasChosenReaction(visibleReaction)) && org.cryptogram.Groups.reactionsOff(primaryMessage)) {
-            return; // taking a reaction back is allowed
+            return;
         }
-        // tags of one's own notes are nobody's business, and the sheet with the stars is a question itself
         if (visibleReaction != null && !(visibleReaction.isStar && bigEmoji) && !primaryMessage.hasChosenReaction(visibleReaction) && getDialogId() != getUserConfig().getClientUserId()
                 && org.cryptogram.Ask.like(getContext(), ChatObject.isChannelAndNotMegaGroup(currentChat), () -> selectReaction(null, primaryMessage, null, null, x, y, visibleReaction, fromDoubleTap, bigEmoji, addToRecent, withoutAnimation), null)) {
             closeMenu();
@@ -37218,7 +37212,6 @@ public class ChatActivity extends BaseFragment implements
         return chatAttachAlert != null && chatAttachAlert.getEditingMessageObject() != null;
     }
 
-    /** Cryptogram: the search is made by the server, it gets the words as they are typed. */
     private String cryptogramSearchHint() {
         if (org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
             return org.cryptogram.Lang.t("chat.search");
@@ -48341,10 +48334,6 @@ public class ChatActivity extends BaseFragment implements
     private final ChatActivityBottomViewsVisibilityController bottomViewsVisibilityController =
             new ChatActivityBottomViewsVisibilityController(this::onBottomItemsVisibilityChanged);
 
-    /**
-     * Cryptogram, the simple look: no bar with buttons under a channel the user only reads. The view stays "visible" for
-     * Telegram's code, which takes that as "one cannot write here"; it is not drawn, takes no place and no touches.
-     */
     private boolean cryptogramBarHidden;
 
     private void cryptogramCheckBar() {
@@ -48359,13 +48348,11 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    /** The button "message the channel" is in the menu while the bar is hidden. */
     private boolean cryptogramDirectInMenu() {
         return org.cryptogram.Extras.simpleLook() && ChatObject.isChannelAndNotMegaGroup(currentChat) && currentChat.broadcast_messages_allowed
             && !ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id);
     }
 
-    /** Taken out of the button's listener unchanged. */
     private void cryptogramOpenDirect() {
         if (currentChat != null && currentChat.linked_monoforum_id != 0) {
             getMessagesController().putMonoForumLinkedChat(currentChat.id, currentChat.linked_monoforum_id);
@@ -48377,7 +48364,6 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    /** The part of the bottom that is hidden now: 0 while searching or selecting messages. */
     private float cryptogramHiddenPart() {
         return cryptogramBarHidden ? bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER) : 0;
     }

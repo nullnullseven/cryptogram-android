@@ -5520,7 +5520,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
             }
-            // array is null here, the loop above was the only lookup available
             return null;
         }
         return array.get(uid);
@@ -5539,7 +5538,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
             }
-            // array is null here, the loop above was the only lookup available
             return false;
         }
         final TLRPC.ChannelParticipant participant = array.get(uid);
@@ -5561,7 +5559,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
             }
-            // array is null here, the loop above was the only lookup available
             return false;
         }
         final TLRPC.ChannelParticipant participant = array.get(uid);
@@ -7809,7 +7806,6 @@ public class MessagesController extends BaseController implements NotificationCe
         return SharedConfig.archiveHidden && hasArchiveRow();
     }
 
-    /** Cryptogram: with the second passcode the archive may be known but not present in the list. */
     private volatile boolean archiveRowRemoved;
 
     public boolean hasArchiveRow() {
@@ -18722,7 +18718,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 continue;
                             }
                             if (org.cryptogram.Duress.hides(currentAccount, call.participant_id == getUserConfig().getClientUserId() ? call.admin_id : call.participant_id)) {
-                                continue; // the ringing screen would show who is hidden
+                                continue;
                             }
                             boolean notificationsDisabled = false;
                             if (!NotificationManagerCompat.from(ApplicationLoader.applicationContext).areNotificationsEnabled()) {
@@ -20879,7 +20875,6 @@ public class MessagesController extends BaseController implements NotificationCe
         hasArchivedChats = dialogsByFolder.get(1, null) != null;
         archiveRowRemoved = org.cryptogram.Duress.isActive() && !hasArchivedChats;
         if (archiveRowRemoved && dialogsByFolder.get(0) != null) {
-            // an archive row with nothing inside would give the hidden chats away
             dialogsByFolder.get(0).removeIf(d -> d instanceof TLRPC.TL_dialogFolder);
         }
 

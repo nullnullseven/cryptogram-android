@@ -714,7 +714,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private ArrayList<Integer> accountNumbers = new ArrayList<>();
-    /** Cryptogram: whether the account has a cloud password; null while unknown */
     private org.telegram.tgnet.tl.TL_account.Password cloudPassword;
 
     private void checkCloudPassword() {

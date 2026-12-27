@@ -1271,7 +1271,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         switchingAccount = false;
     }
 
-    /** Cryptogram: open web pages and mini apps; left to themselves they would fold into a tab under the new screens. */
     private void closeStalePages() {
         for (ArticleViewer page : new ArrayList<>(ArticleViewer.activeSheets)) {
             try {
@@ -1285,7 +1284,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         for (BotWebViewSheet app : new ArrayList<>(BotWebViewSheet.activeSheets)) {
             try {
                 app.dismiss(false, null);
-                app.release(); // now, and not after the animation
+                app.release();
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -1300,7 +1299,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    /** Cryptogram: after the passcode mode has changed nothing opened before may stay on the screen. */
     private void closeStaleScreens() {
         if (!org.cryptogram.Duress.takeScreensStale()) {
             return;
@@ -1309,7 +1307,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         final int previousAccount = currentAccount;
         final boolean accountChanged = previousAccount != UserConfig.selectedAccount;
         if (accountChanged) {
-            // the spare passcode shows one chosen account, the main one returns to the account that was open
             ConnectionsManager.getInstance(previousAccount).setAppPaused(true, false);
             checkCurrentAccount();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activeAccountChanged, currentAccount);
@@ -1328,10 +1325,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         org.cryptogram.Duress.closeWindows();
         if (PhotoViewer.getPipInstance() != null) {
-            PhotoViewer.getPipInstance().destroyPhotoViewer(); // the small window with a video
+            PhotoViewer.getPipInstance().destroyPhotoViewer();
         }
         for (INavigationLayout sheet : new ArrayList<>(sheetFragmentsStack)) {
-            // hidden at once, otherwise the closing animation would show the old screen
             sheet.getView().setVisibility(View.INVISIBLE);
             if (sheet.getBottomSheet() != null) {
                 sheet.getBottomSheet().dismiss();
@@ -1347,7 +1343,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         }
         actionBarLayout.removeAllFragments();
-        // shared by all chat lists: a shift left by the old list would push the new one down
         DialogsActivity.viewOffset = 0;
         actionBarLayout.addFragmentToStack(new MainTabsActivity(), INavigationLayout.FORCE_ATTACH_VIEW_AS_FIRST);
         actionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
@@ -1642,7 +1637,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @SuppressLint("Range")
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
         if (intent != null && intent.hasExtra("currentAccount") && org.cryptogram.Duress.hidesAccount(intent.getIntExtra("currentAccount", -1))) {
-            // an old notification, shortcut or widget of a hidden account just opens the app
             return handleIntent(new Intent(Intent.ACTION_MAIN), isNew, restore, fromPassword, progress, rebuildFragments, openedTelegram);
         }
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {

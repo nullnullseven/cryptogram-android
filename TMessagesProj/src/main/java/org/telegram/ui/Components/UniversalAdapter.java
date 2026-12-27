@@ -1161,7 +1161,6 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         final int viewType = holder.getItemViewType();
         if (viewType >= UItem.factoryViewTypeStartsWith) {
             UItem.UItemFactory<?> factory = UItem.findFactory(viewType);
-            // a cached holder can be attached while its adapter position is already gone
             final UItem item = getItem(holder.getAdapterPosition());
             if (factory != null && item != null) {
                 factory.attachedView(listView, holder.itemView, item);

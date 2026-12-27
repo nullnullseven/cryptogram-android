@@ -366,7 +366,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public View createView(Context context) {
         if (org.cryptogram.Extras.simpleLook()) {
-            initialFragmentPosition = getStartPosition(); // without the panel there is only the list of chats
+            initialFragmentPosition = getStartPosition();
         }
         super.createView(context);
         tabletLayout = false;
@@ -1103,7 +1103,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    /** Cryptogram: also called when its theme is switched. */
     @Override
     public void clearAllHiddenFragments() {
         super.clearAllHiddenFragments();
@@ -1243,7 +1242,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    /** Cryptogram: the panel stays hidden in the simple look. */
     private float tabsFactor() {
         return org.cryptogram.Extras.simpleLook() ? 0f : animatorTabsVisible.getFloatValue();
     }
@@ -1275,7 +1273,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float factor = tabsFactor();
         final float scale = lerp(0.85f, 1f, factor);
 
-        tabsViewWrapper.setVisibility(org.cryptogram.Extras.simpleLook() ? View.GONE : View.VISIBLE); // it takes touches even when empty
+        tabsViewWrapper.setVisibility(org.cryptogram.Extras.simpleLook() ? View.GONE : View.VISIBLE);
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
         tabsView.setClickable(factor > 1);
         tabsView.setEnabled(factor > 1);

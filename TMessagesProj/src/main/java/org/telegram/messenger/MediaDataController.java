@@ -8155,7 +8155,6 @@ public class MediaDataController extends BaseController {
         }
 
         if (org.cryptogram.Groups.keepsDraft(currentAccount, dialogId)) {
-            // kept in memory only: neither the cloud nor the settings file may see an unencrypted draft
             if (threads == null) {
                 drafts.put(dialogId, threads = new LongSparseArray<>());
             }

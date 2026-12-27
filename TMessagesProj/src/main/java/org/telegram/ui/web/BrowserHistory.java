@@ -80,7 +80,7 @@ public class BrowserHistory {
             }
 
             AndroidUtilities.runOnUIThread(() -> {
-                if (wipe != wipes) { // read from the disk before it was wiped
+                if (wipe != wipes) {
                     history.clear();
                     historyById.clear();
                 }
@@ -174,7 +174,6 @@ public class BrowserHistory {
 
     private static int wipes;
 
-    /** Cryptogram: all of it, also what is not loaded yet or not shown now. */
     public static void cryptogramWipe() {
         wipes++;
         if (history != null) {
@@ -186,7 +185,6 @@ public class BrowserHistory {
 
     public static void clearHistory() {
         if (org.cryptogram.Duress.isActive()) {
-            // what is not shown is not deleted either
             for (BrowserHistory.Entry e : getHistory()) {
                 history.remove(e);
                 historyById.remove(e.id);

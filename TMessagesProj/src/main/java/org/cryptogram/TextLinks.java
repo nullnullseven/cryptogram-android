@@ -10,14 +10,9 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Links in an encrypted text. In other messages Telegram's server marks them, here it sees only the ciphertext.
- * No names, tags or commands: a tap on them would send a word of the text to Telegram.
- */
 public final class TextLinks {
 
     private static final int MAX = 100;
-    /** Up to the first space, quote or invisible letter: a link copied together with one would lead nowhere. */
     private static final String REST = "[^\\s<>\"«»“”\\u00A0\\u200B-\\u200F\\u2028-\\u202F\\u2060-\\u2069\\uFEFF]";
     private static final Pattern LINK = Pattern.compile("(?i)(?<![\\p{L}\\p{N}@/._-])(?:(?:https?|tg|tonsite)://" + REST + "+"
             + "|(?:[a-z0-9](?:[a-z0-9-]{0,62})\\.){1,6}(?:com|org|net|info|biz|io|me|app|dev|ai|tv|cc|co|xyz|online|site|club|shop|blog|news|eu|ru|ua|by|kz|ge|am|az|uz|kg|md|lv|lt|ee"
@@ -47,14 +42,13 @@ public final class TextLinks {
             final String link = text.substring(start, end);
             final int scheme = link.indexOf("://");
             if (scheme >= 0 && scheme + 3 >= link.length()) {
-                continue; // "https://" alone
+                continue;
             }
             links.add(new Link(start, end, scheme > 0 && link.substring(0, scheme).matches("(?i)https?|tg|tonsite") ? link : "https://" + link));
         }
         return links;
     }
 
-    /** Is the last letter a part of the sentence and not of the link? A hyphen and "_" belong to the link: invitations may end with them. */
     private static boolean isPunctuation(String text, int start, int end) {
         final char last = text.charAt(end - 1);
         if (".,;:!?'’*…".indexOf(last) >= 0) {

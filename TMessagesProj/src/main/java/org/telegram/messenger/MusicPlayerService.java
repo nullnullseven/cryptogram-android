@@ -407,7 +407,6 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 loadingFilePath = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(messageObject.getDocument()).getAbsolutePath();
             }
         } else if (messageObject.isVoice() || messageObject.isRoundVideo()) {
-            // Cryptogram: the lock screen and other apps read this, so it does not say whose voice it is
             contentTitle = LocaleController.getString(messageObject.isVoice() ? R.string.AttachAudio : R.string.AttachRound);
             contentText = null;
         }

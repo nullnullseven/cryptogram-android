@@ -14,16 +14,9 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Matcher;
 
-/**
- * Takes advertising marks (utm_source, fbclid...) out of web links: they tell a site where the reader has come from, and a link
- * sent on would carry the mark of the one who shares it. Only whole parameters from the lists below are dropped; the site, the path
- * and all the rest stay as they were, to the byte. The lists are here and not downloaded: asking for them would itself leave a trace.
- *
- * The idea and most of the names are from Mercurygram (GPL), the lists are shorter: nothing that a site may need to open the page.
- */
+/** The idea and most of the names are from Mercurygram (GPL). */
 public final class CleanLinks {
 
-    /** Meaningless on every site. A name that ends in "_" stands for all names beginning so. */
     private static final String[] EVERYWHERE = {
             "utm_", "mtm_", "matomo_", "hsa_", "vero_", "oly_", "pk_campaign", "pk_kwd", "pk_source", "pk_medium",
             "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "gad_source", "gad_campaignid", "srsltid",
@@ -31,7 +24,6 @@ public final class CleanLinks {
             "mc_cid", "mc_eid", "mkt_tok", "_hsenc", "_hsmi", "__hssc", "__hstc", "__hsfp", "wickedid", "_ga", "_gl"
     };
 
-    /** Marks on these sites (and their subdomains) only: elsewhere the same names may mean something. */
     private static final String[][] SITES = {
             {"youtube.com youtu.be", "si", "pp", "feature"},
             {"spotify.com", "si"},
@@ -44,7 +36,6 @@ public final class CleanLinks {
             {"amazon.com amazon.de amazon.co.uk amazon.fr amazon.it amazon.es amazon.nl amazon.pl amazon.com.tr", "pd_rd_", "pf_rd_", "ref_", "ascsubtag"},
     };
 
-    /** Telegram's own addresses carry commands, not advertising. */
     private static final String[] TELEGRAM = {"t.me", "telegram.me", "telegram.dog", "telegram.org"};
 
     private CleanLinks() {
@@ -58,7 +49,6 @@ public final class CleanLinks {
         return cleaned.equals(link) ? uri : Uri.parse(cleaned);
     }
 
-    /** All links in a text; the same object is returned if there is nothing to take out. */
     public static CharSequence cleanText(CharSequence text) {
         if (TextUtils.isEmpty(text) || !Extras.cleanLinks()) {
             return text;
@@ -73,7 +63,6 @@ public final class CleanLinks {
         }
     }
 
-    /** Returns false if there is nothing to take out: then the text is pasted as usual. */
     public static boolean paste(EditText field, ClipData clip) {
         try {
             if (clip == null || clip.getItemCount() != 1) {
@@ -103,19 +92,18 @@ public final class CleanLinks {
         while (matcher.find()) {
             final String link = matcher.group(), cleaned = strip(link);
             final char next = matcher.end() < text.length() ? text.charAt(matcher.end()) : ' ';
-            final boolean whole = Character.isWhitespace(next) || ".,;:!?)]>\"'»”…".indexOf(next) >= 0; // or the rest of a link the pattern does not know
+            final boolean whole = Character.isWhitespace(next) || ".,;:!?)]>\"'»”…".indexOf(next) >= 0;
             if (whole && !cleaned.equals(link)) {
                 places.add(new int[]{matcher.start(), matcher.end()});
                 links.add(cleaned);
             }
         }
-        for (int i = places.size() - 1; i >= 0; i--) { // from the end, so that the places before stay right
+        for (int i = places.size() - 1; i >= 0; i--) {
             text.replace(places.get(i)[0], places.get(i)[1], links.get(i));
         }
         return !places.isEmpty();
     }
 
-    /** Works on the text of the link itself, nothing is decoded and put together again. */
     static String strip(String link) {
         final String lower = link.toLowerCase(Locale.US);
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {

@@ -4805,10 +4805,8 @@ public class MessageObject {
         return chat;
     }
 
-    /** Cryptogram: what is shown instead of an encrypted message; messageOwner keeps the original. */
     private CharSequence cryptogramText;
 
-    /** The text for places that read messageOwner.message directly. */
     public String shownMessage() {
         return cryptogramText != null ? cryptogramText.toString() : org.cryptogram.Groups.isOurs(messageOwner) ? "" : messageOwner.message;
     }
@@ -8286,7 +8284,6 @@ public class MessageObject {
     public ArrayList<TLRPC.MessageEntity> getEntities() {
         if (messageOwner == null) return null;
         if (cryptogramText != null || org.cryptogram.Groups.isOurs(messageOwner)) {
-            // formatting that Telegram found inside the ciphertext does not belong to the real text
             return new ArrayList<>();
         }
         if (summarized) {
@@ -8906,7 +8903,6 @@ public class MessageObject {
             hasEntities = !getEntities().isEmpty();
         }
 
-        // the server cannot mark links in an encrypted text, so Cryptogram does it, whether the message has been sent or received
         final boolean cryptogramLinks = org.cryptogram.Groups.isOurs(messageOwner);
         if (cryptogramLinks) {
             messageText = org.cryptogram.TextLinks.mark(messageText);
@@ -12088,7 +12084,6 @@ public class MessageObject {
 
     public static boolean canEditMessage(int currentAccount, TLRPC.Message message, TLRPC.Chat chat, boolean scheduled) {
         if (org.cryptogram.Groups.isOurs(message)) {
-            // an edit would go to Telegram as plain text
             return false;
         }
         if (scheduled && message.date < ConnectionsManager.getInstance(currentAccount).getCurrentTime() - 60) {

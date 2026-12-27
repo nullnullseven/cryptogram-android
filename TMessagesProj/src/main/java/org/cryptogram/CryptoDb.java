@@ -20,17 +20,12 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Keys and decrypted texts of one Telegram account. Every value is encrypted; the key to them is itself wrapped by
- * a key inside Android Keystore that cannot leave the phone, so a copied or backed up file is useless elsewhere.
- */
 final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
 
     private static final String ALIAS = "cryptogram_master", PROBE = "cryptogram_probe";
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKey master;
-    /** the same key as it lies in the database */
     private byte[] wrapped;
 
     static CryptoDb open(Context context, long userId) throws Exception {
@@ -47,7 +42,6 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
             if (!old.isEmpty() && !isGone(keyStore)) {
                 throw new IllegalStateException("Keystore does not answer properly, trying again later");
             }
-            // a database without its Keystore key (restored from a backup of another phone) can never be read
             for (String file : old) {
                 context.deleteDatabase(file);
             }
@@ -64,10 +58,6 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
         generator.generateKey();
     }
 
-    /**
-     * Android says "there is no such key" after any error inside Keystore too, and a mistake here would cost all keys and texts.
-     * So Keystore first has to show that it works: it must make another key and find it.
-     */
     private static boolean isGone(KeyStore keyStore) throws Exception {
         generate(PROBE);
         boolean works = keyStore.containsAlias(PROBE);
@@ -104,7 +94,6 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY, v BLOB NOT NULL) WITHOUT ROWID");
         if (wrapped != null) {
-            // Android has deleted a damaged file while the app is running: without its key everything written from now on would be lost at the next start
             db.execSQL("REPLACE INTO kv VALUES (?, ?)", new Object[]{"master", wrapped});
         }
     }
@@ -131,11 +120,9 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, master, new GCMParameterSpec(128, value, 0, 12));
-            // the name is authenticated too: values cannot be swapped inside the file
             cipher.updateAAD(key.getBytes(StandardCharsets.UTF_8));
             return cipher.doFinal(value, 12, value.length - 12);
         } catch (javax.crypto.AEADBadTagException e) {
-            // this one value is damaged and will never be read; it must not stop everything else, above all the backup
             org.telegram.messenger.FileLog.e(e);
             return null;
         } catch (Exception e) {
@@ -180,7 +167,6 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
         try {
             getWritableDatabase().execSQL("VACUUM");
         } catch (Exception e) {
-            // the texts are deleted anyway, the file just stays bigger for a while
             org.telegram.messenger.FileLog.e(e);
         }
     }

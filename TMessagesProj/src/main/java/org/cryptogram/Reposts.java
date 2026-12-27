@@ -16,11 +16,6 @@ import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Forwarding into a chat with a closed lock. Telegram's own forwarding is a request to the server ("copy message 5 of
- * channel X there"), so it can never be encrypted. Instead the content is taken on this phone, encrypted, and sent as
- * a new message. The name of the source travels inside the encrypted text.
- */
 final class Reposts {
 
     static final String MARK = "↪ ";
@@ -32,7 +27,6 @@ final class Reposts {
         Refused(String why) { super(why); }
     }
 
-    /** Everything is checked before anything is sent: a half of the selected messages would be worse than a refusal. */
     static void send(int account, ArrayList<MessageObject> messages, long peer, boolean hideSender, boolean hideCaption, boolean notify,
                      MessageObject topic, long payStars) {
         List<SendMessagesHelper.SendMessageParams> list = new ArrayList<>();
@@ -69,7 +63,6 @@ final class Reposts {
         AndroidUtilities.runOnUIThread(() -> next(account, list, 0, 0, null));
     }
 
-    /** Strictly one after another: a text must not overtake the picture that stood before it. */
     private static void next(int account, List<SendMessagesHelper.SendMessageParams> list, int index, int failed, String lastError) {
         if (index >= list.size()) {
             if (failed > 0) {
@@ -107,7 +100,7 @@ final class Reposts {
                 throw new Refused(t("repost.closed"));
             }
             if (text.startsWith(MARK)) {
-                label = null; // already names the first source
+                label = null;
             }
         } else {
             text = withLinks(message.message == null ? "" : message.message, message.entities);
@@ -135,14 +128,11 @@ final class Reposts {
         }
         if (label != null) {
             if (m.isRoundVideo()) {
-                // nothing is ever written under a round video
                 list.add(text(label, peer, notify, topic));
             } else if (!m.isAnyKindOfSticker()) {
                 text = text.isEmpty() ? label : label + "\n" + text;
             }
         }
-        // The parent object is needed to download the file, and it also tells Media.prepare that the file is not ours to delete.
-        // The path stays empty: it could lead to the original in the gallery.
         SendMessagesHelper.SendMessageParams p = photo
                 ? SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) media.photo, null, peer, null, topic, text, null, null, null, notify, 0, 0, 0, m, false, media.spoiler)
                 : SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) media.document, null, null, peer, null, topic, text, null, null, null, notify, 0, 0, 0, m, null, false, media.spoiler);
@@ -153,7 +143,6 @@ final class Reposts {
         return SendMessagesHelper.SendMessageParams.of(text, peer, null, topic, null, false, null, null, null, notify, 0, 0, null, false);
     }
 
-    /** The same name that Telegram writes after "Forwarded from". */
     private static String source(int account, MessageObject m) {
         TLRPC.Message message = m.messageOwner;
         String name = null;
@@ -187,7 +176,6 @@ final class Reposts {
         return MARK + (name.isEmpty() ? t("repost.name") : name);
     }
 
-    /** Only the letters are encrypted, so an address hidden behind a word is written out, otherwise it would be lost. */
     static String withLinks(String text, List<TLRPC.MessageEntity> entities) {
         if (entities == null || entities.isEmpty()) {
             return text;
@@ -198,14 +186,13 @@ final class Reposts {
                 links.add(e);
             }
         }
-        // from the end, so that the earlier positions stay right
         java.util.Collections.sort(links, (a, b) -> Integer.compare(b.offset + b.length, a.offset + a.length));
         StringBuilder out = new StringBuilder(text);
         for (TLRPC.MessageEntity e : links) {
             int end = e.offset + e.length;
             String word = text.substring(e.offset, end);
             if (word.trim().isEmpty() || word.contains(e.url)) {
-                continue; // an invisible link only makes a preview
+                continue;
             }
             while (Character.isWhitespace(text.charAt(end - 1))) {
                 end--;

@@ -104,7 +104,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationTimeoutRow;
     private int rotationTimeoutInfoRow;
     private int deleteAllRow;
-    /** Cryptogram: what to try if proxies do not help */
     private int helpShadowRow = -1, helpHeaderRow = -1, helpStartRow = -1, helpEndRow = -1, helpInfoRow = -1;
 
     private ItemTouchHelper itemTouchHelper;

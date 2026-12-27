@@ -36,11 +36,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Encrypted files in groups. For Telegram it is always a nameless document with letters and digits under it.
- * On the screen the message is replaced by a copy (Shown) that looks like a photo, a voice message and so on;
- * the copy writes the ORIGINAL when it is saved or sent, so neither keys nor names get into Telegram's database.
- */
 public final class Media {
 
     private static final String OUT_NAME = "file.bin";
@@ -55,9 +50,6 @@ public final class Media {
 
     private Media() {}
 
-    // ---- what is shown ----
-
-    /** The document as it looks after decryption. Its size is the size of what has to be downloaded. */
     public static final class Doc extends TLRPC.TL_document {
         FileCrypto.Info info;
         File file;
@@ -78,7 +70,6 @@ public final class Media {
         }
     }
 
-    /** The place of a picture; the picture itself is the file of the document. */
     private static final class Place extends TLRPC.TL_fileLocationToBeDeprecated {
         Doc doc;
         boolean thumb;
@@ -92,7 +83,6 @@ public final class Media {
             restore().serializeToStream(stream);
         }
 
-        /** The message as Telegram knows it, but with everything that has changed since (reactions, views, id). */
         TLRPC.Message restore() {
             TLRPC.TL_message message = new TLRPC.TL_message();
             copy(this, message);
@@ -130,7 +120,6 @@ public final class Media {
         }
     }
 
-    /** Called when a message gets on the screen. Everything that is not an encrypted file is returned as it is. */
     public static TLRPC.Message wrap(int account, TLRPC.Message message) {
         if (message instanceof Shown) {
             return Groups.opens(account, MessageObject.getDialogId(message)) ? message : ((Shown) message).restore();
@@ -234,14 +223,13 @@ public final class Media {
         }
         if (TGS.equals(doc.mime_type)) {
             if (info.kind == FileCrypto.Info.STICKER && info.size <= FileCrypto.MAX_TGS) {
-                // Telegram takes a vector sticker without any picture for an ordinary file
                 TLRPC.TL_photoSizeEmpty none = new TLRPC.TL_photoSizeEmpty();
                 none.type = "s";
                 doc.thumbs.add(none);
                 doc.flags |= 1;
                 return doc;
             }
-            doc.mime_type = "application/octet-stream"; // stays a file and is never drawn
+            doc.mime_type = "application/octet-stream";
         }
         if (info.thumb.length > 0 && info.kind != FileCrypto.Info.PHOTO && info.kind != FileCrypto.Info.STICKER) {
             doc.thumbs.add(tiny(info));
@@ -321,7 +309,6 @@ public final class Media {
         return media;
     }
 
-    /** A dozen colours instead of Telegram's own tiny JPEG. Null if the bytes are not ours. */
     public static Bitmap tinyBitmap(byte[] bytes) {
         if (bytes.length < 5 || bytes[0] != TINY) {
             return null;
@@ -341,7 +328,6 @@ public final class Media {
     private static byte[] makeTiny(Bitmap picture) {
         float scale = 9f / Math.max(picture.getWidth(), picture.getHeight());
         int w = Math.max(2, Math.round(picture.getWidth() * scale)), h = Math.max(2, Math.round(picture.getHeight() * scale));
-        // in two steps, otherwise single random pixels are taken instead of the average colour
         Bitmap small = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(picture, w * 8, h * 8, true), w * 2, h * 2, true);
         small = Bitmap.createScaledBitmap(small, w, h, true);
         byte[] bytes = new byte[3 + w * h * 2];
@@ -357,9 +343,6 @@ public final class Media {
         return bytes;
     }
 
-    // ---- files on this phone ----
-
-    /** Not in the shared folder of Telegram and not in Android's cloud backup. */
     static File dir(String name) {
         File dir = new File(ApplicationLoader.applicationContext.getNoBackupFilesDir(), "cryptogram/" + name);
         dir.mkdirs();
@@ -371,7 +354,6 @@ public final class Media {
         return new File(dir("in"), FileCrypto.diskName(info));
     }
 
-    /** The message is deleted, so are the decrypted file and its pictures. */
     static void delete(FileCrypto.Info info) {
         File file = new File(dir("in"), FileCrypto.diskName(info));
         file.delete();
@@ -383,7 +365,6 @@ public final class Media {
         return new File(file.getPath() + ".thumb");
     }
 
-    /** Everything can be downloaded again, so the oldest files may go. */
     private static void clean() {
         if (cleaned) {
             return;
@@ -411,7 +392,6 @@ public final class Media {
         }, 20_000);
     }
 
-    /** The encrypted file behind a document, a picture or its place; null for everything ordinary. */
     public static Doc docOf(Object attach) {
         if (attach instanceof Doc) {
             return (Doc) attach;
@@ -440,25 +420,22 @@ public final class Media {
         return attach instanceof Place && ((Place) attach).thumb;
     }
 
-    /** The better preview that Telegram makes from a video must not lie in the shared folder either. */
     public static File previewFile(TLRPC.Document document, File usual) {
         Doc doc = docOf(document);
         return doc == null ? usual : new File(doc.file.getPath() + ".preview");
     }
 
-    /** A preview is made here and never downloaded; a damaged file is not downloaded again and again. */
     public static boolean cannotLoad(Object attach) {
         Doc doc = docOf(attach);
         return doc != null && (isThumb(attach) || broken.contains(doc.id));
     }
 
-    /** After downloading: checks and decrypts. Called on the queue of the file loader. */
     public static boolean open(Doc doc, File downloaded) {
         File part = new File(doc.file.getPath() + "." + Utilities.random.nextInt(1 << 30) + ".part");
         try {
             FileCrypto.open(downloaded, part, doc.info.key, doc.info.size);
             if (TGS.equals(doc.mime_type) && !FileCrypto.isTgs(part)) {
-                throw new GeneralSecurityException("bad vector sticker"); // Telegram's server, which checks them, cannot see this one
+                throw new GeneralSecurityException("bad vector sticker");
             }
             if (!part.renameTo(doc.file)) {
                 return false;
@@ -508,19 +485,15 @@ public final class Media {
         }
     }
 
-    // ---- sending ----
-
     static final class Ready {
         FileCrypto.Info info;
         File sealed;
     }
 
     interface ReadyCallback {
-        /** On the main thread; error is null on success. */
         void done(Ready ready, String error);
     }
 
-    /** Is this the file that we have encrypted ourselves? Only such files may go out while the lock is closed. */
     static boolean isOutgoing(String path) {
         return path != null && new File(path).getParentFile() != null && new File(path).getParentFile().equals(dir("out"));
     }
@@ -541,7 +514,6 @@ public final class Media {
         return doc;
     }
 
-    /** Main thread. Gets the finished file (converts a video, downloads a sticker), then encrypts it. */
     static void prepare(int account, SendMessagesHelper.SendMessageParams p, ReadyCallback callback) {
         FileCrypto.Info info = describe(p);
         if (p.videoEditedInfo != null && p.videoEditedInfo.needConvert()) {
@@ -556,7 +528,6 @@ public final class Media {
         TLObject source = p.document != null ? p.document : FileLoader.getClosestPhotoSizeWithSize(p.photo.sizes, 100_000, false, null, true);
         File found = null;
         if (source != null) {
-            // for a photo the path may be the original from the gallery, with the place where it was taken
             for (File file : new File[]{p.photo != null || TextUtils.isEmpty(p.path) ? null : new File(p.path), loader.getPathToAttach(source, false), loader.getPathToAttach(source, true)}) {
                 if (file != null && file.isFile() && file.length() > 0) {
                     found = file;
@@ -664,7 +635,6 @@ public final class Media {
                 if (info.kind == FileCrypto.Info.STICKER && (info.width <= 0 || info.height <= 0)) {
                     info.width = info.height = 512;
                 } else if (info.kind != FileCrypto.Info.FILE && info.kind != FileCrypto.Info.VOICE && info.kind != FileCrypto.Info.MUSIC && (info.width <= 0 || info.height <= 0)) {
-                    // cannot be shown as a picture, but can be sent as a file
                     info.kind = FileCrypto.Info.FILE;
                     info.width = info.height = 0;
                 }
@@ -672,7 +642,6 @@ public final class Media {
                 sealed = new File(dir("out"), Base62.encode(GroupCrypto.sha(info.key)) + ".bin");
                 FileCrypto.seal(source, sealed, info.key, info.size);
                 if (info.size < 100 * 1024 * 1024) {
-                    // the sender sees the file at once, without downloading it back
                     File mine = file(info), part = new File(mine.getPath() + ".part");
                     if (AndroidUtilities.copyFile(source, part) && part.renameTo(mine) && info.kind == FileCrypto.Info.VIDEO) {
                         saveThumb(picture, mine);
@@ -777,7 +746,6 @@ public final class Media {
                 return;
             }
             if (id == NotificationCenter.fileLoadProgressChanged) {
-                // a big file may take long; only silence means that something is wrong
                 AndroidUtilities.cancelRunOnUIThread(timeout);
                 AndroidUtilities.runOnUIThread(timeout, 120_000);
             } else {
@@ -786,11 +754,8 @@ public final class Media {
         }
     }
 
-    // ---- after sending: the nameless file turns into a photo, a voice message... ----
-
     private static final Set<Integer> watched = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
-    /** Main thread. */
     static void watchSent(int account) {
         if (!watched.add(account)) {
             return;

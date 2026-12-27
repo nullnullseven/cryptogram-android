@@ -21,7 +21,6 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.ProxyListActivity;
 import org.telegram.ui.ProxySettingsActivity;
 
-/** There is internet, but no Telegram: a button to the proxy settings, and what to try if proxies do not help. Main thread only. */
 public final class ConnectionHelp {
 
     private ConnectionHelp() {}
@@ -37,13 +36,11 @@ public final class ConnectionHelp {
     private static long nextTime;
     private static Bulletin shown;
 
-    /** 0 - all right or no internet at all, 1 - Telegram does not answer, 2 - the proxy does not answer. */
     private static int trouble() {
         final int state = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
         return state == ConnectionsManager.ConnectionStateConnecting ? 1 : state == ConnectionsManager.ConnectionStateConnectingToProxy ? 2 : 0;
     }
 
-    /** Called whenever the state of the connection changes and when the app comes to the screen. */
     public static void onState() {
         if (trouble() != 0) {
             if (!scheduled) {
@@ -70,7 +67,7 @@ public final class ConnectionHelp {
         scheduled = false;
         final int trouble = trouble();
         if (trouble == 0 || ApplicationLoader.mainInterfacePaused) {
-            return; // onState() comes again
+            return;
         }
         schedule(RECHECK);
         final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
@@ -89,11 +86,10 @@ public final class ConnectionHelp {
                         last.presentFragment(new ProxyListActivity());
                     }
                 });
-        shown.setDuration(-1); // stays until the connection is back or it is swiped away
+        shown.setDuration(-1);
         shown.show();
     }
 
-    /** What a proxy does not cover, and what to do about it. */
     public static String text() {
         return t("net.leaks") + "\n\n" + t("net.helpText");
     }

@@ -169,7 +169,6 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         MessagesController.getInstance(currentAccount).loadSignUpNotificationsSettings();
         loadExceptions(null);
 
-        // Cryptogram: easy to find at the top; with the spare passcode the row stays where Telegram has it
         final boolean serviceOnTop = !org.cryptogram.Duress.isActive();
         if (serviceOnTop) {
             notificationsServiceRow = rowCount++;

@@ -282,7 +282,6 @@ public class FileLoadOperation {
     private volatile boolean writingToFilePartsStream, closeFilePartsStreamOnWriteEnd;
 
     private boolean ungzip;
-    /** Cryptogram: what is downloaded is encrypted and must be opened at the end */
     private org.cryptogram.Media.Doc sealed;
 
     private int currentType;

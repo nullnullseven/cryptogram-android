@@ -137,7 +137,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private int passcodeSetStep = 0;
     private String firstPassword;
 
-    /** Cryptogram: the setup screen is creating the second passcode, not the main one. */
     private boolean duressSetup;
     private int duressPasscodeRow = -1;
     private int duressChatsRow = -1;
@@ -188,7 +187,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private static PasscodeActivity createDuressSetup() {
         PasscodeActivity activity = new PasscodeActivity(TYPE_SETUP_CODE);
         activity.duressSetup = true;
-        // the lock screen shows one kind of input, so both passcodes have to be of the same kind
         activity.currentPasswordType = SharedConfig.passcodeType;
         return activity;
     }
@@ -350,7 +348,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         alertDialog.show();
                         ThemeBind.textColor((TextView)alertDialog.getButton(Dialog.BUTTON_POSITIVE), Theme.key_text_RedBold);
                     } else if (position == changePasscodeRow) {
-                        // in the hidden mode "change passcode" quietly changes the passcode that was entered
                         presentFragment(org.cryptogram.Duress.isActive() ? createDuressSetup() : new PasscodeActivity(TYPE_SETUP_CODE));
                     } else if (position == duressPasscodeRow) {
                         if (!org.cryptogram.Duress.isConfigured()) {
@@ -963,7 +960,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 duressAccountRow = rowCount++;
             }
             duressInfoRow = rowCount++;
-            // hidden in the second mode: turning the lock off there would leave no way back to the hidden chats
             disablePasscodeRow = rowCount++;
         }
     }

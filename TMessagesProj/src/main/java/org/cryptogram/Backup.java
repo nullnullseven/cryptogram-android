@@ -18,17 +18,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * The file format of a backup. No Android classes here, so that it can be tested on a computer.
- *
- * With a code:     "CGMB1", 16 random bytes. The key comes from a random code of 30 digits (about 100 bits).
- * With a password: "CGMB2", 32 bytes of salt, 16 random bytes. A password can be guessed, so every guess is made expensive:
- * Argon2id with 64 MB of memory gives a master key (it stays the same until the password is changed), and the master key
- * with the random bytes gives the key of the file.
- *
- * Then pieces of 64 KB sealed with AES-256-GCM. The key is different in every file. The number of the piece and the mark of the last
- * one are in the nonce: pieces cannot be swapped, dropped or cut off. Outside only a rounded size is visible.
- */
 final class Backup {
 
     static final int CODE_LENGTH = 30;
@@ -40,12 +29,10 @@ final class Backup {
     private Backup() {}
 
     static final class WrongCodeException extends GeneralSecurityException {
-        /** the file was made with a password, not with a code */
         final boolean password;
         WrongCodeException(boolean password) { super("wrong code"); this.password = password; }
     }
 
-    /** What a backup is locked with: either a code or a password. The password itself is never kept. */
     static final class Secret {
         final String code;
         final byte[] salt, master;
@@ -60,7 +47,6 @@ final class Backup {
             return new Secret(code, null, null);
         }
 
-        /** Slow on purpose. */
         static Secret ofPassword(String password) {
             byte[] salt = new byte[PASSWORD_SALT];
             new SecureRandom().nextBytes(salt);
@@ -71,7 +57,6 @@ final class Backup {
             return master != null;
         }
 
-        /** Slow on purpose. */
         boolean matches(String password) {
             return isPassword() && java.security.MessageDigest.isEqual(master, stretch(password, salt));
         }
@@ -107,11 +92,9 @@ final class Backup {
         }
     }
 
-    /** Everything that may open the files: what the phone remembers and what has been typed. */
     static final class Keyring {
         private final java.util.List<Secret> secrets = new java.util.ArrayList<>();
         private final String password;
-        /** what has opened the first file */
         Secret opened;
 
         Keyring(java.util.Collection<Secret> known, String typedCode, String typedPassword) {
@@ -133,7 +116,6 @@ final class Backup {
             }
             if (withPassword && result.isEmpty() && password != null) {
                 Secret s = new Secret(null, salt, stretch(password, salt));
-                // files of one password have the same salt: the slow work is done once
                 secrets.add(s);
                 result.add(s);
             }
@@ -149,7 +131,6 @@ final class Backup {
         return out.toByteArray();
     }
 
-    /** The same password must work from any keyboard: letters with marks have several notations in Unicode. */
     static String cleanPassword(String typed) {
         return java.text.Normalizer.normalize(typed, java.text.Normalizer.Form.NFKC).trim().replaceAll("\\s+", " ");
     }
@@ -164,7 +145,6 @@ final class Backup {
         return out;
     }
 
-    /** Null if it can be used; otherwise what to tell the user. Simple on purpose, the advice is given in words: too strict a rule only makes people give up the backup. */
     static String weakness(String typed) {
         String password = cleanPassword(typed);
         int length = password.codePointCount(0, password.length());
@@ -199,7 +179,6 @@ final class Backup {
         return code.toString();
     }
 
-    /** Only the digits; null if their number is wrong. */
     static String cleanCode(String typed) {
         StringBuilder code = new StringBuilder();
         for (int i = 0; typed != null && i < typed.length(); i++) {
@@ -211,7 +190,6 @@ final class Backup {
         return code.length() == CODE_LENGTH ? code.toString() : null;
     }
 
-    /** One block of PBKDF2-HMAC-SHA256; Android has it ready only since version 8. */
     static byte[] derive(String code, byte[] salt, int rounds) throws GeneralSecurityException {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(code.getBytes(StandardCharsets.US_ASCII), "HmacSHA256"));
@@ -233,8 +211,6 @@ final class Backup {
         cipher.updateAAD(head);
         return cipher;
     }
-
-    // ---- writing ----
 
     private static final class Sealer extends OutputStream {
         private final OutputStream out;
@@ -290,7 +266,6 @@ final class Backup {
         }
     }
 
-    /** Returns the number of entries. Does not close the stream. */
     static int write(OutputStream to, Secret secret, long user, long time, Source source) throws Exception {
         byte[] head = secret.newHead();
         to.write(head);
@@ -315,8 +290,6 @@ final class Backup {
         sealer.finish();
         return count[0];
     }
-
-    // ---- reading ----
 
     private static final class Opener extends InputStream {
         private final InputStream in;
@@ -349,10 +322,9 @@ final class Backup {
             return n;
         }
 
-        /** Finds out which of the secrets fits. */
         private byte[] first(byte[] piece, int length) throws GeneralSecurityException {
             if (length < PIECE + TAG) {
-                throw new GeneralSecurityException("cut off"); // the smallest copy is one whole piece; the password is not to blame
+                throw new GeneralSecurityException("cut off");
             }
             for (Secret secret : keyring.fitting(head)) {
                 byte[] candidate = secret.key(head);
@@ -364,10 +336,9 @@ final class Backup {
                     }
                     return result;
                 } catch (GeneralSecurityException ignore) {
-                    // the next one
                 }
                 if (finished && opens(candidate, piece, length)) {
-                    throw new GeneralSecurityException("cut off"); // the secret is right, but there must have been more pieces
+                    throw new GeneralSecurityException("cut off");
                 }
             }
             throw new WrongCodeException(head.length > MAGIC.length + SALT);
@@ -412,10 +383,6 @@ final class Backup {
         }
     }
 
-    /**
-     * Reads to the very end. Every entry handed to the sink is authentic, but whether the file is whole is known only
-     * after the return: call once with an empty sink before changing anything.
-     */
     static Header read(InputStream from, Keyring keyring, Sink sink) throws Exception {
         byte[] magic = new byte[MAGIC.length], rest;
         try {
@@ -452,7 +419,6 @@ final class Backup {
             }
             byte[] padding = new byte[8192];
             while (in.read(padding) >= 0) {
-                // the padding is checked too, otherwise a cut file would pass
             }
             return header;
         } catch (IOException e) {

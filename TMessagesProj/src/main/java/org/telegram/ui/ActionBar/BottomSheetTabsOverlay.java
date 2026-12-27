@@ -667,9 +667,8 @@ public class BottomSheetTabsOverlay extends View {
         setScrollOffset(getScrollMax());
     }
 
-    /** Cryptogram: the list of folded pages goes at once, without the animation that would show them. */
     public void cryptogramClear() {
-        if (animator != null && animator.isRunning()) { // end() would start a finished one again
+        if (animator != null && animator.isRunning()) {
             animator.end();
         }
         animator = null;

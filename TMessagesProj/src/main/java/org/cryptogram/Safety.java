@@ -31,7 +31,6 @@ import org.telegram.ui.TwoStepVerificationSetupActivity;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What protects the account and the phone, at a glance; a tap opens the setting itself. Changes nothing. Never opens under the spare passcode. */
 public class Safety extends UniversalFragment {
 
     private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7;
@@ -52,7 +51,6 @@ public class Safety extends UniversalFragment {
         return view;
     }
 
-    /** Also after coming back from a setting. */
     @Override
     public void onResume() {
         super.onResume();
@@ -77,7 +75,6 @@ public class Safety extends UniversalFragment {
         update();
     }
 
-    /** Without any rule Telegram shows it to nobody. */
     static boolean seenByAll(List<TLRPC.PrivacyRule> rules) {
         for (TLRPC.PrivacyRule rule : rules) {
             if (rule instanceof TLRPC.TL_privacyValueAllowAll) {
@@ -179,7 +176,7 @@ public class Safety extends UniversalFragment {
         try {
             getParentActivity().startActivity(new Intent(settings));
         } catch (Exception e) {
-            FileLog.e(e); // the developer settings are not opened while they are hidden
+            FileLog.e(e);
         }
     }
 

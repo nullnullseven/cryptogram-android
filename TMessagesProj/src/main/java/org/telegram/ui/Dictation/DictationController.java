@@ -1403,8 +1403,6 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         return e.subSequence(Math.min(regionStart, e.length()), e.length()).toString();
     }
 
-    // Cryptogram: the styles send the dictated draft to Telegram's AI, so they follow
-    // the switch of the AI features: no styles island, no styles menu, no request.
     private boolean cryptogramAiOff() {
         return !org.cryptogram.Extras.ai();
     }

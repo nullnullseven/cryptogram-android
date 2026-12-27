@@ -469,8 +469,6 @@ public class RichEditorToolbar extends FrameLayout implements Theme.Colorable {
         backButton.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
-    // Cryptogram: the toolbar has no account of its own, so the owner (which does)
-    // drives the AI buttons off the switch of the AI features.
     public void setAiVisible(boolean visible) {
         aiButton.setVisibility(visible ? View.VISIBLE : View.GONE);
         aiStyleButton.setVisibility(visible ? View.VISIBLE : View.GONE);

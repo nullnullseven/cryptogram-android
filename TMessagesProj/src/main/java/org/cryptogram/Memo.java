@@ -17,10 +17,6 @@ import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-/**
- * A short memo: what Telegram and the network see, what the lock hides and what it does not. Only text and links.
- * Facts about Telegram come from its own privacy policy; the rest names its source. Never opens under the spare passcode.
- */
 public class Memo extends UniversalFragment {
 
     private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8;
@@ -97,7 +93,7 @@ public class Memo extends UniversalFragment {
             case SYMBOLIC: return "https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/";
             case OLD_BUG: return "https://words.filippo.io/telegram-ecdh/";
             case GREEN: return "https://blog.cryptographyengineering.com/2024/08/25/telegram-is-not-really-an-encrypted-messaging-app/";
-            case ATTACKS: return "https://mtpsym.github.io/"; // the authors' own page: plain words and the paper (IEEE S&P 2022)
+            case ATTACKS: return "https://mtpsym.github.io/";
             case WHONIX: return "https://www.whonix.org/wiki/Telegram";
             case RYS: return "https://rys.io/en/179.html";
             default: return null;
@@ -108,7 +104,7 @@ public class Memo extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         final String link = link(item.id);
         if (link != null) {
-            Links.allow(link); // the button says where it leads
+            Links.allow(link);
             Browser.openUrl(getContext(), link);
         }
     }

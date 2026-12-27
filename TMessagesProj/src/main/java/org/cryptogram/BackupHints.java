@@ -16,7 +16,6 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MainTabsActivity;
 
-/** Reminders: once to turn the backup on, every month to keep a copy outside the phone, and when the copies fail. Main thread only. */
 final class BackupHints {
 
     private BackupHints() {}
@@ -26,12 +25,10 @@ final class BackupHints {
 
     private static final Runnable inList = () -> show(false), inChat = () -> show(true);
 
-    /** The list of chats is on the screen. */
     static void onList() {
         later(inList);
     }
 
-    /** The lock has just been turned on: the chat opens again now, the question comes after that. */
     static void onLocked() {
         later(inChat);
     }
@@ -41,7 +38,6 @@ final class BackupHints {
         AndroidUtilities.runOnUIThread(hint, 1500);
     }
 
-    /** last: when a copy was saved outside or the reminder was shown, whichever is later; 0 if never. */
     static int due(boolean backupOn, boolean asked, boolean monthly, long last, long now) {
         if (!backupOn) {
             return asked ? NOTHING : TURN_ON;
@@ -50,17 +46,15 @@ final class BackupHints {
             return NOTHING;
         }
         if (last <= 0 || last > now) {
-            return START_MONTH; // never yet, or the clock of the phone was wrong
+            return START_MONTH;
         }
         return now - last >= MONTH ? SAVE_OUTSIDE : NOTHING;
     }
 
-    /** The copies that are made by themselves have been failing for a day, and nobody has said so for a day. */
     static boolean failing(boolean backupOn, long since, long now) {
         return backupOn && since > 0 && (since > now || now - since >= DAY);
     }
 
-    /** The user says there was a copy: if it does not come back, the backup is still off, and the question has to come again. */
     static void askAgain(int account) {
         Groups.prefs().edit().remove("hint_asked_" + user(account)).apply();
     }
@@ -81,10 +75,9 @@ final class BackupHints {
         return UserConfig.getInstance(account).getClientUserId();
     }
 
-    /** Where a question may be asked now: the list of chats or a chat with nothing over it; null if nowhere. */
     static BaseFragment screen(boolean chat) {
         if (Duress.covered() || ApplicationLoader.mainInterfacePaused) {
-            return null; // the list of chats will ask next time
+            return null;
         }
         BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (fragment instanceof MainTabsActivity) {
@@ -120,7 +113,6 @@ final class BackupHints {
             }
             return;
         }
-        // it was on, but its password is gone together with the keys: Android has lost or damaged them
         final boolean lost = !on && Backups.isAuto(account);
         switch (due(on, prefs.getBoolean(asked, false) && !lost, monthly(account), prefs.getLong("hint_time_" + user(account), 0), System.currentTimeMillis())) {
             case TURN_ON:
@@ -132,7 +124,7 @@ final class BackupHints {
                         .create()) != null) {
                     prefs.edit().putBoolean(asked, true).apply();
                     if (lost) {
-                        Backups.setAuto(account, false); // asked once; turning the backup on sets it again
+                        Backups.setAuto(account, false);
                     }
                 }
                 break;

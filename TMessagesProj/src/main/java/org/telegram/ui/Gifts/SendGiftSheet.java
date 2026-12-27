@@ -279,7 +279,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             action.message = new TLRPC.TL_textWithEntities();
             action.convert_stars = this.starGift.convert_stars;
             action.forceIn = true;
-            action.name_hidden = anonymous && !self; // Cryptogram: as after a tap on the switch
+            action.name_hidden = anonymous && !self;
             this.action = action;
         } else if (premiumTier != null && premiumTier.giftCodeOption != null) {
             TLRPC.TL_messageActionGiftCode action = new TLRPC.TL_messageActionGiftCode();

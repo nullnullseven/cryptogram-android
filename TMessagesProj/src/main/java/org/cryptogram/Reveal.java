@@ -12,16 +12,11 @@ import android.view.animation.OvershootInterpolator;
 
 import org.telegram.messenger.MessageObject;
 
-/**
- * Closing the lock: for a moment letters and digits run over the messages and turn into the text.
- * Only a picture over what is drawn anyway: messages, keys and the layout are not touched. UI thread only.
- */
 public final class Reveal {
 
     private static final int DELAY = 200, DURATION = 750, WAIT = 3000;
     private static final char[] LETTERS = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789".toCharArray();
 
-    /** 0 while nothing is going on, which is almost always. */
     private static long end;
     private static boolean started;
     private static long dialog;
@@ -33,7 +28,6 @@ public final class Reveal {
 
     private Reveal() {}
 
-    /** The lock has just been closed and the chat is about to be opened again. */
     static void prepare(long dialogId) {
         if (Duress.isActive()) {
             return;
@@ -43,7 +37,6 @@ public final class Reveal {
         end = SystemClock.elapsedRealtime() + WAIT;
     }
 
-    /** The lock at the top snaps shut. */
     public static void snap(View icon, long dialogId) {
         if (end == 0 || started || dialog != dialogId || icon == null) {
             return;
@@ -54,7 +47,6 @@ public final class Reveal {
                 .withStartAction(() -> icon.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)).start();
     }
 
-    /** Draws the running letters and leaves only the opened part of the text to the usual drawing. The caller restores the canvas. */
     public static void cover(View cell, MessageObject message, Layout layout, Canvas canvas) {
         if (end == 0) {
             return;
@@ -86,10 +78,8 @@ public final class Reveal {
                 continue;
             }
             float left = layout.getLineLeft(i), right = layout.getLineRight(i);
-            // each next line is a little behind the one above
             float part = Math.max(0, Math.min(1, (time - Math.min(i, 10) * 0.04f) / 0.6f));
             float edge = left + (right - left) * part;
-            // italics and emoji stick out a little
             open.addRect(left - 20, top - 10, part == 1 ? right + 20 : edge, bottom + 10, Path.Direction.CW);
             if (part == 1) {
                 continue;

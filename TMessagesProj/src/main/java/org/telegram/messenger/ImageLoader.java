@@ -1057,7 +1057,7 @@ public class ImageLoader {
                         }
                     }
                     if (lastFrameBitmap || firstFrameBitmap || org.cryptogram.Media.docOf(cacheImage.imageLocation) != null) {
-                        precache = false; // Cryptogram: ready frames would lie in the shared folder
+                        precache = false;
                     }
                     BitmapsCache.CacheOptions cacheOptions = null;
                     if (precache || lastFrameBitmap || firstFrameBitmap) {

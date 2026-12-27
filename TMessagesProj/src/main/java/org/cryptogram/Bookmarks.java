@@ -32,18 +32,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Public channels that are read without subscribing. The list lies only on this phone, for every user of the app separately.
- * The owner of the channel does not see the reader and the view is not counted; Telegram itself does see which channel this account
- * asks for. Hidden with the spare passcode.
- */
 public final class Bookmarks {
 
     static final int MAX = 100;
 
     static final class Mark {
-        final long channel, hash; // the number of the channel and the pass to it, which Telegram gives to this account
-        final String title; // as it was then: the channel itself may not be loaded yet
+        final long channel, hash;
+        final String title;
         final boolean inFeed;
 
         Mark(long channel, long hash, boolean inFeed, String title) {
@@ -68,7 +63,6 @@ public final class Bookmarks {
         }
     }
 
-    /** By user, then by dialog id, the latest last. The inner maps are never changed, only replaced: they are read on several threads. */
     private static final ConcurrentHashMap<Long, Map<Long, Mark>> cache = new ConcurrentHashMap<>();
 
     private Bookmarks() {}
@@ -134,7 +128,7 @@ public final class Bookmarks {
         marks.put(dialogId, new Mark(mark.channel, mark.hash, value, mark.title));
         save(account, marks);
         final HashSet<String> hidden = Extras.feedHidden(account);
-        if (value && hidden.remove(String.valueOf(dialogId))) { // taken out while the user was subscribed
+        if (value && hidden.remove(String.valueOf(dialogId))) {
             Extras.setFeedHidden(account, hidden);
         }
     }
@@ -145,18 +139,14 @@ public final class Bookmarks {
         save(account, marks);
     }
 
-    /** Read without a subscription: no view is counted, and the spare passcode hides all traces of it. */
     public static boolean isSecret(int account, long dialogId) {
         return dialogId < 0 && contains(account, dialogId) && ChatObject.isNotInChat(MessagesController.getInstance(account).getChat(-dialogId));
     }
-
-    // ---- the menu of a channel ----
 
     public static boolean available(TLRPC.Chat chat) {
         return !Duress.isActive() && ChatObject.isChannelAndNotMegaGroup(chat) && ChatObject.isPublic(chat) && chat.access_hash != 0;
     }
 
-    /** Returns true if the channel is in the list now. */
     public static boolean toggle(BaseFragment fragment, TLRPC.Chat chat) {
         final int account = fragment.getCurrentAccount();
         final long dialogId = -chat.id;
@@ -176,14 +166,11 @@ public final class Bookmarks {
         return true;
     }
 
-    // ---- the channels themselves ----
-
     private static boolean isLoaded(MessagesController controller, long dialogId) {
         final TLRPC.Chat chat = controller.getChat(-dialogId);
         return chat != null && !chat.min;
     }
 
-    /** Channels without a subscription are not in the list of chats, so after a start nothing is known about them. Main thread. */
     static void load(int account, Collection<Long> dialogIds, Runnable done) {
         final MessagesController controller = MessagesController.getInstance(account);
         final ArrayList<Mark> missing = new ArrayList<>();
@@ -212,7 +199,6 @@ public final class Bookmarks {
             if (response instanceof TLRPC.messages_Chats) {
                 MessagesController.getInstance(account).putChats(((TLRPC.messages_Chats) response).chats, false);
             } else if (marks.size() > 1 && error != null && error.code == 400) {
-                // one that is gone must not take the others along
                 final int half = marks.size() / 2;
                 request(account, marks.subList(0, half), () -> request(account, marks.subList(half, marks.size()), done));
                 return;
@@ -221,7 +207,6 @@ public final class Bookmarks {
         }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait);
     }
 
-    /** Can be read now: exists, is still open to everybody and is allowed here. */
     static boolean isReadable(int account, long dialogId) {
         final MessagesController controller = MessagesController.getInstance(account);
         final TLRPC.Chat chat = controller.getChat(-dialogId);
@@ -233,8 +218,6 @@ public final class Bookmarks {
         final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(mark.channel);
         return chat == null || chat.title == null || chat instanceof TLRPC.TL_channelForbidden ? mark.title : chat.title;
     }
-
-    // ---- the list ----
 
     public static class Screen extends UniversalFragment {
 

@@ -1797,7 +1797,7 @@ public class AlertsCreator {
 
         final Runnable open = () -> Browser.openUrl(context, Uri.parse(url), inlineReturn == 0, tryTelegraph, progress);
         if (org.cryptogram.Links.asks(url)) {
-            open.run(); // asks there, once
+            open.run();
             return;
         }
         final AlertDialog[] dialog = new AlertDialog[1];

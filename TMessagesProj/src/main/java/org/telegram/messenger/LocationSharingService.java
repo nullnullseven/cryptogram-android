@@ -104,7 +104,6 @@ public class LocationSharingService extends Service implements NotificationCente
         }
         String str;
         if (infos.isEmpty()) {
-            // Cryptogram: all of them are hidden now, the notification names nobody
             param = "";
             str = "%1$s";
         } else if (infos.size() == 1) {

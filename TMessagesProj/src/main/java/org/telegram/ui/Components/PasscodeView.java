@@ -1431,7 +1431,6 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     protected boolean hasFingerprint() {
         if (org.cryptogram.Duress.isConfigured()) {
-            // a finger cannot tell which of the two passcodes is meant
             return false;
         }
         Activity parentActivity = AndroidUtilities.findActivity(getContext());

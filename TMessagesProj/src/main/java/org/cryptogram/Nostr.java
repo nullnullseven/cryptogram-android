@@ -43,30 +43,21 @@ import java.util.regex.Pattern;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocket;
 
-/**
- * Posts of Nostr accounts for {@link Rss}, straight from two big servers (relays), past Telegram and its proxy, only while the feed loads.
- * The servers are not trusted: each post is checked by the signature of its author, everything has a limit, and what is shown is plain
- * text: no HTML, no pictures, nothing is run or stored. They do see the IP address and who is read.
- */
 final class Nostr {
 
-    static String[] relays = {"relay.ditto.pub", "relay.primal.net"}; // these two are for tests to change
+    static String[] relays = {"relay.ditto.pub", "relay.primal.net"};
     static int port = 443;
-    /** In the list of sites an account looks as it did when this site made RSS of it. Now it only opens single posts, in the browser. */
     private static final String PAGE = "https://njump.me/";
     private static final int POST = 1, ARTICLE = 30023, PROFILE = 0;
     private static final int TIMEOUT = 10_000, AHEAD = 24 * 60 * 60;
     private static final int MAX_POSTS = 200, MAX_MESSAGE = 256 * 1024, MAX_TOTAL = 16 * 1024 * 1024, MAX_TEXT = 8000, MAX_NAME = 60;
-    private static final int AT_ONCE = 10; // questions; the servers allow twenty
+    private static final int AT_ONCE = 10;
 
     private Nostr() {}
-
-    // ---- keys and addresses ----
 
     private static final String BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
     private static final Pattern PROFILE_PAGE = Pattern.compile("(?i)(?:https?://)?njump\\.me/(npub1[^/?#]*?)(?:\\.rss)?/?");
 
-    /** A secret key, typed by mistake instead of the public one: it must not leave the phone. */
     static boolean hasSecret(String typed) {
         final String text = typed.toLowerCase(Locale.US);
         return text.contains("nsec1") || text.contains("ncryptsec1");
@@ -76,14 +67,12 @@ final class Nostr {
         return typed.trim().matches("(?i)(nostr:)?npub1\\S*") || PROFILE_PAGE.matcher(typed.trim()).matches();
     }
 
-    /** What stands in the list for this npub; null if there is a mistake in it. */
     static String address(String typed) {
         final Matcher page = PROFILE_PAGE.matcher(typed.trim());
         final String key = (page.matches() ? page.group(1) : typed.trim()).toLowerCase(Locale.US).replaceFirst("^nostr:", "");
         return hex(key) == null ? null : PAGE + key + ".rss";
     }
 
-    /** The key of an account from the list; null if this is a usual site. */
     static String keyOf(String address) {
         return address.startsWith(PAGE + "npub1") && address.endsWith(".rss") ? hex(address.substring(PAGE.length(), address.length() - 4)) : null;
     }
@@ -110,7 +99,6 @@ final class Nostr {
         return sum;
     }
 
-    /** With its check sum, so that a mistyped key is noticed on the phone; null if it is wrong. */
     static String hex(String npub) {
         if (npub.length() != 63 || !npub.startsWith("npub1")) {
             return null;
@@ -135,7 +123,6 @@ final class Nostr {
         return sum == 1 ? hex(key) : null;
     }
 
-    /** The page of a post: with the author and a server that has it, otherwise the site often does not find it. */
     static String page(String id, String author, String relay) {
         final ByteArrayOutputStream data = new ByteArrayOutputStream();
         final byte[] server = ("wss://" + relay).getBytes(StandardCharsets.UTF_8);
@@ -191,12 +178,9 @@ final class Nostr {
         return data;
     }
 
-    // ---- is the post really by this author ----
-
-    private static final Set<String> checked = ConcurrentHashMap.newKeySet(); // while the app runs: the same posts come each time
+    private static final Set<String> checked = ConcurrentHashMap.newKeySet();
     private static final Pattern KEY = Pattern.compile("[0-9a-f]{64}"), SIGNATURE = Pattern.compile("[0-9a-f]{128}");
 
-    /** The number of a post is the hash of all that is in it, and the author signs this number. */
     static boolean isGenuine(JSONObject event) throws Exception {
         final Object id = event.opt("id"), author = event.opt("pubkey"), signature = event.opt("sig"), date = event.opt("created_at"),
                 kind = event.opt("kind"), tags = event.opt("tags"), content = event.opt("content");
@@ -238,7 +222,6 @@ final class Nostr {
         return true;
     }
 
-    /** The one way to write it down that all of Nostr has agreed on (NIP-01). */
     private static void quote(StringBuilder text, String part) {
         text.append('"');
         for (int i = 0; i < part.length(); i++) {
@@ -258,7 +241,6 @@ final class Nostr {
         static final BigInteger P = K.getCurve().getField().getCharacteristic(), N = K.getN();
     }
 
-    /** Schnorr signature, BIP-340. Only open things take part in it: nothing to leak. */
     static boolean verify(byte[] author, byte[] message, byte[] signature) throws Exception {
         if (author.length != 32 || signature.length != 64) {
             return false;
@@ -268,13 +250,13 @@ final class Nostr {
         if (r.compareTo(Curve.P) >= 0 || s.compareTo(Curve.N) >= 0) {
             return false;
         }
-        point[0] = 2; // of the two points with this x the one with an even y
+        point[0] = 2;
         System.arraycopy(author, 0, point, 1, 32);
         final ECPoint key;
         try {
             key = Curve.K.getCurve().decodePoint(point);
         } catch (IllegalArgumentException e) {
-            return false; // there is no such point
+            return false;
         }
         final MessageDigest digest = MessageDigest.getInstance("SHA-256");
         final byte[] tag = digest.digest("BIP0340/challenge".getBytes(StandardCharsets.UTF_8));
@@ -287,14 +269,11 @@ final class Nostr {
         return !sum.isInfinity() && !sum.getAffineYCoord().testBitZero() && sum.getAffineXCoord().toBigInteger().equals(r);
     }
 
-    // ---- one server; never on the main thread ----
-
-    /** A question about one account. */
     private static final class Question {
         final String author, filter;
-        final HashMap<String, JSONObject> events = new HashMap<>(); // the genuine ones
-        boolean answered; // in full, by at least one server
-        boolean whole; // by all of them
+        final HashMap<String, JSONObject> events = new HashMap<>();
+        boolean answered;
+        boolean whole;
 
         Question(String author, String filter) {
             this.author = author;
@@ -302,11 +281,10 @@ final class Nostr {
         }
     }
 
-    /** What has come before a failure stays in the questions. */
     private static void ask(String host, List<Question> questions) throws Exception {
         final long end = System.nanoTime() + Rss.maxTime * 1_000_000L;
         final ArrayList<Socket> sockets = new ArrayList<>();
-        final Timer timer = new Timer(true); // a server may answer by one byte: no timeout of a single read would end that
+        final Timer timer = new Timer(true);
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
@@ -331,7 +309,7 @@ final class Nostr {
                 try {
                     message = text == null ? new JSONArray() : new JSONArray(text);
                 } catch (JSONException | StackOverflowError e) {
-                    continue; // thousands of brackets, one in another
+                    continue;
                 }
                 final String what = message.optString(0), name = message.optString(1);
                 final int number = name.matches("\\d{1,4}") ? Integer.parseInt(name) : -1;
@@ -345,11 +323,11 @@ final class Nostr {
                         question.events.put(event.getString("id"), event.put("relay", host));
                     }
                 } else if (what.equals("EOSE") || what.equals("CLOSED")) {
-                    question.answered = what.equals("EOSE"); // the other means a refusal
+                    question.answered = what.equals("EOSE");
                     over[number] = true;
                     open--;
                     if (question.answered) {
-                        line.send("[\"CLOSE\",\"" + number + "\"]"); // otherwise new posts would go on coming
+                        line.send("[\"CLOSE\",\"" + number + "\"]");
                     }
                     if (asked < questions.size()) {
                         line.ask(asked, questions.get(asked).filter);
@@ -370,7 +348,6 @@ final class Nostr {
                 try {
                     socket.close();
                 } catch (Exception e) {
-                    // closed already
                 }
             }
         }
@@ -385,7 +362,7 @@ final class Nostr {
             final Socket plain = new Socket();
             try {
                 synchronized (sockets) {
-                    sockets.add(plain); // the lower one first: it closes even while the other waits
+                    sockets.add(plain);
                 }
                 plain.setSoTimeout(TIMEOUT);
                 plain.connect(new InetSocketAddress(address, port), TIMEOUT / 2);
@@ -394,20 +371,19 @@ final class Nostr {
                     sockets.add(socket);
                 }
                 socket.setSoTimeout(TIMEOUT);
-                socket.startHandshake(); // checks who has issued the certificate, but not to whom:
+                socket.startHandshake();
                 if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, socket.getSession())) {
                     throw new javax.net.ssl.SSLPeerUnverifiedException(host);
                 }
                 return socket;
             } catch (IOException e) {
-                problem = e; // the phone may have no way to IPv6
+                problem = e;
                 plain.close();
             }
         }
         throw problem != null ? problem : new java.net.SocketTimeoutException();
     }
 
-    /** WebSocket (RFC 6455), as little of it as is needed. The length is told by the server: nothing is taken into memory on its word. */
     static final class Line {
         private final DataInputStream in;
         private final OutputStream out;
@@ -458,7 +434,7 @@ final class Nostr {
             if (data.length < 126) {
                 frame.write(0x80 | data.length);
             } else {
-                frame.write(0x80 | 126); // questions are never longer than that allows
+                frame.write(0x80 | 126);
                 frame.write(data.length >> 8);
                 frame.write(data.length);
             }
@@ -472,7 +448,6 @@ final class Nostr {
             out.flush();
         }
 
-        /** The next message; null if it is too long, then it is thrown away. */
         String read() throws IOException {
             final ByteArrayOutputStream message = new ByteArrayOutputStream();
             boolean started = false, tooLong = false;
@@ -481,16 +456,16 @@ final class Nostr {
                 final boolean last = (first & 0x80) != 0;
                 long length = second & 127;
                 if ((first & 0x70) != 0 || (second & 0x80) != 0 || kind >= 8 && (!last || length > 125) || kind == 8) {
-                    throw new IOException("frame"); // broken, or the server says goodbye
+                    throw new IOException("frame");
                 }
                 length = length == 126 ? in.readUnsignedShort() : length == 127 ? in.readLong() : length;
                 if (length < 0 || length + 16 > MAX_TOTAL - total) {
                     throw new IOException("too much");
                 }
-                total += (int) length + 16; // empty ones count too
+                total += (int) length + 16;
                 if (kind >= 8) {
                     if (++signals > 100) {
-                        throw new IOException("signals"); // each of them wants an answer
+                        throw new IOException("signals");
                     }
                     final byte[] data = new byte[(int) length];
                     in.readFully(data);
@@ -520,9 +495,6 @@ final class Nostr {
         }
     }
 
-    // ---- all together ----
-
-    /** Both servers at once: the questions get what both have found. Why one of them has failed is put into problem. */
     private static void ask(List<Question> questions, String[] problem) throws InterruptedException {
         final ArrayList<List<Question>> copies = new ArrayList<>();
         final CountDownLatch latch = new CountDownLatch(relays.length);
@@ -535,7 +507,7 @@ final class Nostr {
             final Thread thread = new Thread(() -> {
                 try {
                     ask(relay, own);
-                } catch (Throwable e) { // also out of memory: a mad server must not take the app away
+                } catch (Throwable e) {
                     synchronized (problem) {
                         problem[0] = Rss.reason(e);
                     }
@@ -561,7 +533,6 @@ final class Nostr {
         return "{\"authors\":[\"" + key + "\"]," + rest + "}";
     }
 
-    /** One answer for each account. */
     static void loadAll(List<Rss.Site> sites, int since, Rss.Answer answer) {
         if (sites.isEmpty()) {
             return;
@@ -590,7 +561,6 @@ final class Nostr {
         }).start();
     }
 
-    /** For a new account in the list: its name, and whether anybody knows it. Not on the main thread. */
     static Rss.Site find(String address) throws Exception {
         final String key = keyOf(address);
         final ArrayList<Question> questions = new ArrayList<>();
@@ -616,7 +586,7 @@ final class Nostr {
             FileLog.e(e.toString());
         }
         name = name.isEmpty() ? address.substring(PAGE.length(), PAGE.length() + 12) + "…" : name;
-        return new Rss.Site(address, true, name + " (Nostr)"); // names there are not unique
+        return new Rss.Site(address, true, name + " (Nostr)");
     }
 
     static final class Unknown extends IOException {
@@ -624,8 +594,6 @@ final class Nostr {
             super(text);
         }
     }
-
-    // ---- what is shown ----
 
     private static final Pattern MEDIA = Pattern.compile("(?i)https?://[^\\s?#]{1,500}\\.(?:jpe?g|png|gif|webp|avif|heic|mp4|mov|webm|m3u8)(?:[?#]\\S*)?(?=\\s|$)");
     private static final Pattern MENTION = Pattern.compile("(?:nostr:)?((?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]{6})[02-9ac-hj-np-z]{40,}");
@@ -640,7 +608,7 @@ final class Nostr {
             if (item == null) {
                 continue;
             }
-            if (event.getInt("kind") == ARTICLE) { // the servers may have different versions of it
+            if (event.getInt("kind") == ARTICLE) {
                 final Rss.Item other = articles.get(tag(event, "d"));
                 if (other != null && other.edited >= item.edited) {
                     continue;
@@ -653,7 +621,6 @@ final class Nostr {
         return channel;
     }
 
-    /** Null if this is not for the feed. */
     static Rss.Item item(JSONObject event, int now) throws JSONException {
         final int kind = event.getInt("kind");
         final long date = event.getLong("created_at");
@@ -666,7 +633,7 @@ final class Nostr {
         if (kind == ARTICLE) {
             final String title = tag(event, "title"), published = tag(event, "published_at");
             item.title = title == null ? "" : Rss.clean(title, 300).replaceAll("\\s+", " ");
-            if (published != null && published.matches("\\d{9,10}")) { // an old article with a comma put right is no news
+            if (published != null && published.matches("\\d{9,10}")) {
                 item.date = (int) Math.min(item.date, Long.parseLong(published));
             }
         }
@@ -688,7 +655,6 @@ final class Nostr {
         return item;
     }
 
-    /** An answer to somebody else means nothing without the question. The author's own thread stays. */
     static boolean isReply(JSONObject event) throws JSONException {
         final JSONArray tags = event.getJSONArray("tags");
         boolean reply = false, others = false;

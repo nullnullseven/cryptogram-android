@@ -42,7 +42,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Backup, restoring, and cleaning of the phone. Never opens under the second passcode. */
 public class BackupActivity extends UniversalFragment {
 
     static final int ENABLE = 1, TO_FILE = 4;
@@ -59,7 +58,6 @@ public class BackupActivity extends UniversalFragment {
         this(0);
     }
 
-    /** first: ENABLE or TO_FILE is started as soon as the screen has opened. */
     BackupActivity(int first) {
         this.first = first;
     }
@@ -235,9 +233,6 @@ public class BackupActivity extends UniversalFragment {
         return false;
     }
 
-    // ---- the code ----
-
-    /** After the app was installed again a new copy would be almost empty, and the user would take it for the old one. So the old one comes first. */
     private void enable() {
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle(t("before.title"))
@@ -352,7 +347,6 @@ public class BackupActivity extends UniversalFragment {
         askPassword(title, text, callback, null);
     }
 
-    /** byCode: some of the files are closed with a code, and the user may have only that. */
     private void askPassword(String title, String text, Utilities.Callback<String> callback, Runnable byCode) {
         if (getParentActivity() == null) {
             return;
@@ -376,7 +370,6 @@ public class BackupActivity extends UniversalFragment {
         secret(builder);
     }
 
-    /** Goes on only if the user really has the password or the paper. */
     private void confirmSecret(String title, String text, Runnable next) {
         Backup.Secret secret = Backups.secret(currentAccount);
         if (secret == null) {
@@ -410,7 +403,6 @@ public class BackupActivity extends UniversalFragment {
     private void checkPaper(String code, String text, String typedBefore) {
         askCode(t("code.check"), text, typedBefore, typed -> {
             if (!code.equals(typed)) {
-                // only here, where the code has just been shown to the same person, it is safe to say where the mistake is
                 StringBuilder wrong = new StringBuilder();
                 for (int i = 0; i < code.length(); i += GROUP_DIGITS) {
                     if (!code.regionMatches(i, typed, i, GROUP_DIGITS)) {
@@ -428,7 +420,6 @@ public class BackupActivity extends UniversalFragment {
 
     private static final int GROUP_DIGITS = 5;
 
-    /** Six numbered cells, two in a row: the same order on the paper, when the code is shown and when it is typed. */
     private View grid(TextView[] cells) {
         android.widget.LinearLayout rows = new android.widget.LinearLayout(getParentActivity());
         rows.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -481,7 +472,6 @@ public class BackupActivity extends UniversalFragment {
         secret(builder);
     }
 
-    /** Neither a screenshot nor the list of recent apps may show it. */
     private void secret(AlertDialog.Builder builder) {
         AlertDialog dialog = builder.create();
         if (dialog.getWindow() != null) {
@@ -551,7 +541,6 @@ public class BackupActivity extends UniversalFragment {
                 if (key != android.view.KeyEvent.KEYCODE_DEL || event.getAction() != android.view.KeyEvent.ACTION_DOWN || cell.length() > 0 || index == 0) {
                     return false;
                 }
-                // nothing left here: the last digit of the previous cell goes
                 EditTextBoldCursor previous = cells[index - 1];
                 previous.requestFocus();
                 if (previous.length() > 0) {
@@ -582,7 +571,6 @@ public class BackupActivity extends UniversalFragment {
                     StringBuilder typed = new StringBuilder();
                     StringBuilder unfinished = new StringBuilder();
                     for (int i = 0; i < cells.length; i++) {
-                        // spaces keep the place of every section
                         typed.append(String.format("%-" + GROUP_DIGITS + "s", cells[i].getText()));
                         if (cells[i].length() != GROUP_DIGITS) {
                             unfinished.append(unfinished.length() == 0 ? "" : ", ").append(i + 1);
@@ -603,7 +591,6 @@ public class BackupActivity extends UniversalFragment {
                 }));
     }
 
-    /** Keeps five digits in a cell; what does not fit (fast typing, a pasted code) goes on to the next cells. */
     private static void fill(EditTextBoldCursor[] cells, int index, String raw, int cursor) {
         String digits = digits(raw);
         int position = digits(raw.substring(0, Math.max(0, Math.min(cursor, raw.length())))).length();
@@ -623,7 +610,7 @@ public class BackupActivity extends UniversalFragment {
             int from = (i - index) * GROUP_DIGITS;
             String part = digits.substring(from, Math.min(digits.length(), from + GROUP_DIGITS));
             if (i > index && part.length() < GROUP_DIGITS && cells[i].length() > 0) {
-                break; // an extra digit must not erase a section that is already filled
+                break;
             }
             cells[i].setText(part);
             last = i;
@@ -646,7 +633,6 @@ public class BackupActivity extends UniversalFragment {
         return out.toString();
     }
 
-    /** Somebody who got the unlocked phone for a minute must not carry the code away. */
     private void askPasscode(Runnable next) {
         if (SharedConfig.passcodeHash.length() == 0) {
             next.run();
@@ -673,8 +659,6 @@ public class BackupActivity extends UniversalFragment {
                 })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> AndroidUtilities.hideKeyboard(edit)));
     }
-
-    // ---- actions ----
 
     private void sendNow() {
         if (!Backups.phoneAvailable()) {
@@ -784,7 +768,6 @@ public class BackupActivity extends UniversalFragment {
                 .create());
     }
 
-    /** What this phone knows is tried first, the password is needed only on a new one. */
     private void restore(List<Backups.Opener> files) {
         restore(files, Backups.keyring(currentAccount, null, null), false);
     }
@@ -892,9 +875,6 @@ public class BackupActivity extends UniversalFragment {
         }
     }
 
-    // ---- small things ----
-
-    /** Chats that are already open keep the old state of files and texts. */
     private void closeChats() {
         if (getParentLayout() == null) {
             return;
@@ -918,7 +898,6 @@ public class BackupActivity extends UniversalFragment {
         }
     }
 
-    /** After the lock screen, not over it, and never with the spare passcode. */
     private void uncovered(Runnable action, long delay) {
         AndroidUtilities.runOnUIThread(() -> {
             if (getParentActivity() == null || isFinished || Duress.isActive()) {
@@ -937,7 +916,6 @@ public class BackupActivity extends UniversalFragment {
     }
 
     private void message(String title, String text, Runnable next, Runnable otherCode) {
-        // later, because another dialog may be closing right now
         uncovered(() -> {
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text)
                     .setPositiveButton(t("copy.ok"), (d, w) -> {
