@@ -392,6 +392,10 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
             return;
         }
 
+        if (!deleting && !alreadyJoined.containsAll(selectedPeers) && org.cryptogram.Ask.join(getContext(), true, this::onJoinButtonClicked)) {
+            return;
+        }
+
         final ArrayList<TLRPC.InputPeer> inputPeers = new ArrayList<>();
         for (int i = 0; i < peers.size(); ++i) {
             long did = DialogObject.getPeerDialogId(peers.get(i));

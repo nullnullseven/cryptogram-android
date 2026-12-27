@@ -8812,6 +8812,7 @@ public class ChatActivity extends BaseFragment implements
                 if (ChatObject.isChannel(currentChat) && !(currentChat instanceof TLRPC.TL_channelForbidden)) {
                     if (channelMembershipRequest) return;
                     if (ChatObject.isNotInChat(currentChat) && !(isNewsChannel() && currentChat.in_news)) {
+                        if (org.cryptogram.Ask.join(context, ChatObject.isChannelAndNotMegaGroup(currentChat), view::callOnClick)) return;
                         if (currentChat.join_request) {
 //                            showDialog(new JoinGroupAlert(context, currentChat, null, this));
                             showBottomOverlayProgress(true, true);
@@ -34591,6 +34592,12 @@ public class ChatActivity extends BaseFragment implements
         if (visibleReaction != null && (visibleReaction.isStar || !primaryMessage.hasChosenReaction(visibleReaction)) && org.cryptogram.Groups.reactionsOff(primaryMessage)) {
             return; // taking a reaction back is allowed
         }
+        // tags of one's own notes are nobody's business, and the sheet with the stars is a question itself
+        if (visibleReaction != null && !(visibleReaction.isStar && bigEmoji) && !primaryMessage.hasChosenReaction(visibleReaction) && getDialogId() != getUserConfig().getClientUserId()
+                && org.cryptogram.Ask.like(getContext(), ChatObject.isChannelAndNotMegaGroup(currentChat), () -> selectReaction(null, primaryMessage, null, null, x, y, visibleReaction, fromDoubleTap, bigEmoji, addToRecent, withoutAnimation), null)) {
+            closeMenu();
+            return;
+        }
         if (visibleReaction != null && visibleReaction.isStar) {
             closeMenu();
             if (cell == null) {
@@ -38392,6 +38399,7 @@ public class ChatActivity extends BaseFragment implements
         if (url == null || getParentActivity() == null) {
             return;
         }
+        org.cryptogram.Links.pressed(messageObject, url);
         boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
         if (url instanceof URLSpanMono) {
             if (!noforwards || getDialogId() == UserObject.VERIFY) {
@@ -42624,6 +42632,7 @@ public class ChatActivity extends BaseFragment implements
                 joinChannel.setTextAndIcon(LocaleController.getString(R.string.ProfileJoinChannel), R.drawable.msg_addbot);
                 joinChannel.setMinimumWidth(160);
                 joinChannel.setOnClickListener(view -> {
+                    if (org.cryptogram.Ask.join(getContext(), true, view::callOnClick)) return;
                     finishPreviewFragment();
                     chat.left = false;
                     if (cell != null && cell.channelRecommendationsCell != null) {

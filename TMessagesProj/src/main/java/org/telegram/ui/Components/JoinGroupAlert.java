@@ -225,6 +225,7 @@ public class JoinGroupAlert extends BottomSheet {
             requestTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             requestTextView.setTypeface(AndroidUtilities.bold());
             requestTextView.setOnClickListener((view) -> {
+                if (org.cryptogram.Ask.join(getContext(), isChannel, view::callOnClick)) return;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!isDismissed()) {
                         requestTextView.setVisibility(View.INVISIBLE);
@@ -358,6 +359,7 @@ public class JoinGroupAlert extends BottomSheet {
             joinTextView.setTypeface(AndroidUtilities.bold());
             linearLayout.addView(joinTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.START, 14, 0, 14, 14));
             joinTextView.setOnClickListener(v -> {
+                if (org.cryptogram.Ask.join(getContext(), isJoinToChannel, v::callOnClick)) return;
                 dismiss();
                 final TLRPC.TL_messages_importChatInvite req = new TLRPC.TL_messages_importChatInvite();
                 req.hash = hash;

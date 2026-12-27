@@ -16304,6 +16304,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendButton.setEffect(effectId = 0);
             SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
         } else if (buttonTypeUrl != null) {
+            org.cryptogram.Links.pressed(button.getText(), buttonTypeUrl.url);
             if (Browser.urlMustNotHaveConfirmation(buttonTypeUrl.url)) {
                 Browser.openUrl(parentActivity, Uri.parse(buttonTypeUrl.url), true, true, progress);
             } else {

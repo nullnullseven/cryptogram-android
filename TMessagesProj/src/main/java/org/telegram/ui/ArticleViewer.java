@@ -13385,6 +13385,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 if (currentState != 0) {
                     return;
                 }
+                if (org.cryptogram.Ask.join(getContext(), true, v::callOnClick)) return;
                 setState(1, true);
                 joinChannel(parent.getCurrentAccount(), BlockChannelCell.this, parent.loadedChannel);
             });

@@ -2201,6 +2201,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     }
 
     private void joinToGroup() {
+        if (org.cryptogram.Ask.join(getContext(), false, this::joinToGroup)) return;
         getMessagesController().addUserToChat(chatId, getUserConfig().getCurrentUser(), 0, null, this, false, () -> {
             joinRequested = false;
             updateChatInfo(true);

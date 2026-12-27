@@ -10161,6 +10161,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 joinChannel.setTextAndIcon(getString(R.string.ProfileJoinChannel), R.drawable.msg_addbot);
                 joinChannel.setMinimumWidth(160);
                 joinChannel.setOnClickListener(view -> {
+                    if (org.cryptogram.Ask.join(getContext(), true, view::callOnClick)) return;
                     profileActivity.finishPreviewFragment();
                     chat.left = false;
                     update(false);

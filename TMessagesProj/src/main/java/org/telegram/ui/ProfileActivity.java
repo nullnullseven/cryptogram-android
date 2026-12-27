@@ -7603,6 +7603,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void onJoinClicked(boolean fromActions) {
+        if (org.cryptogram.Ask.join(getContext(), ChatObject.isChannelAndNotMegaGroup(currentChat), () -> onJoinClicked(fromActions))) return;
         BaseFragment lastFragment = parentLayout.getLastFragment();
         final boolean[] result = new boolean[]{true};
         getMessagesController().addUserToChat(currentChat.id, getUserConfig().getCurrentUser(), 0, null, ProfileActivity.this, true, () -> {

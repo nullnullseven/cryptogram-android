@@ -213,6 +213,56 @@ public final class Extras {
         prefs().edit().putBoolean("confirm_links", value).apply();
     }
 
+    /** See {@link Ask}. Off with the spare passcode: the usual Telegram does not ask. */
+    public static boolean askFirst() {
+        return prefs().getBoolean("ask_first", true) && !Duress.isActive();
+    }
+
+    public static void setAskFirst(boolean value) {
+        prefs().edit().putBoolean("ask_first", value).apply();
+    }
+
+    private static volatile Boolean htmlOff;
+
+    /** Messages with a program inside (Telegram's widgets) do not run. With the spare passcode they do, as in the usual Telegram. */
+    public static boolean htmlOff() {
+        Boolean value = htmlOff;
+        if (value == null) {
+            htmlOff = value = prefs().getBoolean("html_off", false);
+        }
+        return value && !Duress.isActive();
+    }
+
+    public static void setHtmlOff(boolean value) {
+        htmlOff = value;
+        prefs().edit().putBoolean("html_off", value).apply();
+        org.telegram.utils.twidget.WidgetMedia.onKillSwitch(); // stops those that are running
+    }
+
+    /** The app is locked together with the screen of the phone, not only after some minutes. */
+    public static boolean lockWithScreen() {
+        return prefs().getBoolean("lock_with_screen", false);
+    }
+
+    public static void setLockWithScreen(boolean value) {
+        prefs().edit().putBoolean("lock_with_screen", value).apply();
+    }
+
+    /** Also under the spare passcode: locking looks the same there, and the way back leads through it. */
+    public static void onScreenOff() {
+        if (!lockWithScreen() || org.telegram.messenger.SharedConfig.passcodeHash.length() == 0 || org.telegram.messenger.SharedConfig.appLocked) {
+            return;
+        }
+        org.telegram.messenger.SharedConfig.appLocked = true;
+        org.telegram.messenger.SharedConfig.saveConfig();
+        final org.telegram.ui.LaunchActivity screen = org.telegram.ui.LaunchActivity.instance;
+        if (screen != null && !screen.isFinishing() && !screen.isDestroyed()) {
+            screen.showPasscodeActivity(true, false, -1, -1, null, null); // now, so that nothing is seen when the screen is on again
+        } else {
+            WebTraces.onLock();
+        }
+    }
+
     /** Unsent text is not uploaded, see {@link Drafts}. */
     public static boolean draftsHere() {
         return prefs().getBoolean("drafts_here", true);

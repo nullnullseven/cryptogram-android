@@ -2605,6 +2605,12 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (currentStory.storyItem == null) {
             return;
         }
+        final TL_stories.StoryItem asked = currentStory.storyItem;
+        if ((asked.sent_reaction == null || visibleReaction != null) && org.cryptogram.Ask.like(getContext(), isChannel, () -> {
+            if (currentStory.storyItem == asked) likeStory(visibleReaction);
+        }, delegate::showDialog)) {
+            return;
+        }
         boolean hasReactionOld = currentStory.storyItem != null && currentStory.storyItem.sent_reaction != null;
         TLRPC.Reaction oldReaction = currentStory.storyItem.sent_reaction;
         if (currentStory.storyItem.sent_reaction == null || visibleReaction != null) {
@@ -8055,6 +8061,12 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             likesReactionLayout.setDelegate(new ReactionsContainerLayout.ReactionsContainerDelegate() {
                 @Override
                 public void onReactionClicked(View view, ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean longpress, boolean addToRecent) {
+                    final TL_stories.StoryItem asked = currentStory.storyItem;
+                    if (org.cryptogram.Ask.like(getContext(), isChannel, () -> {
+                        if (currentStory.storyItem == asked) onReactionClicked(view, visibleReaction, longpress, addToRecent);
+                    }, PeerStoriesView.this.delegate::showDialog)) {
+                        return;
+                    }
                     Runnable runnable = () -> {
                         movingReaction = true;
                         boolean[] effectStarted = {false};

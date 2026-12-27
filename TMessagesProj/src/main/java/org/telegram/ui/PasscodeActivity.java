@@ -153,6 +153,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private int fingerprintRow;
     @Keep
     private int autoLockRow;
+    private int screenOffRow = -1;
     private int autoLockDetailRow;
 
     private int walletHeaderRow;
@@ -449,6 +450,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         SharedConfig.useFingerprintLock = !SharedConfig.useFingerprintLock;
                         UserConfig.getInstance(currentAccount).saveConfig(false);
                         ((TextCheckCell) view).setChecked(SharedConfig.useFingerprintLock);
+                    } else if (position == screenOffRow) {
+                        org.cryptogram.Extras.setLockWithScreen(!org.cryptogram.Extras.lockWithScreen());
+                        ((TextCheckCell) view).setChecked(org.cryptogram.Extras.lockWithScreen());
                     } else if (position == captureRow) {
                         SharedConfig.allowScreenCapture = !SharedConfig.allowScreenCapture;
                         UserConfig.getInstance(currentAccount).saveConfig(false);
@@ -932,6 +936,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             FileLog.e(e);
         }
         autoLockRow = rowCount++;
+        screenOffRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         autoLockDetailRow = rowCount++;
 
         if (getMessagesController().config.walletAvailable.get()) {
@@ -1239,7 +1244,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == duressPasscodeRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == captureRow ||
+            return position == duressPasscodeRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == screenOffRow || position == captureRow ||
                     position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
         }
 
@@ -1281,6 +1286,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     TextCheckCell textCell = (TextCheckCell) holder.itemView;
                     if (position == fingerprintRow) {
                         textCell.setTextAndCheck(LocaleController.getString(R.string.UnlockFingerprint), SharedConfig.useFingerprintLock, false);
+                    } else if (position == screenOffRow) {
+                        textCell.setTextAndCheck(org.cryptogram.Lang.t("set.screenOff"), org.cryptogram.Extras.lockWithScreen(), false);
                     } else if (position == captureRow) {
                         textCell.setTextAndCheck(LocaleController.getString(R.string.ScreenCaptureShowContent), SharedConfig.allowScreenCapture, false);
                     } else if (position == walletFingerprintRow) {
@@ -1376,7 +1383,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
         @Override
         public int getItemViewType(int position) {
-            if (position == fingerprintRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
+            if (position == fingerprintRow || position == screenOffRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
                 return VIEW_TYPE_CHECK;
             } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressAccountRow) {
                 return VIEW_TYPE_SETTING;

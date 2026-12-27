@@ -1796,7 +1796,7 @@ public class AlertsCreator {
         final String urlFinal = Browser.formatUrlForDisplay(url, punycode);
 
         final Runnable open = () -> Browser.openUrl(context, Uri.parse(url), inlineReturn == 0, tryTelegraph, progress);
-        if (org.cryptogram.Links.enabled()) {
+        if (org.cryptogram.Links.asks(url)) {
             open.run(); // asks there, once
             return;
         }
