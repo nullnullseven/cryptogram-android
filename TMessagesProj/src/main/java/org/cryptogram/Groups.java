@@ -604,13 +604,13 @@ public final class Groups {
             return;
         }
         searched.put(person, System.currentTimeMillis());
-        AndroidUtilities.runOnUIThread(() -> searchHandout(account, dialogId, from, message.id, 5));
+        AndroidUtilities.runOnUIThread(() -> searchHandout(account, dialogId, from, message.id, 9));
     }
 
     private static void searchHandout(int account, long dialogId, long from, int beforeId, int pages) {
         MessagesController controller = MessagesController.getInstance(account);
         TLObject request;
-        if (DialogObject.isUserDialog(dialogId)) {
+        if (from == 0 || DialogObject.isUserDialog(dialogId)) {
             TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
             req.peer = controller.getInputPeer(dialogId);
             req.offset_id = beforeId;
@@ -644,7 +644,7 @@ public final class Groups {
             GroupCrypto crypto = crypto(account);
             boolean theyWait = crypto != null && crypto.isWaiting(dialogId) && !crypto.canHandOut(dialogId);
             AndroidUtilities.runOnUIThread(() -> {
-                if ((retryWaiting(account, dialogId) > 0 || theyWait) && messages.size() >= 100 && pages > 1) {
+                if ((retryWaiting(account, dialogId) > 0 || theyWait || from == 0) && messages.size() >= 100 && pages > 1) {
                     searchHandout(account, dialogId, from, next, pages - 1);
                 }
             });
@@ -1450,7 +1450,8 @@ public final class Groups {
                 crypto.setFlag("unsent/" + dialogId, false);
                 askedConnect.remove(key);
                 paintLock(account, dialogId);
-                if (!crypto.isMain()) {
+                searchHandout(account, dialogId, 0, 0, 3);
+                if (!crypto.isMain() && dialogId < 0) {
                     searchHandout(account, dialogId, UserConfig.getInstance(account).getClientUserId(), 0, 3);
                 }
                 callback.done(null);
@@ -1476,7 +1477,7 @@ public final class Groups {
             toast(t("chat.lockOn"));
             done.run();
         });
-        if (!crypto.isMain() && (!crypto.replaced(dialogId) || crypto.chatsToJoin().contains(dialogId))) {
+        if (crypto.chatsToJoin().contains(dialogId) || !crypto.isMain() && !crypto.replaced(dialogId)) {
             go.run();
             return true;
         }
