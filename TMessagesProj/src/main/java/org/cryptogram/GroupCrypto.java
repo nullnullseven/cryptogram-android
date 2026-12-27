@@ -55,6 +55,7 @@ public final class GroupCrypto {
     private static final int DROP = 32 + 32 + 4 + 64;
     static final int MAX_LINKED = 2;
     static final long ASK_SEC = 3600;
+    private static final long SETTLED_SEC = 3600;
 
     public interface Store {
         byte[] get(String key);
@@ -81,6 +82,7 @@ public final class GroupCrypto {
         public final Kind kind;
         public final String text;
         public final byte[] file;
+        public List<Long> people = java.util.Collections.emptyList();
         Result(Kind kind, String text) { this(kind, text, null); }
         Result(Kind kind, String text, byte[] file) { this.kind = kind; this.text = text; this.file = file; }
 
@@ -497,9 +499,11 @@ public final class GroupCrypto {
     }
 
     private int at;
+    private List<Long> people;
 
     public synchronized Result receive(long group, long from, int messageId, boolean forwarded, String text, long now) {
         at = messageId;
+        people = new ArrayList<>();
         if (!isOurs(text)) {
             return new Result(Kind.REJECTED, null);
         }
@@ -541,7 +545,13 @@ public final class GroupCrypto {
         } catch (Exception e) {
             return new Result(Kind.REJECTED, null);
         }
+        result[0].people = people;
         return result[0];
+    }
+
+    private boolean settled(long group, long now) {
+        byte[] mine = store.get("g/" + group + "/wrap");
+        return store.get("g/" + group + "/wrapold") != null || mine != null && now - created(Arrays.copyOfRange(mine, 32, mine.length)) > SETTLED_SEC;
     }
 
     private boolean genuine(long group, long user, byte[] bundle, byte[] cert) {
@@ -601,6 +611,9 @@ public final class GroupCrypto {
             saveDevice(group, from, start(from, entry));
             if (relayedBy == 0) {
                 newcomer(group);
+            }
+            if (group < 0 && settled(group, now)) {
+                people.add(from);
             }
             return Kind.HELLO;
         }
@@ -1266,8 +1279,9 @@ public final class GroupCrypto {
                 if (!message.getDistributionId().equals(id) || known != null && !Arrays.equals(known, owner)) {
                     return Kind.REJECTED;
                 }
-                if (known == null) {
-                    new GroupSessionBuilder(senderKeys).process(new SignalProtocolAddress(name(key), 1), message);
+                SignalProtocolAddress sender = new SignalProtocolAddress(name(key), 1);
+                if (known == null || senderKeys.loadSenderKey(sender, id) == null) {
+                    new GroupSessionBuilder(senderKeys).process(sender, message);
                     store.put(path, owner);
                 }
             }

@@ -387,7 +387,8 @@ public final class Groups {
             } else if (crypto != null && crypto.flag("changed/" + id)) {
                 return "⚠️ " + t("msg.newKey", name);
             } else if (type == 'H' || crypto != null && crypto.flag("first/" + id)) {
-                return "🔑 " + t("msg.joined", name);
+                String joined = crypto == null ? null : crypto.secret("joined/" + id);
+                return "🔑 " + t("msg.joined", joined == null ? name : names(account, joined));
             }
             return t("msg.keys");
         }
@@ -477,6 +478,13 @@ public final class Groups {
         String answer = null;
         FileCrypto.Info file = null;
         boolean ok = false;
+        if (type != 'H' && !result.people.isEmpty()) {
+            String id = digest(text);
+            crypto.setFlag("first/" + id, true);
+            if (type == 'D' || type == 'E') {
+                crypto.setSecret("joined/" + id, TextUtils.join(",", result.people));
+            }
+        }
         switch (result.kind) {
             case TEXT:
                 answer = result.text;
@@ -1661,6 +1669,15 @@ public final class Groups {
                         .create());
             });
         });
+    }
+
+    private static String names(int account, String users) {
+        String[] ids = users.split(",");
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < Math.min(5, ids.length); i++) {
+            names.append(i == 0 ? "" : ", ").append(name(account, Long.parseLong(ids[i])));
+        }
+        return names + (ids.length > 5 ? "…" : "");
     }
 
     private static String name(int account, long userId) {
