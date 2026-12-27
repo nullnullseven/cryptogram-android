@@ -121,6 +121,7 @@ err.noFiles=Nenhum arquivo encontrado.
 err.account=Esta cópia foi feita em outra conta do Telegram.
 err.damaged=O arquivo da cópia está danificado.
 err.notCopy=O arquivo não pode ser lido ou não é uma cópia do Cryptogram.
+err.notAdded=A cópia está em ordem, mas não foi possível adicionar suas mensagens. Talvez haja pouco espaço no telefone. Não apague a cópia: libere espaço e tente novamente.
 err.settings=Não foi possível salvar as configurações da cópia.
 feed.title=Feed de canais
 feed.new=Novos: {0}

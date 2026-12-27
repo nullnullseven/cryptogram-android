@@ -80,6 +80,7 @@ final class Backups {
         Set<String> texts = new HashSet<>();
         /** the texts and the keys of the safe: all that is removed by a cleaning */
         Set<String> all = new HashSet<>();
+        String mark;
     }
 
     static final class Restored {
@@ -235,55 +236,80 @@ final class Backups {
     static void create(int account, Done<Copy> callback) {
         long user = user(account);
         queue.postRunnable(() -> {
-            Copy copy = new Copy();
+            Copy copy = null;
             String error = null;
             try {
                 GroupCrypto crypto = Groups.crypto(account);
-                Backup.Secret secret = secret(crypto);
-                String name = "backup-" + crypto.secret("backup_series") + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".bin";
-                copy.file = new File(Media.dir("out"), name);
-                int count;
-                try (FileOutputStream file = new FileOutputStream(copy.file)) {
-                    OutputStream out = new BufferedOutputStream(file, 1 << 16);
-                    count = Backup.write(out, secret, user, System.currentTimeMillis(), sink -> {
-                        crypto.exportTo((key, value) -> {
-                            sink.entry(key, value);
-                            if (GroupCrypto.isText(key)) {
-                                copy.texts.add(key);
-                            }
-                            if (GroupCrypto.isText(key) || GroupCrypto.isSafeKey(key)) {
-                                copy.all.add(key);
-                            }
-                        });
-                        for (long dialogId : Groups.lockedChats(account)) {
-                            sink.entry("lock/" + dialogId, new byte[]{1});
-                        }
-                    });
-                    out.flush();
-                    file.getFD().sync();
-                }
-                copy.size = copy.file.length();
-                int[] found = new int[1];
-                try (InputStream in = new BufferedInputStream(new FileInputStream(copy.file), 1 << 16)) {
-                    Backup.Header header = Backup.read(in, new Backup.Keyring(java.util.Collections.singletonList(secret), null, null), (key, value) -> {
-                        if (copy.all.contains(key)) {
-                            found[0]++;
-                        }
-                    });
-                    if (header.count != count || header.user != user || found[0] != copy.all.size()) {
-                        throw new IllegalStateException("the copy differs");
-                    }
+                try {
+                    copy = make(account, user, crypto);
+                } catch (GroupCrypto.DamagedException e) {
+                    FileLog.e(e);
+                    // first the new series: the earlier copies may still have what cannot be read here any more
+                    newSeries(crypto);
+                    crypto.dropDamaged(e.keys);
+                    copy = make(account, user, crypto);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
-                error = t("err.copy");
-                if (copy.file != null) {
-                    copy.file.delete();
+                error = t(e instanceof OutOfMemoryError ? "err.memory" : "err.copy");
+            }
+            Copy result = copy;
+            String problem = error;
+            AndroidUtilities.runOnUIThread(() -> callback.done(result, problem));
+        });
+    }
+
+    private static Copy make(int account, long user, GroupCrypto crypto) throws Exception {
+        Copy copy = new Copy();
+        Set<String> news = new HashSet<>();
+        Backup.Secret secret = secret(crypto);
+        String name = "backup-" + crypto.secret("backup_series") + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".bin";
+        copy.file = new File(Media.dir("out"), name);
+        boolean ok = false;
+        try {
+            int count;
+            try (FileOutputStream file = new FileOutputStream(copy.file)) {
+                OutputStream out = new BufferedOutputStream(file, 1 << 16);
+                count = Backup.write(out, secret, user, System.currentTimeMillis(), sink -> {
+                    crypto.exportTo((key, value) -> {
+                        sink.entry(key, value);
+                        if (GroupCrypto.isText(key)) {
+                            copy.texts.add(key);
+                        }
+                        if (GroupCrypto.isText(key) || GroupCrypto.isSafeKey(key)) {
+                            copy.all.add(key);
+                        }
+                        if (GroupCrypto.isNews(key)) {
+                            news.add(key);
+                        }
+                    });
+                    for (long dialogId : Groups.lockedChats(account)) {
+                        sink.entry("lock/" + dialogId, new byte[]{1});
+                    }
+                });
+                out.flush();
+                file.getFD().sync();
+            }
+            copy.size = copy.file.length();
+            copy.mark = GroupCrypto.mark(news);
+            int[] found = new int[1];
+            try (InputStream in = new BufferedInputStream(new FileInputStream(copy.file), 1 << 16)) {
+                Backup.Header header = Backup.read(in, new Backup.Keyring(java.util.Collections.singletonList(secret), null, null), (key, value) -> {
+                    if (copy.all.contains(key)) {
+                        found[0]++;
+                    }
+                });
+                if (header.count != count || header.user != user || found[0] != copy.all.size()) {
+                    throw new IllegalStateException("the copy differs");
                 }
             }
-            String problem = error;
-            AndroidUtilities.runOnUIThread(() -> callback.done(problem == null ? copy : null, problem));
-        });
+            ok = true;
+            return copy;
+        } finally {
+            if (!ok) {
+                copy.file.delete();
+            }
+        }
     }
 
     // ---- Downloads/Backup ----
@@ -547,8 +573,8 @@ final class Backups {
 
     private static void accepted(int account, Copy copy, boolean wipe, Done<Copy> callback) {
         prefs().edit().putLong("backup_time_" + user(account), System.currentTimeMillis())
-                .putString("backup_mark_" + user(account), GroupCrypto.mark(wipe ? new HashSet<>() : copy.all))
-                .remove("backup_texts_" + user(account)).remove("backup_where_" + user(account)).apply();
+                .putString("backup_mark_" + user(account), wipe ? GroupCrypto.mark(new HashSet<>()) : copy.mark)
+                .remove("backup_fail_" + user(account)).remove("backup_texts_" + user(account)).remove("backup_where_" + user(account)).apply();
         String fileName = copy.file.getName();
         AndroidUtilities.runOnUIThread(() -> copy.file.delete(), 5000);
         Runnable finish = () -> {
@@ -642,116 +668,132 @@ final class Backups {
                 touch(account); // the copy that is being made may not have the last messages
                 return;
             }
-            String mark = crypto.markTexts(), nothing = GroupCrypto.mark(new HashSet<>());
-            if (mark.equals(nothing)) {
+            if (crypto.countTexts() == 0 && !crypto.hasSafe()) {
                 return;
             }
+            String mark = crypto.markTexts();
             boolean lost = true;
             for (String name : onPhone().keySet()) {
                 lost &= !series(name).equals(crypto.secret("backup_series"));
             }
-            if (!lost && mark.equals(prefs().getString("backup_mark_" + user, nothing))) {
+            if (!lost && mark.equals(prefs().getString("backup_mark_" + user, ""))) {
+                prefs().edit().remove("backup_fail_" + user).apply();
                 return;
             }
             AndroidUtilities.runOnUIThread(() -> save(account, false, (copy, error) -> {
                 if (error != null) {
                     FileLog.e("cryptogram backup: " + error);
+                    failedByItself(user);
                 }
             }));
         } catch (Throwable e) {
             FileLog.e(e);
+            failedByItself(user);
+        }
+    }
+
+    /** Nobody sees this failure; if it lasts, BackupHints tells the user. */
+    private static void failedByItself(long user) {
+        if (!prefs().contains("backup_fail_" + user)) {
+            prefs().edit().putLong("backup_fail_" + user, System.currentTimeMillis()).apply();
         }
     }
 
     // ---- restoring ----
 
+    /**
+     * First every file is checked to its end, nothing is changed yet. Then they are added, the newest first: what is already there
+     * is never replaced, so otherwise an old copy would put an outdated key of somebody in the place of the current one.
+     */
     static void restoreFromFiles(int account, Backup.Keyring keys, List<Opener> files, Done<Restored> callback) {
-        nextOpener(account, keys, files, 0, new Restored(), null, callback);
-    }
-
-    private static void nextOpener(int account, Backup.Keyring keys, List<Opener> files, int index, Restored sum, String lastError, Done<Restored> callback) {
-        if (index >= files.size()) {
-            if (sum.files > 0) {
-                finishRestore(account, keys, sum, callback);
-            } else {
-                callback.done(sum.otherCode > 0 ? sum : null, lastError == null ? t("err.noFiles") : sum.otherCode > 0 ? t("err.secret") : lastError);
-            }
-            return;
-        }
-        read(account, keys, files.get(index), (one, error) -> {
-            if (error == null) {
-                sum.files++;
-                sum.added += one.added;
-                sum.texts.addAll(one.texts);
-                sum.time = Math.max(sum.time, one.time);
-            } else if (one != null && one.foreign > 0) {
-                sum.foreign++;
-            } else if (one != null) {
-                sum.otherCode++;
-                sum.needPassword |= one.needPassword;
-                sum.needCode |= one.needCode;
-            } else {
-                sum.failed++;
-            }
-            nextOpener(account, keys, files, index + 1, sum, error == null ? lastError : error, callback);
-        });
-    }
-
-    private static final class ForeignException extends Exception {}
-
-    /** With a wrong code the result is not null and the error is not null. */
-    private static void read(int account, Backup.Keyring keys, Opener opener, Done<Restored> callback) {
         long user = user(account);
         queue.postRunnable(() -> {
-            Restored result = new Restored();
+            Restored sum = new Restored();
+            List<Checked> good = new ArrayList<>();
             String error = null;
-            try {
-                GroupCrypto crypto = Groups.crypto(account);
-                // the whole file is checked before anything is changed
-                Backup.Header header;
-                try (InputStream in = new BufferedInputStream(opener.open(), 1 << 16)) {
-                    header = Backup.read(in, keys, (key, value) -> {});
+            for (Opener file : files) {
+                try (InputStream in = new BufferedInputStream(file.open(), 1 << 16)) {
+                    Backup.Header header = Backup.read(in, keys, (key, value) -> {});
+                    if (header.user == user) {
+                        good.add(new Checked(file, header.time));
+                    } else {
+                        sum.foreign++;
+                        error = t("err.account");
+                    }
+                } catch (Throwable e) {
+                    error = failed(sum, e);
                 }
-                if (header.user != user) {
-                    throw new ForeignException();
+            }
+            newestFirst(good);
+            for (Checked file : good) {
+                try {
+                    add(account, keys, file.file, sum);
+                    sum.files++;
+                    sum.time = Math.max(sum.time, file.time);
+                } catch (IllegalStateException | android.database.SQLException e) {
+                    // the file has just been read to its end, it is the phone that cannot save
+                    FileLog.e(e);
+                    sum.failed++;
+                    error = t("err.notAdded");
+                } catch (Throwable e) {
+                    error = failed(sum, e);
                 }
-                Map<String, byte[]> part = new LinkedHashMap<>();
-                try (InputStream in = new BufferedInputStream(opener.open(), 1 << 16)) {
-                    Backup.read(in, keys, (key, value) -> {
-                        if (key.startsWith("lock/")) {
-                            Groups.restoreLock(account, Long.parseLong(key.substring(5)));
-                            return;
-                        }
-                        if (GroupCrypto.isText(key)) {
-                            result.texts.add(key);
-                        }
-                        part.put(key, value);
-                        if (part.size() == 200) {
-                            result.added += crypto.importAll(part);
-                            part.clear();
-                        }
-                    });
-                }
-                result.added += crypto.importAll(part);
-                result.files = 1;
-                result.time = header.time;
-            } catch (Backup.WrongCodeException e) {
-                result.otherCode = 1;
-                result.needPassword = e.password;
-                result.needCode = !e.password;
-                error = t("err.secret");
-            } catch (ForeignException e) {
-                result.foreign = 1;
-                error = t("err.account");
-            } catch (GeneralSecurityException e) {
-                error = t("err.damaged");
-            } catch (Throwable e) {
-                FileLog.e(e);
-                error = t("err.notCopy");
             }
             String problem = error;
-            AndroidUtilities.runOnUIThread(() -> callback.done(problem == null || result.otherCode > 0 || result.foreign > 0 ? result : null, problem));
+            AndroidUtilities.runOnUIThread(() -> {
+                if (sum.files > 0) {
+                    finishRestore(account, keys, sum, callback);
+                } else {
+                    // if something has opened but could not be added, another password will not help
+                    boolean closed = sum.otherCode > 0 && good.isEmpty();
+                    callback.done(closed ? sum : null, closed ? t("err.secret") : problem == null ? t("err.noFiles") : problem);
+                }
+            });
         });
+    }
+
+    static final class Checked {
+        final Opener file;
+        final long time;
+        Checked(Opener file, long time) { this.file = file; this.time = time; }
+    }
+
+    static void newestFirst(List<Checked> files) {
+        java.util.Collections.sort(files, (a, b) -> Long.compare(b.time, a.time));
+    }
+
+    private static String failed(Restored sum, Throwable e) {
+        if (e instanceof Backup.WrongCodeException) {
+            sum.otherCode++;
+            sum.needPassword |= ((Backup.WrongCodeException) e).password;
+            sum.needCode |= !((Backup.WrongCodeException) e).password;
+            return t("err.secret");
+        }
+        sum.failed++;
+        FileLog.e(e);
+        return t(e instanceof OutOfMemoryError ? "err.memory" : e instanceof GeneralSecurityException ? "err.damaged" : "err.notCopy");
+    }
+
+    private static void add(int account, Backup.Keyring keys, Opener file, Restored sum) throws Exception {
+        GroupCrypto crypto = Groups.crypto(account);
+        Map<String, byte[]> part = new LinkedHashMap<>();
+        try (InputStream in = new BufferedInputStream(file.open(), 1 << 16)) {
+            Backup.read(in, keys, (key, value) -> {
+                if (key.startsWith("lock/")) {
+                    Groups.restoreLock(account, Long.parseLong(key.substring(5)));
+                    return;
+                }
+                if (GroupCrypto.isText(key)) {
+                    sum.texts.add(key);
+                }
+                part.put(key, value);
+                if (part.size() == 200) {
+                    sum.added += crypto.importAll(part);
+                    part.clear();
+                }
+            });
+        }
+        sum.added += crypto.importAll(part);
     }
 
     private static void finishRestore(int account, Backup.Keyring keys, Restored sum, Done<Restored> callback) {

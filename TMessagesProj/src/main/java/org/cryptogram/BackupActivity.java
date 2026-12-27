@@ -242,7 +242,10 @@ public class BackupActivity extends UniversalFragment {
         showDialog(new AlertDialog.Builder(getParentActivity())
                 .setTitle(t("before.title"))
                 .setMessage(t("before.text"))
-                .setPositiveButton(t("before.yes"), (d, w) -> AndroidUtilities.runOnUIThread(this::restore, 200))
+                .setPositiveButton(t("before.yes"), (d, w) -> {
+                    BackupHints.askAgain(currentAccount);
+                    AndroidUtilities.runOnUIThread(this::restore, 200);
+                })
                 .setNegativeButton(t("before.no"), (d, w) -> AndroidUtilities.runOnUIThread(this::enableNew, 200))
                 .create());
     }
@@ -346,19 +349,31 @@ public class BackupActivity extends UniversalFragment {
     }
 
     private void askPassword(String title, String text, Utilities.Callback<String> callback) {
+        askPassword(title, text, callback, null);
+    }
+
+    /** byCode: some of the files are closed with a code, and the user may have only that. */
+    private void askPassword(String title, String text, Utilities.Callback<String> callback, Runnable byCode) {
         if (getParentActivity() == null) {
             return;
         }
         EditTextBoldCursor[] fields = new EditTextBoldCursor[1];
         View view = passwordFields(fields, t("copy.copyPassword"));
-        secret(new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text).setView(view)
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text).setView(view)
                 .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     hide(fields);
                     if (fields[0].length() > 0) {
                         callback.run(fields[0].getText().toString());
                     }
                 })
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> hide(fields)));
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> hide(fields));
+        if (byCode != null) {
+            builder.setNeutralButton(t("restore.code"), (d, w) -> {
+                hide(fields);
+                AndroidUtilities.runOnUIThread(byCode, 200);
+            });
+        }
+        secret(builder);
     }
 
     /** Goes on only if the user really has the password or the paper. */
@@ -774,10 +789,11 @@ public class BackupActivity extends UniversalFragment {
         restore(files, Backups.keyring(currentAccount, null, null), false);
     }
 
-    private void askAndRestore(List<Backups.Opener> files, boolean password, boolean wrong) {
+    private void askAndRestore(List<Backups.Opener> files, boolean password, boolean code, boolean wrong) {
         if (password) {
             askPassword(t("copy.copyPassword"), wrong ? t("restore.passwordAgain") : t("restore.password"),
-                    typed -> restore(files, Backups.keyring(currentAccount, null, typed), true));
+                    typed -> restore(files, Backups.keyring(currentAccount, null, typed), true),
+                    code ? () -> askAndRestore(files, false, true, false) : null);
         } else {
             askCode(t("restore.code"), wrong ? t("restore.codeAgain") : t("restore.codeText"),
                     typed -> restore(files, Backups.keyring(currentAccount, typed, null), true));
@@ -790,7 +806,7 @@ public class BackupActivity extends UniversalFragment {
             busy(false);
             if (error != null) {
                 if (result != null && result.otherCode > 0) {
-                    AndroidUtilities.runOnUIThread(() -> askAndRestore(files, result.needPassword, typed), 250);
+                    uncovered(() -> askAndRestore(files, result.needPassword, result.needCode, typed), 250);
                 } else {
                     message(t("copy.failed"), error, null);
                 }
@@ -803,7 +819,7 @@ public class BackupActivity extends UniversalFragment {
                     : result.texts.isEmpty() ? t("restore.emptyCopy", date) : t("restore.nothingText", result.texts.size(), date))
                     + (result.failed > 0 ? "\n\n" + t("restore.unread", result.failed) : "")
                     + (result.otherCode > 0 ? "\n\n" + t("restore.others", result.otherCode) : "")
-                    + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, false) : null);
+                    + "\n\n" + t("restore.newPhone"), null, result.otherCode > 0 ? () -> askAndRestore(files, result.needPassword, result.needCode, false) : null);
         };
         Backups.restoreFromFiles(currentAccount, keys, files, done);
     }
@@ -818,7 +834,7 @@ public class BackupActivity extends UniversalFragment {
                 if (error != null) {
                     message(t("copy.failed"), t("restore.emptyFolder"), null);
                 } else {
-                    AndroidUtilities.runOnUIThread(() -> restore(files), 300);
+                    uncovered(() -> restore(files), 300);
                 }
             });
         } else if (requestCode == OPEN_REQUEST && resultCode == Activity.RESULT_OK && data != null) {
@@ -831,7 +847,7 @@ public class BackupActivity extends UniversalFragment {
                 files.add(Backups.opener(uri));
             }
             if (!files.isEmpty()) {
-                AndroidUtilities.runOnUIThread(() -> restore(files), 300);
+                uncovered(() -> restore(files), 300);
             }
         } else if (requestCode == SAVE_REQUEST && toSave != null) {
             Backups.Copy copy = toSave;
@@ -902,20 +918,27 @@ public class BackupActivity extends UniversalFragment {
         }
     }
 
+    /** After the lock screen, not over it, and never with the spare passcode. */
+    private void uncovered(Runnable action, long delay) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (getParentActivity() == null || isFinished || Duress.isActive()) {
+                return;
+            }
+            if (Duress.covered()) {
+                uncovered(action, 250);
+                return;
+            }
+            action.run();
+        }, delay);
+    }
+
     private void message(String title, String text, Runnable next) {
         message(title, text, next, null);
     }
 
     private void message(String title, String text, Runnable next, Runnable otherCode) {
         // later, because another dialog may be closing right now
-        AndroidUtilities.runOnUIThread(() -> {
-            if (getParentActivity() == null || isFinished || Duress.isActive()) {
-                return;
-            }
-            if (Duress.covered()) {
-                message(title, text, next, otherCode); // after the lock screen, not over it
-                return;
-            }
+        uncovered(() -> {
             AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity()).setTitle(title).setMessage(text)
                     .setPositiveButton(t("copy.ok"), (d, w) -> {
                         if (next != null) {

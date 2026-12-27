@@ -16,13 +16,13 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MainTabsActivity;
 
-/** Two reminders: once to turn the backup on, and every month to keep a copy outside the phone. Main thread only. */
+/** Reminders: once to turn the backup on, every month to keep a copy outside the phone, and when the copies fail. Main thread only. */
 final class BackupHints {
 
     private BackupHints() {}
 
     static final int NOTHING = 0, TURN_ON = 1, START_MONTH = 2, SAVE_OUTSIDE = 3;
-    static final long MONTH = 30 * 24 * 3600_000L;
+    static final long DAY = 24 * 3600_000L, MONTH = 30 * DAY;
 
     private static final Runnable inList = () -> show(false), inChat = () -> show(true);
 
@@ -53,6 +53,16 @@ final class BackupHints {
             return START_MONTH; // never yet, or the clock of the phone was wrong
         }
         return now - last >= MONTH ? SAVE_OUTSIDE : NOTHING;
+    }
+
+    /** The copies that are made by themselves have been failing for a day, and nobody has said so for a day. */
+    static boolean failing(boolean backupOn, long since, long now) {
+        return backupOn && since > 0 && (since > now || now - since >= DAY);
+    }
+
+    /** The user says there was a copy: if it does not come back, the backup is still off, and the question has to come again. */
+    static void askAgain(int account) {
+        Groups.prefs().edit().remove("hint_asked_" + user(account)).apply();
     }
 
     static boolean monthly(int account) {
@@ -97,8 +107,22 @@ final class BackupHints {
             return;
         }
         final SharedPreferences prefs = Groups.prefs();
-        final String asked = "hint_asked_" + user(account);
-        switch (due(Backups.secret(account) != null, prefs.getBoolean(asked, false), monthly(account), prefs.getLong("hint_time_" + user(account), 0), System.currentTimeMillis())) {
+        final String asked = "hint_asked_" + user(account), failed = "backup_fail_" + user(account);
+        final boolean on = Backups.secret(account) != null;
+        if (failing(on && Backups.isAuto(account), prefs.getLong(failed, 0), System.currentTimeMillis())) {
+            if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                    .setTitle(t("copy.notMade"))
+                    .setMessage(t("err.copy"))
+                    .setPositiveButton(t("copy.title"), (d, w) -> screen.presentFragment(new BackupActivity()))
+                    .setNegativeButton(t("hint.later"), null)
+                    .create()) != null) {
+                prefs.edit().putLong(failed, System.currentTimeMillis()).apply();
+            }
+            return;
+        }
+        // it was on, but its password is gone together with the keys: Android has lost or damaged them
+        final boolean lost = !on && Backups.isAuto(account);
+        switch (due(on, prefs.getBoolean(asked, false) && !lost, monthly(account), prefs.getLong("hint_time_" + user(account), 0), System.currentTimeMillis())) {
             case TURN_ON:
                 if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
                         .setTitle(t("hint.onTitle"))
@@ -107,6 +131,9 @@ final class BackupHints {
                         .setNegativeButton(t("hint.later"), null)
                         .create()) != null) {
                     prefs.edit().putBoolean(asked, true).apply();
+                    if (lost) {
+                        Backups.setAuto(account, false); // asked once; turning the backup on sets it again
+                    }
                 }
                 break;
             case START_MONTH:

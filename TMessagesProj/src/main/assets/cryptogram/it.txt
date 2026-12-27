@@ -121,6 +121,7 @@ err.noFiles=Nessun file trovato.
 err.account=Questo backup è stato fatto con un altro account Telegram.
 err.damaged=Il file di backup è danneggiato.
 err.notCopy=Il file non è leggibile o non è un backup di Cryptogram.
+err.notAdded=La copia è integra, ma non è stato possibile aggiungere i suoi messaggi. Forse sul telefono c’è poco spazio. Non eliminare la copia: libera spazio e riprova.
 err.settings=Impossibile salvare le impostazioni del backup.
 feed.title=Feed dei canali
 feed.new=Nuovi: {0}

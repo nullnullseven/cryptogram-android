@@ -351,6 +351,9 @@ final class Backup {
 
         /** Finds out which of the secrets fits. */
         private byte[] first(byte[] piece, int length) throws GeneralSecurityException {
+            if (length < PIECE + TAG) {
+                throw new GeneralSecurityException("cut off"); // the smallest copy is one whole piece; the password is not to blame
+            }
             for (Secret secret : keyring.fitting(head)) {
                 byte[] candidate = secret.key(head);
                 try {
@@ -363,8 +366,20 @@ final class Backup {
                 } catch (GeneralSecurityException ignore) {
                     // the next one
                 }
+                if (finished && opens(candidate, piece, length)) {
+                    throw new GeneralSecurityException("cut off"); // the secret is right, but there must have been more pieces
+                }
             }
             throw new WrongCodeException(head.length > MAGIC.length + SALT);
+        }
+
+        private boolean opens(byte[] candidate, byte[] piece, int length) {
+            try {
+                cipher(Cipher.DECRYPT_MODE, candidate, head, 0, false).doFinal(piece, 0, length);
+                return true;
+            } catch (GeneralSecurityException e) {
+                return false;
+            }
         }
 
         @Override

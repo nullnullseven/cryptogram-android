@@ -77,6 +77,7 @@ public final class GroupCrypto {
 
     /** Must make transaction() atomic: a ratchet step and the text it produced are saved together or not at all. */
     public interface Store {
+        /** Null if there is no such value or if it is damaged and can never be read. */
         byte[] get(String key);
         void put(String key, byte[] value);
         void delete(String key);
@@ -594,25 +595,34 @@ public final class GroupCrypto {
             return new Result(Kind.REJECTED, null);
         }
         Result[] result = {new Result(Kind.REJECTED, null)};
-        store.transaction(() -> {
+        Runnable open = () -> {
+            byte type;
+            byte[] body;
             try {
                 byte[] plain = new GroupCipher(senderKeys, new SignalProtocolAddress(name(Arrays.copyOfRange(owner, 8, 40)), 1)).decrypt(data);
                 ByteBuffer in = ByteBuffer.wrap(plain);
-                byte type = in.get();
+                type = in.get();
                 if (type != TEXT && type != FILE || in.getLong() != wire(group) || in.getLong() != from) {
                     return;
                 }
-                byte[] body = bytes(in, in.getShort());
-                store.put((type == FILE ? "file" : "") + path, concat(ByteBuffer.allocate(20).putLong(group).putLong(from).putInt(messageId).array(), body));
-                result[0] = Result.opened(type, body);
+                body = bytes(in, in.getShort());
             } catch (NoSessionException e) {
                 result[0] = new Result(Kind.NO_KEY, null);
+                return;
             } catch (DuplicateMessageException e) {
-                // written before we were given the key
+                return; // written before we were given the key
             } catch (Exception e) {
-                // stays rejected
+                return; // stays rejected
             }
-        });
+            // not inside "try": if the phone has no space, the step of the ratchet must be undone too, or the message is lost forever
+            store.put((type == FILE ? "file" : "") + path, concat(ByteBuffer.allocate(20).putLong(group).putLong(from).putInt(messageId).array(), body));
+            result[0] = Result.opened(type, body);
+        };
+        try {
+            store.transaction(open);
+        } catch (RuntimeException e) {
+            return new Result(Kind.NO_KEY, null); // nothing has changed, it will be tried again
+        }
         return result[0];
     }
 
@@ -1118,14 +1128,34 @@ public final class GroupCrypto {
      * between is then in the texts, while the other order would lose it.
      */
     void exportTo(Backup.Sink sink) throws Exception {
+        List<String> damaged = new ArrayList<>();
         for (String prefix : new String[]{"safe/", "sk/", "g/", "verified/", "text/", "filetext/"}) {
             for (String key : store.keys(prefix)) {
                 if (portable(key)) {
                     byte[] value = store.get(key);
                     if (value != null) {
                         sink.entry(key, value);
+                    } else if (store.keys(key).contains(key) && store.get(key) == null) {
+                        damaged.add(key); // still in the list, so it has not just been deleted
                     }
                 }
+            }
+        }
+        if (!damaged.isEmpty()) {
+            throw new DamagedException(damaged);
+        }
+    }
+
+    /** Some values cannot be read any more. An earlier copy may still have them, so it must not be replaced by a new one. */
+    static final class DamagedException extends Exception {
+        final List<String> keys;
+        DamagedException(List<String> keys) { super("damaged values: " + keys.size()); this.keys = keys; }
+    }
+
+    synchronized void dropDamaged(Collection<String> keys) {
+        for (String key : keys) {
+            if (store.get(key) == null) {
+                store.delete(key);
             }
         }
     }
@@ -1188,6 +1218,11 @@ public final class GroupCrypto {
         store.compact();
     }
 
+    /** What makes a new copy worth writing: a text, a key of the safe, or a key of somebody whose messages have not been opened yet. */
+    static boolean isNews(String key) {
+        return isText(key) || isSafeKey(key) || key.startsWith("g/") && key.contains("/dist/");
+    }
+
     /** Changes with every new or deleted text; the number alone stays the same if one has come and one has gone. */
     static String mark(Collection<String> texts) {
         java.security.MessageDigest digest;
@@ -1206,6 +1241,11 @@ public final class GroupCrypto {
         List<String> texts = new ArrayList<>(store.keys("text/"));
         texts.addAll(store.keys("filetext/"));
         texts.addAll(store.keys("safe/"));
+        for (String key : store.keys("g/")) {
+            if (isNews(key)) {
+                texts.add(key);
+            }
+        }
         return mark(texts);
     }
 

@@ -121,6 +121,7 @@ err.noFiles=Dosya bulunamadı.
 err.account=Bu yedek başka bir Telegram hesabında alınmış.
 err.damaged=Yedek dosyası bozuk.
 err.notCopy=Dosya okunamıyor veya bir Cryptogram yedeği değil.
+err.notAdded=Kopya sağlam, ancak içindeki mesajlar eklenemedi. Telefonda yer az olabilir. Kopya dosyasını silmeyin: yer açıp yeniden deneyin.
 err.settings=Yedekleme ayarları kaydedilemedi.
 feed.title=Kanal akışı
 feed.new=Yeni: {0}

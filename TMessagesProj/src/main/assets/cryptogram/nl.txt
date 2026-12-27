@@ -121,6 +121,7 @@ err.noFiles=Geen bestanden gevonden.
 err.account=Deze back-up is gemaakt in een ander Telegram-account.
 err.damaged=Het back-upbestand is beschadigd.
 err.notCopy=Het bestand is niet leesbaar of is geen back-up van Cryptogram.
+err.notAdded=De kopie is in orde, maar de berichten konden niet worden toegevoegd. Misschien heeft de telefoon te weinig ruimte. Verwijder de kopie niet: maak ruimte vrij en probeer het opnieuw.
 err.settings=De instellingen van de back-up konden niet worden opgeslagen.
 feed.title=Kanalenoverzicht
 feed.new=Nieuw: {0}

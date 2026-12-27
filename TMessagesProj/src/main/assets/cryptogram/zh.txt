@@ -121,6 +121,7 @@ err.noFiles=未找到文件。
 err.account=此备份是在另一个 Telegram 账号中创建的。
 err.damaged=备份文件已损坏。
 err.notCopy=文件无法读取，或者不是 Cryptogram 备份。
+err.notAdded=副本完好，但未能添加其中的消息。手机空间可能不足。请不要删除副本文件：腾出空间后再试一次。
 err.settings=无法保存备份设置。
 feed.title=频道动态流
 feed.new=新帖子：{0}

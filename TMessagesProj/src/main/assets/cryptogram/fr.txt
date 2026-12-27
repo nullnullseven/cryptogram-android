@@ -121,6 +121,7 @@ err.noFiles=Aucun fichier trouvé.
 err.account=Cette sauvegarde a été faite avec un autre compte Telegram.
 err.damaged=Le fichier de sauvegarde est endommagé.
 err.notCopy=Le fichier est illisible ou n’est pas une sauvegarde Cryptogram.
+err.notAdded=La copie est intacte, mais ses messages n’ont pas pu être ajoutés. Le téléphone manque peut-être d’espace. Ne supprimez pas la copie : libérez de l’espace et réessayez.
 err.settings=Impossible d’enregistrer les réglages de la sauvegarde.
 feed.title=Fil des canaux
 feed.new=Nouveaux : {0}

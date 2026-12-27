@@ -121,6 +121,7 @@ err.noFiles=Nie znaleziono plików.
 err.account=Ta kopia powstała na innym koncie Telegrama.
 err.damaged=Plik kopii jest uszkodzony.
 err.notCopy=Nie można odczytać pliku albo nie jest to kopia Cryptogram.
+err.notAdded=Kopia jest sprawna, ale nie udało się dodać z niej wiadomości. Być może na telefonie jest mało miejsca. Nie usuwaj pliku kopii: zwolnij miejsce i spróbuj ponownie.
 err.settings=Nie udało się zapisać ustawień kopii.
 feed.title=Wpisy z kanałów
 feed.new=Nowe: {0}

@@ -30,6 +30,8 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKey master;
+    /** the same key as it lies in the database */
+    private byte[] wrapped;
 
     static CryptoDb open(Context context, long userId) throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
@@ -77,7 +79,7 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
 
     private CryptoDb(Context context, String name, SecretKey wrap) throws Exception {
         super(context, name, null, 1);
-        byte[] wrapped = raw("master");
+        wrapped = raw("master");
         byte[] key;
         if (wrapped == null) {
             key = new byte[32];
@@ -89,6 +91,7 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
             byte[] value = Arrays.copyOf(iv, 12 + sealed.length);
             System.arraycopy(sealed, 0, value, 12, sealed.length);
             write("master", value);
+            wrapped = value;
         } else {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, wrap, new GCMParameterSpec(128, wrapped, 0, 12));
@@ -100,6 +103,10 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
     @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY, v BLOB NOT NULL) WITHOUT ROWID");
+        if (wrapped != null) {
+            // Android has deleted a damaged file while the app is running: without its key everything written from now on would be lost at the next start
+            db.execSQL("REPLACE INTO kv VALUES (?, ?)", new Object[]{"master", wrapped});
+        }
     }
 
     @Override
@@ -127,6 +134,10 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
             // the name is authenticated too: values cannot be swapped inside the file
             cipher.updateAAD(key.getBytes(StandardCharsets.UTF_8));
             return cipher.doFinal(value, 12, value.length - 12);
+        } catch (javax.crypto.AEADBadTagException e) {
+            // this one value is damaged and will never be read; it must not stop everything else, above all the backup
+            org.telegram.messenger.FileLog.e(e);
+            return null;
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

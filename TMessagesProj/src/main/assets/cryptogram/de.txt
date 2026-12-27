@@ -121,6 +121,7 @@ err.noFiles=Keine Dateien gefunden.
 err.account=Dieses Backup wurde in einem anderen Telegram-Konto erstellt.
 err.damaged=Die Backup-Datei ist beschädigt.
 err.notCopy=Die Datei ist nicht lesbar oder kein Cryptogram-Backup.
+err.notAdded=Die Kopie ist in Ordnung, aber ihre Nachrichten konnten nicht hinzugefügt werden. Vielleicht ist auf dem Telefon zu wenig Platz. Löschen Sie die Kopie nicht: Schaffen Sie Platz und versuchen Sie es erneut.
 err.settings=Die Backup-Einstellungen konnten nicht gespeichert werden.
 feed.title=Kanal-Feed
 feed.new=Neu: {0}
