@@ -47,7 +47,7 @@ import java.util.Map;
 public class BackupActivity extends UniversalFragment {
 
     static final int ENABLE = 1, TO_FILE = 4;
-    private static final int NOW = 2, AUTO = 3, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, MONTHLY = 13, GROUP = 1000;
+    private static final int NOW = 2, AUTO = 3, SHOW_CODE = 5, RESTORE = 6, DELETE_ALL = 7, WIPE = 8, TELEGRAM_CACHE = 9, CHANGE = 11, CHECK = 12, MONTHLY = 13, PHONES = 14, GROUP = 1000;
     private static final int SAVE_REQUEST = 7301, OPEN_REQUEST = 7302, FOLDER_REQUEST = 7303;
 
     private Backups.Sizes sizes;
@@ -151,6 +151,9 @@ public class BackupActivity extends UniversalFragment {
         }
         items.add(UItem.asShadow(t("copy.note")));
 
+        items.add(UItem.asButton(PHONES, t("phones.title")));
+        items.add(UItem.asShadow(null));
+
         items.add(UItem.asHeader(t("copy.restoreHeader")));
         items.add(UItem.asButton(RESTORE, t("copy.restore")));
         items.add(UItem.asShadow(t("copy.restoreNote")));
@@ -210,6 +213,9 @@ public class BackupActivity extends UniversalFragment {
                 break;
             case CHECK:
                 confirmSecret(t("copy.checkTitle"), t("copy.checkText"), () -> message(t("copy.right"), t("copy.rightText"), null));
+                break;
+            case PHONES:
+                presentFragment(new Phones());
                 break;
             case RESTORE:
                 restore();

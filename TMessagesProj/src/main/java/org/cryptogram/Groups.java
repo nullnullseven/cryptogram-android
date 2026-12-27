@@ -44,7 +44,7 @@ public final class Groups {
 
     public static final int MAX_MEMBERS = 200;
 
-    private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMS][0-9A-Za-z]{12,}");
+    private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMSALEXP][0-9A-Za-z]{12,}");
 
     private static final ConcurrentHashMap<Long, GroupCrypto> cryptos = new ConcurrentHashMap<>();
     private static final DispatchQueue queue = new DispatchQueue("cryptogram");
@@ -103,7 +103,7 @@ public final class Groups {
 
     private static long storeFailed;
 
-    private static long now(int account) {
+    static long now(int account) {
         return ConnectionsManager.getInstance(account).getCurrentTime();
     }
 
@@ -370,7 +370,13 @@ public final class Groups {
             String name = senderName(account, message);
             GroupCrypto crypto = crypto(account);
             String id = digest(text);
-            if (crypto != null && crypto.flag("blocked/" + id)) {
+            if (type == 'P') {
+                return "📱 " + t("msg.pairing");
+            } else if (crypto != null && crypto.flag("linked/" + id)) {
+                return "📱 " + t("msg.linked", name);
+            } else if (crypto != null && crypto.flag("dropped/" + id)) {
+                return "📱 " + t("msg.dropped", name);
+            } else if (crypto != null && crypto.flag("blocked/" + id)) {
                 return "⛔ " + t("msg.blocked", name);
             } else if (crypto != null && crypto.flag("changed/" + id)) {
                 return "⚠️ " + t("msg.newKey", name);
@@ -439,7 +445,7 @@ public final class Groups {
         String text = message.message;
         char type = text.charAt(GroupCrypto.PREFIX.length());
         long from = senderOf(account, message);
-        boolean forwarded = message.fwd_from != null || type != 'S' && isSafe(account, dialogId);
+        boolean forwarded = message.fwd_from != null || type != 'S' && type != 'X' && isSafe(account, dialogId);
         String key = account + "/" + dialogId + "/" + from + "/" + message.id + "/" + forwarded + "/" + text;
         synchronized (shown) {
             Opened known = shown.get(key);
@@ -450,6 +456,16 @@ public final class Groups {
         GroupCrypto crypto = crypto(account);
         if (crypto == null) {
             return new Opened("🔒 " + t("msg.noStore"), null, false);
+        }
+        if (type == 'P') {
+            Opened step = new Opened("", null, false);
+            synchronized (shown) {
+                shown.put(key, step);
+            }
+            if (message.fwd_from == null && isSafe(account, dialogId)) {
+                queue.postRunnable(() -> Phones.onMessage(account, text));
+            }
+            return step;
         }
         GroupCrypto.Result result = crypto.receive(dialogId, from, message.id, forwarded, text, now(account));
         String answer = null;
@@ -466,13 +482,20 @@ public final class Groups {
                 }
                 break;
             case HELLO:
-                if (type == 'K' && DialogObject.isUserDialog(dialogId)) {
+                if (type == 'A' || (type == 'K' || type == 'L') && DialogObject.isUserDialog(dialogId)) {
                     crypto.setFlag("first/" + digest(text), true);
                 }
                 break;
             case HELLO_CHANGED:
-                crypto.setFlag("changed/" + digest(text), true);
+                crypto.setFlag((type == 'X' ? "dropped/" : "changed/") + digest(text), true);
                 AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
+                break;
+            case HELLO_LINKED:
+                crypto.setFlag("linked/" + digest(text), true);
+                AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
+                break;
+            case DROPPED:
+                crypto.setFlag("dropped/" + digest(text), true);
                 break;
             case HELLO_BLOCKED:
                 crypto.setFlag("blocked/" + digest(text), true);
@@ -498,11 +521,14 @@ public final class Groups {
         if (ok) {
             Backups.touch(account);
         }
-        if (type == 'K') {
+        if (type == 'K' || type == 'L') {
             AndroidUtilities.runOnUIThread(() -> retryWaiting(account, dialogId));
         }
-        if ((type == 'H' || type == 'K') && !forwarded && (from == dialogId || dialogId < 0)) {
+        if ("HKAL".indexOf(type) >= 0 && !forwarded && (from == dialogId || dialogId < 0 || result.kind == GroupCrypto.Kind.HELLO_LINKED)) {
             handOut(account, dialogId);
+        }
+        if (result.kind == GroupCrypto.Kind.REJECTED && type != 'M' && !crypto.drops(dialogId).isEmpty()) {
+            Phones.work(account);
         }
         return opened;
     }
@@ -518,12 +544,12 @@ public final class Groups {
         if (GroupCrypto.isMessage(message.message)) {
             return 0;
         }
-        if (type == 'H') {
+        if (type == 'H' || type == 'P') {
             return 1;
         }
         GroupCrypto crypto = crypto(account);
         String id = digest(message.message);
-        return crypto != null && (crypto.flag("first/" + id) || crypto.flag("changed/" + id) || crypto.flag("blocked/" + id)) ? 1 : 2;
+        return crypto != null && (crypto.flag("first/" + id) || crypto.flag("linked/" + id) || crypto.flag("dropped/" + id) || crypto.flag("changed/" + id) || crypto.flag("blocked/" + id)) ? 1 : 2;
     }
 
     public static String cleanPush(String text) {
@@ -592,7 +618,8 @@ public final class Groups {
             }
             ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
             int oldest = beforeId == 0 ? Integer.MAX_VALUE : beforeId;
-            for (TLRPC.Message message : messages) {
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                TLRPC.Message message = messages.get(i);
                 oldest = Math.min(oldest, message.id);
                 if (isOurs(message) && !GroupCrypto.isMessage(message.message)) {
                     process(account, dialogId, message);
@@ -694,6 +721,7 @@ public final class Groups {
         if (UserConfig.getInstance(account).getClientUserId() == 0 || touched(account).isEmpty()) {
             return;
         }
+        Phones.work(account);
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
             if (crypto != null) {
@@ -842,7 +870,7 @@ public final class Groups {
         AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_LONG).show());
     }
 
-    private interface Callback {
+    interface Callback {
         void done(String error);
     }
 
@@ -1070,7 +1098,7 @@ public final class Groups {
         });
     }
 
-    private static void sendService(int account, long dialogId, String text, Callback callback) {
+    static void sendService(int account, long dialogId, String text, Callback callback) {
         TLRPC.TL_messages_sendMessage req = new TLRPC.TL_messages_sendMessage();
         req.peer = MessagesController.getInstance(account).getInputPeer(dialogId);
         req.message = text;
@@ -1321,16 +1349,23 @@ public final class Groups {
                 .setMessage((personal ? t("lock.personalText") + "\n\n"
                         : t("lock.groupText") + "\n\n⚠️ " + t("lock.limit", MAX_MEMBERS) + "\n\n")
                         + t("lock.onText"))
-                .setPositiveButton(t("lock.on"), (d, w) -> connect(account, dialogId, problem -> {
-                    if (problem != null) {
-                        toast(problem);
-                        return;
+                .setPositiveButton(t("lock.on"), (d, w) -> {
+                    Runnable go = () -> connect(account, dialogId, problem -> {
+                        if (problem != null) {
+                            toast(problem);
+                            return;
+                        }
+                        setLocked(account, dialogId, true);
+                        Reveal.prepare(dialogId);
+                        reopen(chat);
+                        BackupHints.onLocked();
+                    });
+                    if (Phones.mustChoose(crypto, dialogId)) {
+                        Phones.choose(chat, account, go, () -> {});
+                    } else {
+                        go.run();
                     }
-                    setLocked(account, dialogId, true);
-                    Reveal.prepare(dialogId);
-                    reopen(chat);
-                    BackupHints.onLocked();
-                }))
+                })
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
                 .create());
     }
@@ -1356,7 +1391,7 @@ public final class Groups {
     private static final Map<String, Object> lastAttempt = new HashMap<>();
     private static final Set<String> askedConnect = new HashSet<>();
 
-    private static void connect(int account, long dialogId, Callback callback) {
+    static void connect(int account, long dialogId, Callback callback) {
         String key = UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
         if (connecting.containsKey(key)) {
             callback.done(t("lock.busy"));
@@ -1398,6 +1433,10 @@ public final class Groups {
                 }
                 crypto.setFlag("unsent/" + dialogId, false);
                 askedConnect.remove(key);
+                paintLock(account, dialogId);
+                if (!crypto.isMain()) {
+                    searchHandout(account, dialogId, UserConfig.getInstance(account).getClientUserId(), 0, 3);
+                }
                 callback.done(null);
             });
         });
@@ -1409,24 +1448,33 @@ public final class Groups {
                 || !isLocked(account, dialogId) || !available(account, dialogId)) {
             return false;
         }
+        Runnable go = () -> connect(account, dialogId, problem -> {
+            paintLock(account, dialogId);
+            if (problem != null) {
+                if (!sending) {
+                    toast(problem);
+                }
+                cancelled.done(problem);
+                return;
+            }
+            toast(t("chat.lockOn"));
+            done.run();
+        });
+        if (!crypto.isMain() && (!crypto.replaced(dialogId) || crypto.chatsToJoin().contains(dialogId))) {
+            go.run();
+            return true;
+        }
         boolean[] chosen = new boolean[1];
         return screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
                 .setTitle(t("lock.phoneTitle"))
                 .setMessage(t(crypto.replaced(dialogId) ? "lock.replaced" : "lock.newHere") + "\n\n" + t("lock.phoneText"))
                 .setPositiveButton(t(sending ? "lock.connectSend" : "lock.connect"), (d, w) -> {
                     chosen[0] = true;
-                    connect(account, dialogId, problem -> {
-                        paintLock(account, dialogId);
-                        if (problem != null) {
-                            if (!sending) {
-                                toast(problem);
-                            }
-                            cancelled.done(problem);
-                            return;
-                        }
-                        toast(t("chat.lockOn"));
-                        done.run();
-                    });
+                    if (Phones.mustChoose(crypto, dialogId)) {
+                        Phones.choose(screen, account, go, () -> cancelled.done(null));
+                    } else {
+                        go.run();
+                    }
                 })
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
                 .setNeutralButton(sending ? null : t("lock.openLock"), (d, w) -> {
@@ -1532,7 +1580,7 @@ public final class Groups {
             for (int i = 0; i < items.length; i++) {
                 GroupCrypto.Member m = members.get(i);
                 items[i] = (m.blocked ? "⛔ " : m.verified ? "✅ " : "") + name(account, m.userId)
-                        + (m.blocked ? " — " + t("lock.keyChanged") : m.relayedBy != 0 ? " — " + t("lock.keyRelayed", name(account, m.relayedBy)) : "");
+                        + (m.phones > 1 ? " 📱" + m.phones : "") + (m.blocked ? " — " + t("lock.keyChanged") : m.relayedBy != 0 ? " — " + t("lock.keyRelayed", name(account, m.relayedBy)) : "");
             }
             AlertDialog.Builder builder = new AlertDialog.Builder(chat.getParentActivity())
                     .setTitle(t("lock.joined", members.size() + 1, ids.size()))
@@ -1548,12 +1596,16 @@ public final class Groups {
     public static void onChatOpened(ChatActivity chat) {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
+        Phones.show();
         if (!Duress.isActive() && !isSafe(account, dialogId) && isLocked(account, dialogId)) {
             AndroidUtilities.runOnUIThread(() -> tellChanged(account, dialogId), 1000);
         }
     }
 
     private static void tellChanged(int account, long dialogId) {
+        if (isSafe(account, dialogId)) {
+            return;
+        }
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
             boolean away = crypto != null && !connected(crypto, dialogId);
@@ -1571,6 +1623,14 @@ public final class Groups {
             if (changed.isEmpty()) {
                 return;
             }
+            boolean phone = true;
+            for (String notice : changed.values()) {
+                phone &= GroupCrypto.isNewPhone(notice);
+            }
+            if (!phone) {
+                changed.values().removeIf(GroupCrypto::isNewPhone);
+            }
+            String title = t(phone ? "key.phoneTitle" : "key.newTitle"), words = phone ? "key.phoneText" : "key.newText";
             List<Long> users = new ArrayList<>(changed.keySet());
             AndroidUtilities.runOnUIThread(() -> {
                 org.telegram.ui.ActionBar.BaseFragment screen = BackupHints.screen(true);
@@ -1582,8 +1642,8 @@ public final class Groups {
                     names.append(i == 0 ? "" : ", ").append(name(account, users.get(i)));
                 }
                 screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
-                        .setTitle(t("key.newTitle"))
-                        .setMessage(t("key.newText", names + (users.size() > 5 ? "…" : "")))
+                        .setTitle(title)
+                        .setMessage(t(words, names + (users.size() > 5 ? "…" : "")))
                         .setPositiveButton(org.telegram.messenger.LocaleController.getString(R.string.OK), (d, w) -> queue.postRunnable(() -> {
                             crypto.seenChanged(dialogId, changed);
                             handOut(account, dialogId);
@@ -1600,6 +1660,14 @@ public final class Groups {
         return user == null ? t("msg.memberId", userId) : UserObject.getUserName(user);
     }
 
+    static String pretty(String code) {
+        StringBuilder pretty = new StringBuilder();
+        for (int i = 0; i < code.length(); i += 5) {
+            pretty.append(code, i, Math.min(code.length(), i + 5)).append(i % 20 == 15 ? "\n" : "  ");
+        }
+        return pretty.toString().trim();
+    }
+
     private static void showCode(ChatActivity chat, GroupCrypto.Member member) {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
@@ -1608,14 +1676,10 @@ public final class Groups {
         if (code == null || chat.getParentActivity() == null) {
             return;
         }
-        StringBuilder pretty = new StringBuilder();
-        for (int i = 0; i < code.length(); i += 5) {
-            pretty.append(code, i, Math.min(code.length(), i + 5)).append(i % 20 == 15 ? "\n" : "  ");
-        }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                 .setTitle(name(account, member.userId))
                 .setMessage((member.blocked ? t("lock.changedText") + "\n\n" : "")
-                        + pretty.toString().trim()
+                        + pretty(code)
                         + "\n\n" + t("lock.compareText"))
                 .setPositiveButton(t("lock.match"), (d, w) -> {
                     crypto.verify(dialogId, member.userId, code);

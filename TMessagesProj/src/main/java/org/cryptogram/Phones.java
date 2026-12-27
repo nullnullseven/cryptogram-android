@@ -1,0 +1,485 @@
+package org.cryptogram;
+
+import static org.cryptogram.Lang.t;
+
+import android.content.Context;
+import android.view.View;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalFragment;
+import org.telegram.ui.LaunchActivity;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public class Phones extends UniversalFragment {
+
+    private static final int ADD = 1, MAIN = 2, LINKED = 100;
+
+    private static final Map<Long, String> asks = new HashMap<>(), offers = new HashMap<>();
+    private static final Set<String> answered = new HashSet<>();
+    private static final Set<Long> done = new HashSet<>(), working = new HashSet<>();
+    private static boolean planned;
+
+    private final List<String> names = new ArrayList<>();
+
+    @Override
+    public boolean onFragmentCreate() {
+        return !Duress.isActive() && Groups.crypto(currentAccount) != null && super.onFragmentCreate();
+    }
+
+    @Override
+    public View createView(Context context) {
+        View view = super.createView(context);
+        listView.setSections();
+        return view;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        look(currentAccount);
+        update();
+    }
+
+    @Override
+    protected CharSequence getTitle() {
+        return t("phones.title");
+    }
+
+    private void update() {
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        GroupCrypto crypto = Groups.crypto(currentAccount);
+        if (crypto == null) {
+            return;
+        }
+        boolean main = crypto.isMain();
+        names.clear();
+        items.add(UItem.asButton(0, t("phones.this"), t(main ? "phones.main" : "phones.second")));
+        for (Map.Entry<String, Long> phone : crypto.linkedPhones().entrySet()) {
+            items.add(UItem.asButton(LINKED + names.size(), t("phones.linked"), LocaleController.formatDateAudio(phone.getValue(), true)));
+            names.add(phone.getKey());
+        }
+        if (main) {
+            if (names.isEmpty()) {
+                items.add(UItem.asButton(ADD, t("phones.add")).accent());
+            }
+            items.add(UItem.asShadow(t("phones.addNote")));
+        } else {
+            items.add(UItem.asButton(MAIN, t("phones.makeMain")).red());
+            items.add(UItem.asShadow(t("phones.secondNote")));
+        }
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        GroupCrypto crypto = Groups.crypto(currentAccount);
+        if (getParentActivity() == null || crypto == null) {
+            return;
+        }
+        if (item.id == ADD) {
+            start(this, currentAccount);
+        } else if (item.id == MAIN) {
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(t("phones.makeMain"))
+                    .setMessage(t("phones.secondNote"))
+                    .setPositiveButton(t("phones.makeMain"), (d, w) -> {
+                        crypto.becomeMain();
+                        wantLocked(currentAccount, crypto);
+                        update();
+                        work(currentAccount);
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .create());
+        } else if (item.id >= LINKED && item.id - LINKED < names.size()) {
+            String name = names.get(item.id - LINKED);
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(t("phones.offTitle"))
+                    .setMessage(t("phones.offText"))
+                    .setPositiveButton(t("phones.off"), (d, w) -> {
+                        String drop = crypto.drop(name, Groups.now(currentAccount));
+                        update();
+                        if (drop != null) {
+                            Groups.sendService(currentAccount, me(currentAccount), drop, error -> {});
+                            work(currentAccount);
+                        }
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .create());
+        }
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
+    private static long me(int account) {
+        return UserConfig.getInstance(account).getClientUserId();
+    }
+
+    static boolean mustChoose(GroupCrypto crypto, long dialogId) {
+        return crypto.isMain() && !crypto.isJoined(dialogId)
+                && (crypto.replaced(dialogId) || !crypto.flag("alone") && (crypto.otherSeen(dialogId) || !crypto.joinedAnywhere()));
+    }
+
+    static void choose(BaseFragment screen, int account, Runnable onlyThis, Runnable cancelled) {
+        AndroidUtilities.runOnUIThread(() -> {
+            boolean[] chosen = new boolean[1];
+            GroupCrypto crypto = Groups.crypto(account);
+            if (crypto == null || screen.getParentActivity() == null || Duress.covered() || screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                    .setTitle(t("phones.choiceTitle"))
+                    .setMessage(t("phones.choiceText"))
+                    .setPositiveButton(t("phones.add"), (d, w) -> AndroidUtilities.runOnUIThread(() -> start(screen, account), 250))
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .setNeutralButton(t("phones.onlyThis"), (d, w) -> {
+                        chosen[0] = true;
+                        crypto.setFlag("alone", true);
+                        onlyThis.run();
+                    })
+                    .create(), d -> {
+                        if (!chosen[0]) {
+                            cancelled.run();
+                        }
+                    }) == null) {
+                cancelled.run();
+            }
+        }, 250);
+    }
+
+    static void start(BaseFragment screen, int account) {
+        GroupCrypto crypto = Groups.crypto(account);
+        if (crypto == null || !crypto.isMain() || Duress.isActive()) {
+            return;
+        }
+        offers.remove(me(account));
+        Groups.sendService(account, me(account), crypto.askLink(Groups.now(account)), error -> {
+            if (error != null) {
+                Groups.toast(error);
+            } else {
+                message(screen, t("phones.waitTitle"), t("phones.waitText"));
+            }
+        });
+    }
+
+    private static void message(BaseFragment screen, String title, String text) {
+        if (screen == null || screen.getParentActivity() == null || Duress.covered()) {
+            return;
+        }
+        screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                .setTitle(title)
+                .setMessage(text)
+                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                .create());
+    }
+
+    static void onMessage(int account, String text) {
+        GroupCrypto crypto = Groups.crypto(account);
+        if (crypto == null) {
+            return;
+        }
+        long now = Groups.now(account);
+        int step = GroupCrypto.linkStep(text);
+        if (step == 1 && crypto.isAsk(text, now)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!answered.contains(text)) {
+                    asks.put(me(account), text);
+                    show();
+                }
+            });
+        } else if (step == 2 && crypto.offerCode(text) != null) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!answered.contains(text)) {
+                    offers.put(me(account), text);
+                    show();
+                }
+            });
+        } else if (step == 3) {
+            finished(account, crypto, crypto.finishLink(text));
+        }
+    }
+
+    static void show() {
+        if (planned || asks.isEmpty() && offers.isEmpty() && done.isEmpty()) {
+            return;
+        }
+        planned = true;
+        AndroidUtilities.runOnUIThread(() -> {
+            planned = false;
+            if (ApplicationLoader.mainInterfacePaused) {
+                return;
+            }
+            BaseFragment screen = Duress.covered() ? null : LaunchActivity.getSafeLastFragment();
+            if (screen != null && screen.getParentActivity() != null && (screen.getVisibleDialog() == null || !asks.containsKey(me(screen.getCurrentAccount())))) {
+                show(screen, screen.getCurrentAccount());
+            }
+            show();
+        }, 1500);
+    }
+
+    private static void show(BaseFragment screen, int account) {
+        GroupCrypto crypto = Groups.crypto(account);
+        long me = me(account);
+        if (crypto == null) {
+            return;
+        }
+        if (done.contains(me)) {
+            if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                    .setTitle(t("phones.doneTitle"))
+                    .setMessage(t("phones.doneText"))
+                    .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                    .setNeutralButton(t("copy.title"), (d, w) -> screen.presentFragment(new BackupActivity()))
+                    .create()) != null) {
+                done.remove(me);
+            }
+            return;
+        }
+        String offer = offers.get(me), ask = asks.get(me);
+        if (offer != null) {
+            String code = crypto.offerCode(offer);
+            if (code == null) {
+                offers.remove(me);
+            } else if (showCode(screen, code, () -> finished(account, crypto, crypto.acceptOffer(offer)))) {
+                offers.remove(me);
+                answered.add(offer);
+            }
+            return;
+        }
+        if (ask == null) {
+            return;
+        }
+        long now = Groups.now(account);
+        if (!crypto.isAsk(ask, now)) {
+            asks.remove(me);
+            return;
+        }
+        if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                .setTitle(t("phones.askTitle"))
+                .setMessage(t("phones.askText"))
+                .setPositiveButton(t("phones.compare"), (d, w) -> AndroidUtilities.runOnUIThread(() -> compare(screen, account, crypto, ask), 250))
+                .setNegativeButton(t("phones.notMe"), (d, w) -> {
+                    clean(account);
+                    AndroidUtilities.runOnUIThread(() -> message(screen, t("phones.notMe"), t("phones.notMeText")), 250);
+                })
+                .create()) != null) {
+            asks.remove(me);
+            answered.add(ask);
+        }
+    }
+
+    private static void compare(BaseFragment screen, int account, GroupCrypto crypto, String ask) {
+        long now = Groups.now(account);
+        if (!crypto.hasRoomFor(ask, now)) {
+            message(screen, t("phones.title"), t("phones.full"));
+            return;
+        }
+        String offer = crypto.offer(ask, now), code = crypto.askCode(ask, now);
+        if (offer == null || code == null || screen.getParentActivity() == null) {
+            return;
+        }
+        Groups.sendService(account, me(account), offer, error -> {
+            if (error != null) {
+                Groups.toast(error);
+                return;
+            }
+            showCode(screen, code, () -> {
+                List<Long> chats = Groups.lockedChats(account);
+                chats.remove(me(account));
+                String answer;
+                try {
+                    answer = crypto.approve(ask, chats, Groups.now(account));
+                } catch (Throwable e) {
+                    org.telegram.messenger.FileLog.e(e);
+                    answer = null;
+                }
+                if (answer == null) {
+                    Groups.toast(t("key.prepare"));
+                    return;
+                }
+                Groups.sendService(account, me(account), answer, problem -> Groups.toast(problem == null ? t("phones.doneTitle") : problem));
+            });
+        });
+    }
+
+    private static boolean showCode(BaseFragment screen, String code, Runnable same) {
+        if (screen.getParentActivity() == null || Duress.covered()) {
+            return false;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(screen.getParentActivity())
+                .setTitle(t("phones.codeTitle"))
+                .setMessage(Groups.pretty(code) + "\n\n" + t("phones.codeText"))
+                .setPositiveButton(t("lock.match"), (d, w) -> same.run())
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create();
+        if (screen.showDialog(dialog) == null) {
+            return false;
+        }
+        dialog.setCanceledOnTouchOutside(false);
+        return true;
+    }
+
+    private static void finished(int account, GroupCrypto crypto, List<Long> chats) {
+        if (chats == null) {
+            return;
+        }
+        Groups.forgetShown();
+        for (long dialogId : chats) {
+            if (dialogId != 0 && dialogId != me(account)) {
+                Groups.restoreLock(account, dialogId);
+            }
+        }
+        wantLocked(account, crypto);
+        AndroidUtilities.runOnUIThread(() -> {
+            done.add(me(account));
+            show();
+            clean(account);
+            work(account);
+        });
+    }
+
+    private static void wantLocked(int account, GroupCrypto crypto) {
+        for (long dialogId : Groups.lockedChats(account)) {
+            if (dialogId != me(account)) {
+                crypto.want(dialogId, true);
+            }
+        }
+    }
+
+    private static void history(int account, java.util.function.Consumer<List<TLRPC.Message>> consumer) {
+        TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+        req.peer = MessagesController.getInstance(account).getInputPeer(me(account));
+        req.limit = 50;
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            if (response instanceof TLRPC.messages_Messages) {
+                consumer.accept(((TLRPC.messages_Messages) response).messages);
+            }
+        });
+    }
+
+    static void look(int account) {
+        history(account, messages -> {
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                TLRPC.Message message = messages.get(i);
+                if (Groups.isOurs(message) && message.fwd_from == null) {
+                    if (GroupCrypto.linkStep(message.message) != 0) {
+                        onMessage(account, message.message);
+                    } else if (!GroupCrypto.isMessage(message.message)) {
+                        Groups.show(account, message);
+                    }
+                }
+            }
+        });
+    }
+
+    private static void clean(int account) {
+        history(account, messages -> {
+            ArrayList<Integer> ids = new ArrayList<>();
+            for (TLRPC.Message message : messages) {
+                if (Groups.isOurs(message) && GroupCrypto.linkStep(message.message) != 0) {
+                    ids.add(message.id);
+                }
+            }
+            if (!ids.isEmpty()) {
+                AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account).deleteMessages(ids, null, null, me(account), 0, true, 0));
+            }
+        });
+    }
+
+    static void work(int account) {
+        GroupCrypto crypto = Groups.crypto(account);
+        long me = me(account);
+        if (crypto == null) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!working.add(me)) {
+                return;
+            }
+            Set<Long> chats = new LinkedHashSet<>(crypto.chatsToDrop());
+            chats.addAll(crypto.chatsToJoin());
+            next(account, crypto, new ArrayList<>(chats), () -> working.remove(me));
+        });
+    }
+
+    private static void next(int account, GroupCrypto crypto, List<Long> chats, Runnable end) {
+        if (chats.isEmpty()) {
+            end.run();
+            return;
+        }
+        long dialogId = chats.remove(0);
+        Runnable go = () -> AndroidUtilities.runOnUIThread(() -> next(account, crypto, chats, end), 1500);
+        loaded(account, dialogId, () -> {
+            if (dialogId == me(account) || !Groups.available(account, dialogId)) {
+                next(account, crypto, chats, end);
+                return;
+            }
+            sendDrops(account, crypto, dialogId, crypto.drops(dialogId), error -> {
+                if (error != null || !crypto.chatsToJoin().contains(dialogId)) {
+                    go.run();
+                } else if (!Groups.isLocked(account, dialogId)) {
+                    crypto.want(dialogId, false);
+                    go.run();
+                } else {
+                    Groups.connect(account, dialogId, problem -> go.run());
+                }
+            });
+        });
+    }
+
+    private static void sendDrops(int account, GroupCrypto crypto, long dialogId, List<GroupCrypto.Outgoing> drops, Groups.Callback callback) {
+        if (drops.isEmpty()) {
+            callback.done(null);
+            return;
+        }
+        GroupCrypto.Outgoing drop = drops.remove(0);
+        Groups.sendService(account, dialogId, drop.text, error -> {
+            if (error != null) {
+                callback.done(error);
+                return;
+            }
+            crypto.delivered(dialogId, drop);
+            sendDrops(account, crypto, dialogId, drops, callback);
+        });
+    }
+
+    private static void loaded(int account, long dialogId, Runnable then) {
+        MessagesController controller = MessagesController.getInstance(account);
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            TLRPC.Chat chat = dialogId > 0 || controller.getChat(-dialogId) != null ? null : storage.getChat(-dialogId);
+            TLRPC.User user = dialogId < 0 || controller.getUser(dialogId) != null ? null : storage.getUser(dialogId);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (chat != null) {
+                    controller.putChat(chat, true);
+                }
+                if (user != null) {
+                    controller.putUser(user, true);
+                }
+                then.run();
+            });
+        });
+    }
+}

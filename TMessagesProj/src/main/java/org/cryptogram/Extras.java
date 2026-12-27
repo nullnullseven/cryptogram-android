@@ -307,6 +307,7 @@ public final class Extras {
             return;
         }
         BackupHints.onList();
+        Phones.show();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!UserConfig.isValidAccount(a)) {
                 continue;

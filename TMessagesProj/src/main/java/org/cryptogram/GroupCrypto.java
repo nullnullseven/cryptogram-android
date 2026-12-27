@@ -42,7 +42,7 @@ public final class GroupCrypto {
     static final int MAX_CAPTION = 1024;
     static final int MAX_FILE_BYTES = 621;
     private static final byte TEXT = 1, FILE = 2;
-    static final int RECIPIENTS_PER_HANDOUT = 29;
+    static final int RECIPIENTS_PER_HANDOUT = 28;
     static final int BUNDLES_PER_DIRECTORY = 20;
     static final long ROTATE_SENDER_KEY_SEC = 7 * 86400;
     static final long ROTATE_WRAP_KEY_SEC = 30 * 86400;
@@ -50,6 +50,11 @@ public final class GroupCrypto {
 
     private static final int BUNDLE = 8 + 32 + 32 + 4 + 64;
     private static final int WRAPPED = 4 + 81;
+    private static final int CERT = 32 + 4 + 64;
+    private static final int LINKED = 8 + BUNDLE + CERT;
+    private static final int DROP = 32 + 32 + 4 + 64;
+    static final int MAX_LINKED = 2;
+    static final long ASK_SEC = 3600;
 
     public interface Store {
         byte[] get(String key);
@@ -64,6 +69,8 @@ public final class GroupCrypto {
         HELLO,
         HELLO_CHANGED,
         HELLO_BLOCKED,
+        HELLO_LINKED,
+        DROPPED,
         SERVICE,
         TEXT,
         NO_KEY,
@@ -87,12 +94,14 @@ public final class GroupCrypto {
         public long relayedBy;
         public boolean verified;
         public boolean blocked;
+        public int phones;
     }
 
     public static final class Outgoing {
         public final String text;
         private final List<byte[]> recipients;
         private final UUID distribution;
+        private boolean peers, lastDirectory;
         Outgoing(String text, List<byte[]> recipients, UUID distribution) {
             this.text = text; this.recipients = recipients; this.distribution = distribution;
         }
@@ -139,7 +148,7 @@ public final class GroupCrypto {
         if (text == null || text.length() < PREFIX.length() + 40 || !text.startsWith(PREFIX)) {
             return false;
         }
-        return "HKDMS".indexOf(text.charAt(PREFIX.length())) >= 0 && text.indexOf(' ') < 0;
+        return "HKDMSALEXP".indexOf(text.charAt(PREFIX.length())) >= 0 && text.indexOf(' ') < 0;
     }
 
     public static boolean isMessage(String text) {
@@ -180,7 +189,7 @@ public final class GroupCrypto {
                 byte[] wrap = store.get(old + slot);
                 if (wrap != null) {
                     byte[] unsigned = Arrays.copyOfRange(wrap, 32, 32 + BUNDLE - 64);
-                    store.put(now + slot, concat(Arrays.copyOf(wrap, 32), unsigned, identity.getPrivateKey().calculateSignature(signedPart("hello", to, unsigned))));
+                    store.put(now + slot, concat(Arrays.copyOf(wrap, 32), unsigned, signHello(to, unsigned)));
                 }
             }
             store.put(now + "/greet", new byte[]{1});
@@ -207,33 +216,150 @@ public final class GroupCrypto {
             return;
         }
         long user = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-        boolean direct = ByteBuffer.wrap(known).getLong() == 0;
-        if (direct) {
-            ByteBuffer.wrap(known).putLong(MOVED);
+        boolean direct = newest(known) >= 0;
+        List<byte[]> entries = entries(known);
+        for (byte[] entry : entries) {
+            if (ByteBuffer.wrap(entry).getLong() == 0) {
+                ByteBuffer.wrap(entry).putLong(MOVED);
+            }
         }
+        known = concat(entries.toArray(new byte[0][]));
         if (there == null) {
             store.put(target, known);
             return;
         }
-        byte[] bundle = Arrays.copyOfRange(known, 8, known.length), newer = Arrays.copyOfRange(there, 8, there.length);
-        boolean thereDirect = ByteBuffer.wrap(there).getLong() == 0;
-        if (Arrays.equals(identityOf(bundle), identityOf(newer))) {
-            if (created(bundle) > created(newer)) {
-                store.put(target, known);
-            } else if (!thereDirect && direct) {
-                ByteBuffer.wrap(there).putLong(MOVED);
-                store.put(target, there);
+        boolean thereDirect = newest(there) >= 0;
+        if (Arrays.equals(rootOf(known), rootOf(there))) {
+            for (byte[] entry : entries) {
+                byte[] merged = merge(there, entry);
+                if (merged != null) {
+                    there = merged;
+                } else {
+                    List<byte[]> now = entries(there);
+                    int at = find(now, entry);
+                    if (at >= 0 && relayed(now.get(at)) && !relayed(entry)) {
+                        ByteBuffer.wrap(now.get(at)).putLong(MOVED);
+                        there = concat(now.toArray(new byte[0][]));
+                    }
+                }
             }
-        } else if (thereDirect && (!direct || created(newer) > created(bundle))) {
-            store.put("g/" + to + "/notice/" + user, identityOf(newer));
+            store.put(target, there);
+        } else if (user == me) {
+            return;
+        } else if (thereDirect && (!direct || newest(there) > newest(known))) {
+            store.put("g/" + to + "/notice/" + user, rootOf(there));
             store.put("g/" + to + "/newcomer", new byte[]{1});
         } else {
             store.put(target, known);
-            String seen = "/seen/" + user + "/" + name(identityOf(newer));
-            if (store.get(path.substring(0, path.indexOf("/dev/")) + seen) == null) {
-                store.delete("g/" + to + seen);
+            for (byte[] entry : entries(there)) {
+                String seen = "/seen/" + user + "/" + name(entryKey(entry));
+                if (store.get(path.substring(0, path.indexOf("/dev/")) + seen) == null) {
+                    store.delete("g/" + to + seen);
+                }
             }
         }
+    }
+
+    private static List<byte[]> entries(byte[] record) {
+        List<byte[]> result = new ArrayList<>();
+        result.add(Arrays.copyOf(record, 8 + BUNDLE));
+        for (int i = 8 + BUNDLE; i + LINKED <= record.length; i += LINKED) {
+            result.add(Arrays.copyOfRange(record, i, i + LINKED));
+        }
+        return result;
+    }
+
+    private static boolean wellFormed(byte[] record) {
+        return record.length >= 8 + BUNDLE && (record.length - 8 - BUNDLE) % LINKED == 0 && record.length <= 8 + BUNDLE + MAX_LINKED * LINKED;
+    }
+
+    private static byte[] rootOf(byte[] record) {
+        return Arrays.copyOfRange(record, 16, 48);
+    }
+
+    private static byte[] entryKey(byte[] entry) {
+        return Arrays.copyOfRange(entry, 16, 48);
+    }
+
+    private static byte[] entryBundle(byte[] entry) {
+        return Arrays.copyOfRange(entry, 8, 8 + BUNDLE);
+    }
+
+    private static boolean linked(byte[] entry) {
+        return entry.length == LINKED;
+    }
+
+    private static byte[] entryCert(byte[] entry) {
+        return linked(entry) ? Arrays.copyOfRange(entry, 8 + BUNDLE, LINKED) : null;
+    }
+
+    private static boolean relayed(byte[] entry) {
+        long by = ByteBuffer.wrap(entry).getLong();
+        return by != 0 && by != MOVED;
+    }
+
+    private static long certTime(byte[] cert) {
+        return ByteBuffer.wrap(cert).getInt(32) & 0xffffffffL;
+    }
+
+    private static int find(List<byte[]> entries, byte[] entry) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (linked(entries.get(i)) == linked(entry) && Arrays.equals(entryKey(entries.get(i)), entryKey(entry))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static long newest(byte[] record) {
+        long newest = -1;
+        for (byte[] entry : entries(record)) {
+            long created = created(entryBundle(entry));
+            if (!relayed(entry) && created > 0) {
+                newest = Math.max(newest, created);
+            }
+        }
+        return newest;
+    }
+
+    private static byte[] start(long user, byte[] entry) {
+        if (!linked(entry)) {
+            return entry;
+        }
+        byte[] root = ByteBuffer.allocate(8 + BUNDLE).put(entry, 0, 8).putLong(user).put(entryCert(entry), 0, 32).array();
+        return concat(root, entry);
+    }
+
+    private static byte[] merge(byte[] record, byte[] entry) {
+        List<byte[]> entries = entries(record);
+        int at = find(entries, entry);
+        if (at >= 0) {
+            byte[] known = entries.get(at);
+            long created = created(entryBundle(entry)), before = created(entryBundle(known));
+            if (created <= before && !(created == before && ByteBuffer.wrap(entry).getLong() == 0 && ByteBuffer.wrap(known).getLong() != 0)) {
+                return null;
+            }
+            if (ByteBuffer.wrap(known).getLong() == MOVED && relayed(entry)) {
+                entry = entry.clone();
+                ByteBuffer.wrap(entry).putLong(MOVED);
+            }
+            entries.set(at, entry);
+        } else {
+            if (entries.size() > MAX_LINKED) {
+                int oldest = 1;
+                for (int i = 2; i < entries.size(); i++) {
+                    if (certTime(entryCert(entries.get(i))) < certTime(entryCert(entries.get(oldest)))) {
+                        oldest = i;
+                    }
+                }
+                if (certTime(entryCert(entries.get(oldest))) >= certTime(entryCert(entry))) {
+                    return null;
+                }
+                entries.remove(oldest);
+            }
+            entries.add(entry);
+        }
+        return concat(entries.toArray(new byte[0][]));
     }
 
     private void forgetHanded(long group, byte[] key) {
@@ -272,11 +398,28 @@ public final class GroupCrypto {
             ECPrivateKey key = ECPrivateKey.generate();
             byte[] unsigned = ByteBuffer.allocate(BUNDLE - 64).putLong(me).put(pub(identity.getPublicKey().getPublicKey()))
                     .put(pub(key.publicKey())).putInt((int) after(group, now)).array();
-            byte[] bundle = concat(unsigned, identity.getPrivateKey().calculateSignature(signedPart("hello", group, unsigned)));
+            byte[] bundle = concat(unsigned, signHello(group, unsigned));
             store.put("g/" + group + "/wrap", concat(key.serialize(), bundle));
+            store.delete("g/" + group + "/want");
+            repeatDrops(group);
             result[0] = bundle;
         });
-        return PREFIX + "H" + Base62.encode(result[0]);
+        byte[] cert = store.get("mycert");
+        return PREFIX + (cert == null ? "H" + Base62.encode(result[0]) : "A" + Base62.encode(concat(result[0], cert)));
+    }
+
+    private byte[] signHello(long group, byte[] unsigned) {
+        byte[] cert = store.get("mycert");
+        return identity.getPrivateKey().calculateSignature(cert == null ? signedPart("hello", group, unsigned) : signedPart("linked", group, concat(unsigned, Arrays.copyOf(cert, 32))));
+    }
+
+    private byte[] myKey() {
+        return pub(identity.getPublicKey().getPublicKey());
+    }
+
+    private byte[] myRoot() {
+        byte[] cert = store.get("mycert");
+        return cert == null ? myKey() : Arrays.copyOf(cert, 32);
     }
 
     private long after(long group, long now) {
@@ -287,9 +430,12 @@ public final class GroupCrypto {
                 at = Math.max(at, created(Arrays.copyOfRange(mine, 32, mine.length)) + 1);
             }
         }
-        byte[] other = store.get("g/" + group + "/other");
+        byte[] other = store.get("g/" + group + "/other"), own = store.get("g/" + group + "/dev/" + me);
         if (other != null) {
             at = Math.max(at, ByteBuffer.wrap(other).getLong() + 1);
+        }
+        if (own != null) {
+            at = Math.max(at, newest(own) + 1);
         }
         return Math.min(at, now + 86400);
     }
@@ -323,13 +469,22 @@ public final class GroupCrypto {
                 return result[0];
             }
             store.transaction(() -> {
-                if (type == 'H') {
-                    result[0] = new Result(data.length == BUNDLE ? acceptBundle(group, from, data, 0, now) : Kind.REJECTED, null);
+                if (type == 'P') {
+                    result[0] = new Result(Kind.SERVICE, null);
+                } else if (type == 'H') {
+                    result[0] = new Result(data.length == BUNDLE ? accept(group, from, data, null, 0, now) : Kind.REJECTED, null);
+                } else if (type == 'A') {
+                    result[0] = new Result(data.length == BUNDLE + CERT ? accept(group, from, Arrays.copyOf(data, BUNDLE), Arrays.copyOfRange(data, BUNDLE, data.length), 0, now) : Kind.REJECTED, null);
+                } else if (type == 'X') {
+                    result[0] = new Result(receiveDrop(group, from, data), null);
+                } else if (type == 'E') {
+                    receiveLinked(group, from, data, now);
+                    result[0] = new Result(Kind.SERVICE, null);
                 } else if (type == 'D') {
                     receiveDirectory(group, from, data, now);
                     result[0] = new Result(Kind.SERVICE, null);
                 } else {
-                    result[0] = new Result(receiveHandout(group, from, data, now), null);
+                    result[0] = new Result(receiveHandout(group, from, data, type == 'L', now), null);
                 }
             });
         } catch (Exception e) {
@@ -338,92 +493,582 @@ public final class GroupCrypto {
         return result[0];
     }
 
-    private Kind acceptBundle(long group, long from, byte[] bundle, long relayedBy, long now) {
-        long created = created(bundle);
-        if (from <= 0 || ByteBuffer.wrap(bundle).getLong() != from || created > now + 86400) {
-            return Kind.REJECTED;
-        }
-        byte[] key = identityOf(bundle);
+    private boolean genuine(long group, long user, byte[] bundle, byte[] cert) {
+        byte[] key = identityOf(bundle), unsigned = Arrays.copyOf(bundle, BUNDLE - 64);
         try {
-            byte[] unsigned = Arrays.copyOf(bundle, BUNDLE - 64);
-            if (!publicKey(key).verifySignature(signedPart("hello", group, unsigned), Arrays.copyOfRange(bundle, BUNDLE - 64, BUNDLE))) {
-                return Kind.REJECTED;
+            if (cert != null) {
+                byte[] root = Arrays.copyOf(cert, 32);
+                if (Arrays.equals(root, key) || !publicKey(root).verifySignature(accountPart("link", user, concat(key, Arrays.copyOfRange(cert, 32, 36))), Arrays.copyOfRange(cert, 36, CERT))) {
+                    return false;
+                }
+                unsigned = concat(unsigned, root);
             }
+            return publicKey(key).verifySignature(signedPart(cert == null ? "hello" : "linked", group, unsigned), Arrays.copyOfRange(bundle, BUNDLE - 64, BUNDLE));
         } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String goneName(long user, byte[] root, byte[] key) {
+        return "gone/" + user + "/" + name(concat(root, key));
+    }
+
+    private boolean gone(long user, byte[] key, byte[] cert) {
+        byte[] time = cert == null ? null : store.get(goneName(user, Arrays.copyOf(cert, 32), key));
+        return time != null && (ByteBuffer.wrap(time).getInt() & 0xffffffffL) >= certTime(cert);
+    }
+
+    private boolean trusted(long group, long user, byte[] key) {
+        byte[] verified = store.get("verified/" + user);
+        return verified == null || Arrays.equals(verified, key) || Arrays.equals(verified, store.get("g/" + group + "/seen/" + user + "/" + name(key)));
+    }
+
+    private Kind accept(long group, long from, byte[] bundle, byte[] cert, long relayedBy, long now) {
+        long created = created(bundle);
+        if (from <= 0 || created <= 0 || ByteBuffer.wrap(bundle).getLong() != from || created > now + 86400 || !genuine(group, from, bundle, cert)) {
             return Kind.REJECTED;
         }
-        if (from == me) {
-            byte[] mine = store.get("g/" + group + "/wrap");
-            boolean otherDevice = !Arrays.equals(key, pub(identity.getPublicKey().getPublicKey()));
-            if (relayedBy == 0 && otherDevice) {
-                byte[] other = store.get("g/" + group + "/other");
-                if (other == null || created > ByteBuffer.wrap(other).getLong()) {
-                    store.put("g/" + group + "/other", ByteBuffer.allocate(8).putLong(created).array());
-                }
+        byte[] key = identityOf(bundle), root = cert == null ? key : Arrays.copyOf(cert, 32);
+        if (gone(from, key, cert)) {
+            byte[] drop = from == me ? store.get("gonemsg/" + name(key)) : null;
+            if (drop != null && drop.length == DROP && relayedBy == 0 && created > (ByteBuffer.wrap(drop).getInt(64) & 0xffffffffL)) {
+                store.put("g/" + group + "/drop/" + name(key), drop);
             }
-            if (relayedBy == 0 && otherDevice && mine != null && created > created(Arrays.copyOfRange(mine, 32, mine.length))) {
-                store.put("g/" + group + "/wrapold", mine);
-                store.delete("g/" + group + "/wrap");
-                return Kind.HELLO_CHANGED;
-            }
-            return Kind.SERVICE;
+            return Kind.REJECTED;
         }
-        String path = "g/" + group + "/dev/" + from;
-        byte[] known = store.get(path);
-        byte[] record = concat(ByteBuffer.allocate(8).putLong(relayedBy).array(), bundle);
+        byte[] entry = concat(ByteBuffer.allocate(8).putLong(relayedBy).array(), bundle, cert == null ? new byte[0] : cert);
+        if (from == me) {
+            return acceptOwn(group, key, root, entry, created);
+        }
+        byte[] known = store.get("g/" + group + "/dev/" + from);
         byte[] verified = store.get("verified/" + from);
-        boolean blocked = verified != null && !Arrays.equals(verified, key);
+        boolean blocked = verified != null && !Arrays.equals(verified, root);
         if (known == null) {
             if (blocked) {
-                if (relayedBy == 0) {
-                    store.put("g/" + group + "/pending/" + from, record);
-                    return Kind.HELLO_BLOCKED;
-                }
-                return Kind.REJECTED;
+                return relayedBy == 0 ? hold(group, from, key, root, entry) : Kind.REJECTED;
             }
-            saveDevice(group, from, record);
+            saveDevice(group, from, start(from, entry));
             if (relayedBy == 0) {
-                store.put("g/" + group + "/newcomer", new byte[]{1});
+                newcomer(group);
             }
             return Kind.HELLO;
         }
-        byte[] knownBundle = Arrays.copyOfRange(known, 8, known.length);
-        boolean knownRelayed = ByteBuffer.wrap(known).getLong() != 0, knownMoved = ByteBuffer.wrap(known).getLong() == MOVED;
-        if (Arrays.equals(identityOf(knownBundle), key)) {
-            if (created > created(knownBundle) || relayedBy == 0 && knownRelayed && created == created(knownBundle)) {
-                if (knownMoved && relayedBy != 0) {
-                    ByteBuffer.wrap(record).putLong(MOVED);
-                }
-                saveDevice(group, from, record);
-                if (knownMoved && !Arrays.equals(Arrays.copyOfRange(knownBundle, 40, 72), Arrays.copyOfRange(bundle, 40, 72))) {
-                    forgetHanded(group, key);
-                    if (relayedBy == 0) {
-                        store.put("g/" + group + "/newcomer", new byte[]{1});
-                    }
+        if (Arrays.equals(rootOf(known), root)) {
+            return update(group, from, known, entry, created);
+        }
+        if (relayedBy != 0 || created <= newest(known)) {
+            return Kind.SERVICE;
+        }
+        if (blocked) {
+            return hold(group, from, key, root, entry);
+        }
+        saveDevice(group, from, start(from, entry));
+        newcomer(group);
+        store.put("g/" + group + "/notice/" + from, root);
+        return Kind.HELLO_CHANGED;
+    }
+
+    private Kind update(long group, long user, byte[] known, byte[] entry, long created) {
+        List<byte[]> entries = entries(known);
+        int at = find(entries, entry);
+        byte[] before = at < 0 ? null : entries.get(at), after = merge(known, entry);
+        if (after == null) {
+            return Kind.SERVICE;
+        }
+        long newest = newest(known);
+        saveDevice(group, user, after);
+        boolean direct = !relayed(entry);
+        if (before != null && created(entryBundle(before)) > 0) {
+            if (ByteBuffer.wrap(before).getLong() == MOVED && !Arrays.equals(Arrays.copyOfRange(before, 48, 80), Arrays.copyOfRange(entry, 48, 80))) {
+                forgetHanded(group, entryKey(entry));
+                if (direct) {
+                    newcomer(group);
                 }
             }
             return Kind.SERVICE;
         }
-        if (relayedBy != 0) {
+        store.put("g/" + group + "/fresh", new byte[]{1});
+        if (!direct) {
             return Kind.SERVICE;
         }
-        if ((!knownRelayed || knownMoved) && created <= created(knownBundle)) {
+        newcomer(group);
+        if (user == me) {
+            greet(group);
+        }
+        if (user != me && created > newest && store.get("g/" + group + "/notice/" + user) == null) {
+            store.put("g/" + group + "/notice/" + user, concat(new byte[]{1}, entryKey(entry)));
+        }
+        return Kind.HELLO_LINKED;
+    }
+
+    private Kind hold(long group, long user, byte[] key, byte[] root, byte[] entry) {
+        String path = "g/" + group + "/pending/" + user, seen = "g/" + group + "/seen/" + user + "/" + name(key);
+        byte[] pending = store.get(path), next;
+        if (pending != null && Arrays.equals(rootOf(pending), root)) {
+            next = merge(pending, entry);
+        } else {
+            next = pending == null || newest(pending) < created(entryBundle(entry)) ? start(user, entry) : null;
+        }
+        if (next != null) {
+            store.put(path, next);
+        }
+        if (store.get(seen) != null) {
+            store.put(seen, new byte[]{1});
+        }
+        return Kind.HELLO_BLOCKED;
+    }
+
+    private Kind acceptOwn(long group, byte[] key, byte[] root, byte[] entry, long created) {
+        if (Arrays.equals(key, myKey())) {
             return Kind.SERVICE;
         }
-        if (blocked) {
-            store.put("g/" + group + "/pending/" + from, record);
-            return Kind.HELLO_BLOCKED;
+        String path = "g/" + group + "/dev/" + me;
+        byte[] own = store.get(path), mine = store.get("g/" + group + "/wrap");
+        if (Arrays.equals(root, myRoot())) {
+            ByteBuffer.wrap(entry).putLong(0);
+            if (own != null && Arrays.equals(rootOf(own), root)) {
+                return update(group, me, own, entry, created);
+            }
+            saveDevice(group, me, start(me, entry));
+            store.put("g/" + group + "/fresh", new byte[]{1});
+            newcomer(group);
+            greet(group);
+            return Kind.HELLO_LINKED;
         }
-        saveDevice(group, from, record);
+        if (relayed(entry)) {
+            return Kind.SERVICE;
+        }
+        long newest = mine == null ? Long.MAX_VALUE : created(Arrays.copyOfRange(mine, 32, mine.length));
+        if (mine != null && own != null) {
+            newest = Math.max(newest, newest(own));
+        }
+        rememberOther(group, created);
+        if (created > newest) {
+            store.put("g/" + group + "/wrapold", mine);
+            store.delete("g/" + group + "/wrap");
+            store.delete(path);
+            return Kind.HELLO_CHANGED;
+        }
+        return Kind.SERVICE;
+    }
+
+    private void rememberOther(long group, long created) {
+        byte[] other = store.get("g/" + group + "/other");
+        if (other == null || created > ByteBuffer.wrap(other).getLong()) {
+            store.put("g/" + group + "/other", ByteBuffer.allocate(8).putLong(created).array());
+        }
+    }
+
+    public synchronized boolean otherSeen(long group) {
+        return store.get("g/" + group + "/other") != null;
+    }
+
+    private void greet(long group) {
+        if (isJoined(group)) {
+            store.put("g/" + group + "/greet", new byte[]{1});
+        }
+    }
+
+    private void newcomer(long group) {
         store.put("g/" + group + "/newcomer", new byte[]{1});
-        store.put("g/" + group + "/notice/" + from, key);
-        return Kind.HELLO_CHANGED;
+        repeatDrops(group);
+    }
+
+    private void repeatDrops(long group) {
+        for (String path : store.keys("gonemsg/")) {
+            byte[] drop = store.get(path);
+            if (drop != null) {
+                store.put("g/" + group + "/drop/" + path.substring("gonemsg/".length()), drop);
+            }
+        }
     }
 
     private void saveDevice(long group, long user, byte[] record) {
         store.put("g/" + group + "/dev/" + user, record);
-        store.put("g/" + group + "/seen/" + user + "/" + name(identityOf(Arrays.copyOfRange(record, 8, record.length))), new byte[]{1});
+        for (byte[] entry : entries(record)) {
+            if (created(entryBundle(entry)) > 0) {
+                store.put("g/" + group + "/seen/" + user + "/" + name(entryKey(entry)), linked(entry) ? rootOf(record) : new byte[]{1});
+            }
+        }
         store.delete("g/" + group + "/pending/" + user);
+    }
+
+    private static boolean dropSigned(long user, byte[] data) {
+        try {
+            return data.length == DROP && publicKey(Arrays.copyOf(data, 32)).verifySignature(accountPart("drop", user, Arrays.copyOf(data, DROP - 64)), Arrays.copyOfRange(data, DROP - 64, DROP));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void saveGone(long user, byte[] data) {
+        String path = goneName(user, Arrays.copyOf(data, 32), Arrays.copyOfRange(data, 32, 64));
+        byte[] time = Arrays.copyOfRange(data, 64, 68), known = store.get(path);
+        if (known == null || (ByteBuffer.wrap(known).getInt() & 0xffffffffL) < (ByteBuffer.wrap(time).getInt() & 0xffffffffL)) {
+            store.put(path, time);
+        }
+    }
+
+    private Kind receiveDrop(long group, long from, byte[] data) {
+        if (from <= 0 || !dropSigned(from, data)) {
+            return Kind.REJECTED;
+        }
+        byte[] root = Arrays.copyOf(data, 32), key = Arrays.copyOfRange(data, 32, 64);
+        byte[] cert = store.get("mycert");
+        saveGone(from, data);
+        if (from == me && Arrays.equals(root, myRoot())) {
+            if (cert != null && Arrays.equals(key, myKey())) {
+                if (!gone(me, key, cert)) {
+                    return Kind.SERVICE;
+                }
+                store.delete("mycert");
+                rebase();
+                return Kind.HELLO_CHANGED;
+            }
+            store.put("gonemsg/" + name(key), data);
+        }
+        boolean[] removed = new boolean[1];
+        for (String path : store.keys("g/")) {
+            if (path.endsWith("/dev/" + from) || path.endsWith("/pending/" + from)) {
+                removed[0] |= remove(path, from) && path.startsWith("g/" + group + "/dev/");
+            }
+        }
+        return removed[0] ? Kind.DROPPED : Kind.SERVICE;
+    }
+
+    private boolean remove(String path, long user) {
+        byte[] record = store.get(path);
+        if (record == null) {
+            return false;
+        }
+        List<byte[]> left = new ArrayList<>(), all = entries(record);
+        for (byte[] entry : all) {
+            if (!gone(user, entryKey(entry), entryCert(entry))) {
+                left.add(entry);
+            }
+        }
+        if (left.size() == all.size()) {
+            return false;
+        }
+        store.put(path, concat(left.toArray(new byte[0][])));
+        return true;
+    }
+
+    private void rebase() {
+        for (String path : store.keys("g/")) {
+            if (path.endsWith("/wrap")) {
+                byte[] mine = store.get(path);
+                if (mine != null) {
+                    store.put(path + "old", mine);
+                }
+                store.delete(path);
+            } else if (path.endsWith("/dev/" + me)) {
+                byte[] own = store.get(path);
+                if (own != null) {
+                    rememberOther(Long.parseLong(path.substring(2, path.indexOf('/', 2))), newest(own));
+                }
+                store.delete(path);
+            }
+        }
+    }
+
+    public synchronized boolean isMain() {
+        return store.get("mycert") == null;
+    }
+
+    public synchronized boolean joinedAnywhere() {
+        for (String path : store.keys("g/")) {
+            if (path.endsWith("/wrap") || path.endsWith("/wrapold")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized Map<String, Long> linkedPhones() {
+        Map<String, Long> result = new java.util.TreeMap<>();
+        for (String path : store.keys("phones/")) {
+            byte[] value = store.get(path);
+            if (value != null) {
+                result.put(path.substring("phones/".length()), ByteBuffer.wrap(value).getInt(32) & 0xffffffffL);
+            }
+        }
+        return result;
+    }
+
+    public synchronized String askLink(long now) {
+        ECPrivateKey key = ECPrivateKey.generate();
+        byte[] unsigned = ByteBuffer.allocate(BUNDLE - 64).putLong(me).put(myKey()).put(pub(key.publicKey())).putInt((int) now).array();
+        store.transaction(() -> {
+            store.put("pair/ask", concat(key.serialize(), unsigned));
+            store.delete("pair/root");
+            store.delete("pair/answer");
+        });
+        return PREFIX + "P" + Base62.encode(concat(new byte[]{1}, unsigned, identity.getPrivateKey().calculateSignature(accountPart("ask", me, unsigned))));
+    }
+
+    public static int linkStep(String text) {
+        byte[] data = isOurs(text) && text.charAt(PREFIX.length()) == 'P' ? Base62.decode(text, PREFIX.length() + 1) : null;
+        return data == null || data.length == 0 ? 0 : data[0];
+    }
+
+    private byte[] ask(String text, long now) {
+        byte[] data = linkStep(text) != 1 ? null : Base62.decode(text, PREFIX.length() + 1);
+        if (data == null || data.length != 1 + BUNDLE || !isMain()) {
+            return null;
+        }
+        byte[] ask = Arrays.copyOfRange(data, 1, data.length), key = identityOf(ask);
+        try {
+            if (ByteBuffer.wrap(ask).getLong() != me || Arrays.equals(key, myKey()) || Math.abs(now - created(ask)) > ASK_SEC
+                    || !publicKey(key).verifySignature(accountPart("ask", me, Arrays.copyOf(ask, BUNDLE - 64)), Arrays.copyOfRange(ask, BUNDLE - 64, BUNDLE))) {
+                return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return ask;
+    }
+
+    public synchronized boolean isAsk(String text, long now) {
+        return ask(text, now) != null;
+    }
+
+    public synchronized boolean hasRoomFor(String text, long now) {
+        byte[] ask = ask(text, now);
+        return ask != null && (linkedPhones().size() < MAX_LINKED || linkedPhones().containsKey(name(identityOf(ask))));
+    }
+
+    public synchronized String offer(String text, long now) {
+        byte[] ask = ask(text, now);
+        if (ask == null) {
+            return null;
+        }
+        byte[] unsigned = concat(myKey(), Arrays.copyOfRange(ask, 8, 72));
+        return PREFIX + "P" + Base62.encode(concat(new byte[]{2}, unsigned, identity.getPrivateKey().calculateSignature(accountPart("offer", me, unsigned))));
+    }
+
+    private String linkCode(byte[] root, byte[] key) {
+        try {
+            return new NumericFingerprintGenerator(5200).createFor(2, accountPart("main phone", me, new byte[0]), new IdentityKey(publicKey(root)),
+                    accountPart("new phone", me, new byte[0]), new IdentityKey(publicKey(key))).getDisplayableFingerprint().getDisplayText();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public synchronized String askCode(String text, long now) {
+        byte[] ask = ask(text, now);
+        return ask == null ? null : linkCode(myKey(), identityOf(ask));
+    }
+
+    private byte[] offerRoot(String text) {
+        byte[] data = linkStep(text) != 2 ? null : Base62.decode(text, PREFIX.length() + 1), ask = store.get("pair/ask");
+        if (data == null || data.length != 1 + 96 + 64 || ask == null || !isMain()) {
+            return null;
+        }
+        byte[] unsigned = Arrays.copyOfRange(data, 1, 97), root = Arrays.copyOf(unsigned, 32);
+        try {
+            if (Arrays.equals(root, myKey()) || !Arrays.equals(Arrays.copyOfRange(unsigned, 32, 96), Arrays.copyOfRange(ask, 40, 104))
+                    || !publicKey(root).verifySignature(accountPart("offer", me, unsigned), Arrays.copyOfRange(data, 97, data.length))) {
+                return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return root;
+    }
+
+    public synchronized String offerCode(String text) {
+        byte[] root = offerRoot(text);
+        return root == null ? null : linkCode(root, myKey());
+    }
+
+    public synchronized List<Long> acceptOffer(String text) {
+        byte[] root = offerRoot(text);
+        if (root == null) {
+            return null;
+        }
+        store.put("pair/root", root);
+        byte[] answer = store.get("pair/answer");
+        return answer == null ? null : finishLink(new String(answer, StandardCharsets.UTF_8));
+    }
+
+    public synchronized String approve(String text, Collection<Long> chats, long now) {
+        byte[] ask = ask(text, now);
+        if (ask == null || !hasRoomFor(text, now)) {
+            return null;
+        }
+        byte[] key = identityOf(ask);
+        byte[] gone = store.get(goneName(me, myKey(), key));
+        long time = gone == null ? now : Math.max(now, (ByteBuffer.wrap(gone).getInt() & 0xffffffffL) + 1);
+        byte[] when = ByteBuffer.allocate(4).putInt((int) time).array();
+        byte[] cert = concat(myKey(), when, identity.getPrivateKey().calculateSignature(accountPart("link", me, concat(key, when))));
+        List<byte[]> drops = new ArrayList<>();
+        for (String path : store.keys("gonemsg/")) {
+            byte[] drop = store.get(path);
+            if (drop != null && drop.length == DROP && !Arrays.equals(Arrays.copyOfRange(drop, 32, 64), key) && Arrays.equals(Arrays.copyOf(drop, 32), myKey()) && drops.size() < 8) {
+                drops.add(drop);
+            }
+        }
+        List<Long> list = new ArrayList<>(chats);
+        int count = Math.min(150, list.size());
+        ByteBuffer content = ByteBuffer.allocate(1 + drops.size() * DROP + count * 8);
+        content.put((byte) drops.size());
+        for (byte[] drop : drops) {
+            content.put(drop);
+        }
+        for (int i = 0; i < count; i++) {
+            content.putLong(list.get(i));
+        }
+        try {
+            byte[] sealed = publicKey(Arrays.copyOfRange(ask, 40, 72)).seal(content.array(), "Cryptogram new phone", concat(myKey(), key));
+            byte[] unsigned = concat(key, cert, sealed);
+            String answer = PREFIX + "P" + Base62.encode(concat(new byte[]{3}, unsigned, identity.getPrivateKey().calculateSignature(accountPart("answer", me, unsigned))));
+            store.transaction(() -> {
+                store.put("phones/" + name(key), concat(key, when));
+                store.delete("gonemsg/" + name(key));
+                for (String path : store.keys("g/")) {
+                    if (path.endsWith("/drop/" + name(key))) {
+                        store.delete(path);
+                    }
+                }
+            });
+            return answer;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public synchronized List<Long> finishLink(String text) {
+        byte[] data = linkStep(text) != 3 ? null : Base62.decode(text, PREFIX.length() + 1), ask = store.get("pair/ask"), root = store.get("pair/root");
+        if (data == null || data.length < 1 + 32 + CERT + 64 || ask == null || !isMain() || !Arrays.equals(Arrays.copyOfRange(data, 1, 33), myKey())) {
+            return null;
+        }
+        if (root == null) {
+            store.put("pair/answer", text.getBytes(StandardCharsets.UTF_8));
+            return null;
+        }
+        byte[] unsigned = Arrays.copyOfRange(data, 1, data.length - 64), cert = Arrays.copyOfRange(unsigned, 32, 32 + CERT);
+        try {
+            if (!Arrays.equals(root, Arrays.copyOf(cert, 32)) || !publicKey(root).verifySignature(accountPart("answer", me, unsigned), Arrays.copyOfRange(data, data.length - 64, data.length))
+                    || !publicKey(root).verifySignature(accountPart("link", me, concat(myKey(), Arrays.copyOfRange(cert, 32, 36))), Arrays.copyOfRange(cert, 36, CERT)) || gone(me, myKey(), cert)) {
+                return null;
+            }
+            ByteBuffer content = ByteBuffer.wrap(new ECPrivateKey(Arrays.copyOf(ask, 32)).open(Arrays.copyOfRange(unsigned, 32 + CERT, unsigned.length), "Cryptogram new phone", concat(root, myKey())));
+            List<byte[]> drops = new ArrayList<>();
+            for (int i = content.get(); i > 0; i--) {
+                byte[] drop = bytes(content, DROP);
+                if (dropSigned(me, drop) && Arrays.equals(Arrays.copyOf(drop, 32), root)) {
+                    drops.add(drop);
+                }
+            }
+            List<Long> chats = new ArrayList<>();
+            while (content.remaining() >= 8) {
+                chats.add(content.getLong());
+            }
+            store.transaction(() -> {
+                rebase();
+                for (String prefix : new String[]{"phones/", "gonemsg/", "pair/"}) {
+                    for (String path : store.keys(prefix)) {
+                        store.delete(path);
+                    }
+                }
+                store.put("mycert", cert);
+                for (byte[] drop : drops) {
+                    saveGone(me, drop);
+                    store.put("gonemsg/" + name(Arrays.copyOfRange(drop, 32, 64)), drop);
+                }
+            });
+            return chats;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public synchronized void becomeMain() {
+        store.transaction(() -> {
+            if (store.get("mycert") != null) {
+                store.delete("mycert");
+                for (String path : store.keys("gonemsg/")) {
+                    store.delete(path);
+                }
+                rebase();
+            }
+        });
+    }
+
+    public synchronized String drop(String phone, long now) {
+        byte[] known = store.get("phones/" + phone);
+        if (known == null || !isMain()) {
+            return null;
+        }
+        byte[] key = Arrays.copyOf(known, 32);
+        long time = Math.max(now, ByteBuffer.wrap(known).getInt(32) & 0xffffffffL);
+        byte[] unsigned = concat(myKey(), key, ByteBuffer.allocate(4).putInt((int) time).array());
+        byte[] data = concat(unsigned, identity.getPrivateKey().calculateSignature(accountPart("drop", me, unsigned)));
+        store.transaction(() -> {
+            saveGone(me, data);
+            store.put("gonemsg/" + phone, data);
+            store.delete("phones/" + phone);
+            for (String path : store.keys("g/")) {
+                if (path.endsWith("/wrap")) {
+                    store.put(path.substring(0, path.length() - 4) + "drop/" + phone, data);
+                } else if (path.endsWith("/dev/" + me)) {
+                    remove(path, me);
+                    store.put(path.substring(0, path.indexOf("dev/")) + "drop/" + phone, data);
+                }
+            }
+        });
+        return PREFIX + "X" + Base62.encode(data);
+    }
+
+    public synchronized List<Outgoing> drops(long group) {
+        List<Outgoing> out = new ArrayList<>();
+        for (String path : store.keys("g/" + group + "/drop/")) {
+            byte[] drop = store.get(path);
+            if (drop != null) {
+                out.add(new Outgoing(PREFIX + "X" + Base62.encode(drop), null, null));
+            }
+        }
+        return out;
+    }
+
+    private List<Long> chatsWith(String part) {
+        Set<Long> result = new LinkedHashSet<>();
+        for (String key : store.keys("g/")) {
+            int at = key.indexOf('/', 2);
+            if (at > 0 && key.startsWith(part, at)) {
+                result.add(Long.parseLong(key.substring(2, at)));
+            }
+        }
+        return new ArrayList<>(result);
+    }
+
+    public synchronized List<Long> chatsToDrop() {
+        return chatsWith("/drop/");
+    }
+
+    public synchronized List<Long> chatsToJoin() {
+        return chatsWith("/want");
+    }
+
+    public synchronized void want(long group, boolean value) {
+        if (value && !isJoined(group)) {
+            store.put("g/" + group + "/want", new byte[]{1});
+        } else {
+            store.delete("g/" + group + "/want");
+        }
+    }
+
+    private void receiveLinked(long group, long from, byte[] data, long now) {
+        int size = BUNDLE + CERT;
+        if (group > 0 || from <= 0 || data.length % size != 0) {
+            return;
+        }
+        for (int i = 0; i < data.length; i += size) {
+            byte[] bundle = Arrays.copyOfRange(data, i, i + BUNDLE);
+            accept(group, ByteBuffer.wrap(bundle).getLong(), bundle, Arrays.copyOfRange(data, i + BUNDLE, i + size), from, now);
+        }
     }
 
     private void receiveDirectory(long group, long from, byte[] data, long now) {
@@ -434,44 +1079,47 @@ public final class GroupCrypto {
             byte[] bundle = Arrays.copyOfRange(data, i, i + BUNDLE);
             long user = ByteBuffer.wrap(bundle).getLong();
             if (user != me) {
-                acceptBundle(group, user, bundle, from == me ? 0x7fffffffffffffffL : from, now);
+                accept(group, user, bundle, null, from, now);
             }
         }
         store.delete("g/" + group + "/newcomer");
     }
 
-    private Kind receiveHandout(long group, long from, byte[] data, long now) {
+    private Kind receiveHandout(long group, long from, byte[] data, boolean linked, long now) {
         Kind[] hello = new Kind[1];
-        Kind result = openHandout(group, from, data, now, hello);
-        return hello[0] == Kind.HELLO || hello[0] == Kind.HELLO_CHANGED ? hello[0] : result;
+        Kind result = openHandout(group, from, data, linked, now, hello);
+        return hello[0] == Kind.HELLO || hello[0] == Kind.HELLO_LINKED || hello[0] == Kind.HELLO_CHANGED ? hello[0] : result;
     }
 
-    private Kind openHandout(long group, long from, byte[] data, long now, Kind[] hello) {
-        int head = BUNDLE + 16 + 12 + 2;
-        if (from == me) {
-            return Kind.SERVICE;
-        }
+    private Kind openHandout(long group, long from, byte[] data, boolean linked, long now, Kind[] hello) {
+        int first = linked ? BUNDLE + CERT : BUNDLE, head = first + 16 + 12 + 2;
         if (data.length < head + 2 + 64) {
             return Kind.REJECTED;
         }
         byte[] bundle = Arrays.copyOf(data, BUNDLE);
+        byte[] cert = linked ? Arrays.copyOfRange(data, BUNDLE, first) : null;
         byte[] key = identityOf(bundle);
         byte[] body = Arrays.copyOf(data, data.length - 64);
+        if (from == me && Arrays.equals(key, myKey())) {
+            return Kind.SERVICE;
+        }
         try {
             if (ByteBuffer.wrap(bundle).getLong() != from
                     || !publicKey(key).verifySignature(signedPart("handout", group, body), Arrays.copyOfRange(data, data.length - 64, data.length))) {
                 return Kind.REJECTED;
             }
-            Kind kind = hello[0] = acceptBundle(group, from, bundle, 0, now);
+            Kind kind = hello[0] = accept(group, from, bundle, cert, 0, now);
+            if (from == me && !Arrays.equals(myRoot(), cert == null ? key : Arrays.copyOf(cert, 32))) {
+                return Kind.SERVICE;
+            }
             if (store.get("g/" + group + "/seen/" + from + "/" + name(key)) == null || kind == Kind.REJECTED || kind == Kind.HELLO_BLOCKED) {
                 return kind == Kind.HELLO_BLOCKED ? kind : Kind.REJECTED;
             }
-            byte[] verified = store.get("verified/" + from);
-            if (verified != null && !Arrays.equals(verified, key)) {
+            if (!trusted(group, from, key)) {
                 return Kind.REJECTED;
             }
             ByteBuffer in = ByteBuffer.wrap(body);
-            in.position(BUNDLE);
+            in.position(first);
             byte[] distribution = bytes(in, 16);
             byte[] nonce = bytes(in, 12);
             byte[] sealed = bytes(in, in.getShort());
@@ -545,8 +1193,7 @@ public final class GroupCrypto {
         if (owner == null) {
             return new Result(Kind.NO_KEY, null);
         }
-        byte[] verified = store.get("verified/" + from);
-        if (ByteBuffer.wrap(owner).getLong() != from || verified != null && !Arrays.equals(verified, Arrays.copyOfRange(owner, 8, 40))) {
+        if (ByteBuffer.wrap(owner).getLong() != from || !trusted(group, from, Arrays.copyOfRange(owner, 8, 40))) {
             return new Result(Kind.REJECTED, null);
         }
         Result[] result = {new Result(Kind.REJECTED, null)};
@@ -591,24 +1238,29 @@ public final class GroupCrypto {
     public synchronized List<Outgoing> prepare(long group, Collection<Long> participants, long now, long autoDelete) throws NobodyException {
         Set<Long> inGroup = new LinkedHashSet<>(participants);
         Map<String, byte[]> readers = new HashMap<>();
-        List<byte[]> direct = new ArrayList<>();
+        Set<String> own = new LinkedHashSet<>();
+        List<byte[]> direct = new ArrayList<>(), directLinked = new ArrayList<>();
         for (String path : store.keys("g/" + group + "/dev/")) {
             byte[] record = store.get(path);
             long user = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-            if (record == null || !usable(group, user, record, inGroup)) {
-                continue;
-            }
-            byte[] bundle = Arrays.copyOfRange(record, 8, record.length);
-            readers.put(name(identityOf(bundle)), bundle);
-            if (ByteBuffer.wrap(record).getLong() == 0) {
-                direct.add(bundle);
+            for (byte[] entry : usable(group, user, record, inGroup)) {
+                String reader = name(entryKey(entry));
+                readers.put(reader, entryBundle(entry));
+                if (user == me) {
+                    own.add(reader);
+                }
+                if (ByteBuffer.wrap(entry).getLong() == 0) {
+                    (linked(entry) ? directLinked : direct).add(Arrays.copyOfRange(entry, 8, entry.length));
+                }
             }
         }
-        if (readers.isEmpty()) {
-            startWaiting(group, inGroup, now);
-            return new ArrayList<>();
+        if (readers.size() == own.size()) {
+            startWaiting(group, inGroup, now, readers.keySet());
+            if (readers.isEmpty()) {
+                return drops(group);
+            }
         }
-        List<Outgoing> out = new ArrayList<>();
+        List<Outgoing> out = drops(group);
         byte[] mine = store.get("g/" + group + "/wrap");
         if (mine == null) {
             throw new IllegalStateException("not joined");
@@ -620,11 +1272,10 @@ public final class GroupCrypto {
         byte[] myBundle = Arrays.copyOfRange(mine, 32, mine.length);
 
         if (store.get("g/" + group + "/newcomer") != null) {
-            if (direct.size() > 1) {
-                for (int i = 0; i < direct.size(); i += BUNDLES_PER_DIRECTORY) {
-                    byte[] data = concat(direct.subList(i, Math.min(direct.size(), i + BUNDLES_PER_DIRECTORY)).toArray(new byte[0][]));
-                    out.add(new Outgoing(PREFIX + "D" + Base62.encode(data), null, null));
-                }
+            if (group < 0 && direct.size() + directLinked.size() > 1) {
+                directory(out, "E", directLinked, BUNDLES_PER_DIRECTORY / 2);
+                directory(out, "D", direct, BUNDLES_PER_DIRECTORY);
+                out.get(out.size() - 1).lastDirectory = true;
             } else {
                 store.delete("g/" + group + "/newcomer");
             }
@@ -641,7 +1292,8 @@ public final class GroupCrypto {
             in.position(16);
             long age = now - in.getLong();
             boolean lost = !have.isEmpty() && senderKeys.loadSenderKey(new SignalProtocolAddress(myName(), 1), uuid(Arrays.copyOf(state, 16))) == null;
-            if (early == null && (lost || age > maxAge(autoDelete) || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
+            boolean fresh = !have.isEmpty() && store.get("g/" + group + "/fresh") != null;
+            if (early == null && (lost || fresh || age > maxAge(autoDelete) || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
                 expired = state;
                 state = null;
                 have.clear();
@@ -652,6 +1304,7 @@ public final class GroupCrypto {
             random.nextBytes(id);
             state = ByteBuffer.allocate(28).put(id).putLong(now).putInt(0).array();
             store.put("g/" + group + "/out", state);
+            store.delete("g/" + group + "/fresh");
             if (expired != null) {
                 store.delete("sk/" + myName() + "/" + uuid(Arrays.copyOf(expired, 16)));
             }
@@ -663,11 +1316,13 @@ public final class GroupCrypto {
             }
         }
         if (missing.isEmpty()) {
+            store.delete("g/" + group + "/greet");
             return out;
         }
         try {
             byte[] distribution = Arrays.copyOf(state, 16);
-            byte[] key = pub(identity.getPublicKey().getPublicKey());
+            byte[] key = myKey(), cert = store.get("mycert");
+            byte[] head = cert == null ? myBundle : concat(myBundle, cert);
             byte[] context = context(group, key, distribution);
             byte[] message = early != null ? early : new GroupSessionBuilder(senderKeys).create(new SignalProtocolAddress(myName(), 1), uuid(distribution)).serialize();
             for (int i = 0; i < missing.size(); i += RECIPIENTS_PER_HANDOUT) {
@@ -676,16 +1331,20 @@ public final class GroupCrypto {
                 random.nextBytes(content);
                 random.nextBytes(nonce);
                 byte[] sealed = aes(Cipher.ENCRYPT_MODE, content, nonce, message, context);
-                ByteBuffer body = ByteBuffer.allocate(BUNDLE + 16 + 12 + 2 + sealed.length + part.size() * WRAPPED);
-                body.put(myBundle).put(distribution).put(nonce).putShort((short) sealed.length).put(sealed);
+                ByteBuffer body = ByteBuffer.allocate(head.length + 16 + 12 + 2 + sealed.length + part.size() * WRAPPED);
+                body.put(head).put(distribution).put(nonce).putShort((short) sealed.length).put(sealed);
                 List<byte[]> names = new ArrayList<>();
+                boolean peers = false;
                 for (byte[] bundle : part) {
+                    peers |= !own.contains(name(identityOf(bundle)));
                     byte[] wrap = Arrays.copyOfRange(bundle, 40, 72);
                     body.put(tag(wrap)).put(publicKey(wrap).seal(content, "Cryptogram handout", context));
                     names.add(Arrays.copyOf(sha(identityOf(bundle)), 16));
                 }
                 byte[] signature = identity.getPrivateKey().calculateSignature(signedPart("handout", group, body.array()));
-                out.add(new Outgoing(PREFIX + "K" + Base62.encode(concat(body.array(), signature)), names, uuid(distribution)));
+                Outgoing handout = new Outgoing(PREFIX + (cert == null ? "K" : "L") + Base62.encode(concat(body.array(), signature)), names, uuid(distribution));
+                handout.peers = peers;
+                out.add(handout);
             }
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -693,10 +1352,20 @@ public final class GroupCrypto {
         return out;
     }
 
+    private static void directory(List<Outgoing> out, String type, List<byte[]> bundles, int size) {
+        for (int i = 0; i < bundles.size(); i += size) {
+            out.add(new Outgoing(PREFIX + type + Base62.encode(concat(bundles.subList(i, Math.min(bundles.size(), i + size)).toArray(new byte[0][]))), null, null));
+        }
+    }
+
     public synchronized void delivered(long group, Outgoing message) {
         if (message.recipients == null) {
-            if (message.text.charAt(PREFIX.length()) == 'D') {
+            char type = message.text.charAt(PREFIX.length());
+            if (message.lastDirectory) {
                 store.delete("g/" + group + "/newcomer");
+            } else if (type == 'X') {
+                byte[] drop = Base62.decode(message.text, PREFIX.length() + 1);
+                store.delete("g/" + group + "/drop/" + name(Arrays.copyOfRange(drop, 32, 64)));
             }
             return;
         }
@@ -704,22 +1373,28 @@ public final class GroupCrypto {
         if (state != null && uuid(Arrays.copyOf(state, 16)).equals(message.distribution)) {
             store.transaction(() -> {
                 store.put("g/" + group + "/out", concat(state, concat(message.recipients.toArray(new byte[0][]))));
-                store.delete("g/" + group + "/early");
+                if (message.peers) {
+                    store.delete("g/" + group + "/early");
+                }
                 store.delete("g/" + group + "/greet");
             });
         }
     }
 
-    private void startWaiting(long group, Set<Long> inGroup, long now) throws NobodyException {
+    private void startWaiting(long group, Set<Long> inGroup, long now, Set<String> readers) throws NobodyException {
         if (group <= 0 || group == me || !inGroup.contains(group)
-                || !store.keys("g/" + group + "/dev/").isEmpty() || !store.keys("g/" + group + "/pending/").isEmpty()) {
+                || exists("g/" + group + "/dev/" + group) || exists("g/" + group + "/pending/" + group)) {
             throw new NobodyException();
         }
         if (!isJoined(group)) {
             throw new IllegalStateException("not joined");
         }
         byte[] state = store.get("g/" + group + "/out");
-        if (early(group, state) != null) {
+        boolean left = false;
+        for (int i = 28; state != null && i < state.length; i += 16) {
+            left |= !readers.contains(hex(Arrays.copyOfRange(state, i, i + 16)));
+        }
+        if (!left && early(group, state) != null) {
             if (ByteBuffer.wrap(state).getInt(24) >= ROTATE_AFTER_MESSAGES) {
                 throw new NobodyException();
             }
@@ -748,13 +1423,34 @@ public final class GroupCrypto {
 
     public synchronized boolean canHandOut(long group) {
         if (group < 0) {
-            return isJoined(group) && store.get("g/" + group + "/greet") != null && store.keys("g/" + group + "/notice/").isEmpty();
+            if (!isJoined(group) || store.get("g/" + group + "/greet") == null) {
+                return false;
+            }
+            for (String path : store.keys("g/" + group + "/notice/")) {
+                if (isKeyChange(store.get(path))) {
+                    return false;
+                }
+            }
+            return true;
         }
-        if (!isJoined(group) || !isWaiting(group)) {
+        String notice = "g/" + group + "/notice/" + group;
+        if (!isJoined(group) || exists(notice) && isKeyChange(store.get(notice)) || exists("g/" + group + "/pending/" + group)) {
             return false;
         }
-        byte[] record = store.get("g/" + group + "/dev/" + group);
-        return record != null && store.get("g/" + group + "/notice/" + group) == null && usable(group, group, record, java.util.Collections.singleton(group));
+        return store.get("g/" + group + "/greet") != null || isWaiting(group)
+                && !usable(group, group, store.get("g/" + group + "/dev/" + group), java.util.Collections.singleton(group)).isEmpty();
+    }
+
+    private boolean exists(String path) {
+        return store.keys(path).contains(path);
+    }
+
+    private static boolean isKeyChange(byte[] notice) {
+        return notice == null || notice.length != 33;
+    }
+
+    static boolean isNewPhone(String notice) {
+        return notice.length() == 66;
     }
 
     public synchronized List<Long> waitingChats() {
@@ -769,7 +1465,7 @@ public final class GroupCrypto {
 
     public synchronized List<Long> chatsToGreet() {
         List<Long> result = new ArrayList<>();
-        for (String key : store.keys("g/-")) {
+        for (String key : store.keys("g/")) {
             if (key.endsWith("/greet")) {
                 result.add(Long.parseLong(key.substring(2, key.length() - "/greet".length())));
             }
@@ -926,12 +1622,18 @@ public final class GroupCrypto {
         return parts;
     }
 
-    private boolean usable(long group, long user, byte[] record, Set<Long> inGroup) {
-        if (record == null) {
-            return false;
+    private List<byte[]> usable(long group, long user, byte[] record, Set<Long> inGroup) {
+        List<byte[]> result = new ArrayList<>();
+        if (record == null || !inGroup.contains(user) || exists("g/" + group + "/pending/" + user) || user == me && !Arrays.equals(rootOf(record), myRoot())) {
+            return result;
         }
-        long relayedBy = ByteBuffer.wrap(record).getLong();
-        return inGroup.contains(user) && (relayedBy == 0 || relayedBy == MOVED || inGroup.contains(relayedBy)) && store.get("g/" + group + "/pending/" + user) == null;
+        for (byte[] entry : entries(record)) {
+            if (created(entryBundle(entry)) > 0 && (!relayed(entry) || inGroup.contains(ByteBuffer.wrap(entry).getLong()))
+                    && !gone(user, entryKey(entry), entryCert(entry)) && !Arrays.equals(entryKey(entry), myKey())) {
+                result.add(entry);
+            }
+        }
+        return result;
     }
 
     public synchronized List<Member> members(long group, Collection<Long> participants) {
@@ -943,17 +1645,20 @@ public final class GroupCrypto {
             }
         }
         List<Member> result = new ArrayList<>();
+        users.remove(me);
         for (long user : users) {
             byte[] record = store.get("g/" + group + "/dev/" + user);
             boolean blocked = store.get("g/" + group + "/pending/" + user) != null;
-            if (!blocked && !usable(group, user, record, inGroup) || !inGroup.contains(user)) {
+            List<byte[]> phones = usable(group, user, record, inGroup);
+            if (!blocked && phones.isEmpty() || !inGroup.contains(user)) {
                 continue;
             }
             Member m = new Member();
             m.userId = user;
             m.blocked = blocked;
-            m.relayedBy = record == null || ByteBuffer.wrap(record).getLong() == MOVED ? 0 : ByteBuffer.wrap(record).getLong();
-            m.verified = !blocked && record != null && Arrays.equals(store.get("verified/" + user), identityOf(Arrays.copyOfRange(record, 8, record.length)));
+            m.phones = phones.size();
+            m.relayedBy = record == null || newest(record) >= 0 ? 0 : ByteBuffer.wrap(record).getLong();
+            m.verified = !blocked && record != null && Arrays.equals(store.get("verified/" + user), rootOf(record));
             result.add(m);
         }
         return result;
@@ -966,7 +1671,7 @@ public final class GroupCrypto {
         }
         try {
             return new NumericFingerprintGenerator(5200).createFor(2,
-                    ByteBuffer.allocate(8).putLong(me).array(), identity.getPublicKey(),
+                    ByteBuffer.allocate(8).putLong(me).array(), new IdentityKey(publicKey(myRoot())),
                     ByteBuffer.allocate(8).putLong(user).array(), new IdentityKey(publicKey(identityOf(bundle)))).getDisplayableFingerprint().getDisplayText();
         } catch (Exception e) {
             return null;
@@ -1016,19 +1721,19 @@ public final class GroupCrypto {
     }
 
     private static final Pattern PORTABLE = Pattern.compile("(file)?text/[0-9a-f]{32}|verified/[0-9]+|sk/[0-9a-f]{32}/[0-9a-f-]{36}|safe/[0-9a-f]{16}"
-            + "|g/-?[0-9]+/(dev/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
+            + "|gone/[0-9]+/[0-9a-f]{32}|g/-?[0-9]+/(dev/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
 
     static boolean isText(String key) {
         return key.startsWith("text/") || key.startsWith("filetext/");
     }
 
     private boolean portable(String key) {
-        return PORTABLE.matcher(key).matches() && !key.startsWith("sk/" + myName() + "/");
+        return PORTABLE.matcher(key).matches() && !key.startsWith("sk/" + myName() + "/") && !key.endsWith("/dev/" + me);
     }
 
     void exportTo(Backup.Sink sink) throws Exception {
         List<String> damaged = new ArrayList<>();
-        for (String prefix : new String[]{"safe/", "sk/", "g/", "verified/", "text/", "filetext/"}) {
+        for (String prefix : new String[]{"safe/", "sk/", "g/", "gone/", "verified/", "text/", "filetext/"}) {
             for (String key : store.keys(prefix)) {
                 if (portable(key)) {
                     byte[] value = store.get(key);
@@ -1085,9 +1790,12 @@ public final class GroupCrypto {
                     continue;
                 } else if (key.contains("/dev/")) {
                     byte[] verified = store.get("verified/" + key.substring(key.lastIndexOf('/') + 1));
-                    if (value.length != 8 + BUNDLE || verified != null && !Arrays.equals(verified, identityOf(Arrays.copyOfRange(value, 8, value.length)))) {
+                    if (!wellFormed(value) || verified != null && !Arrays.equals(verified, identityOf(Arrays.copyOfRange(value, 8, value.length)))) {
                         continue;
                     }
+                }
+                if (key.startsWith("gone/") && value.length != 4) {
+                    continue;
                 }
                 store.put(key, value);
             }
@@ -1235,6 +1943,10 @@ public final class GroupCrypto {
 
     private byte[] signedPart(String what, long group, byte[] data) {
         return concat(("Cryptogram 1 " + what + "\0").getBytes(StandardCharsets.UTF_8), ByteBuffer.allocate(8).putLong(wire(group)).array(), data);
+    }
+
+    private static byte[] accountPart(String what, long user, byte[] data) {
+        return concat(("Cryptogram 1 account " + what + "\0").getBytes(StandardCharsets.UTF_8), ByteBuffer.allocate(8).putLong(user).array(), data);
     }
 
     private long wire(long group) {
