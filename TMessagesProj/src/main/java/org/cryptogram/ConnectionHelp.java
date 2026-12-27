@@ -28,9 +28,9 @@ public final class ConnectionHelp {
 
     private static final long PATIENCE = 10_000, RECHECK = 5_000, PAUSE = 120_000;
 
-    public static final String[] NAMES = {"Orbot", "Tor VPN", "Amnezia VPN", "Red Shield VPN", "Mullvad VPN", "ByeByeDPI"};
-    public static final String[] NOTES = {"Google Play", "Google Play, beta", "Google Play", "Google Play", "Google Play", "GitHub"};
-    private static final String[] TARGETS = {"org.torproject.android", "org.torproject.vpn", "org.amnezia.vpn", "com.redshieldvpn.app", "net.mullvad.mullvadvpn", "https://github.com/romanvht/ByeByeDPI"};
+    public static final String[] NAMES = {"Amnezia VPN", "Red Shield VPN", "Mullvad VPN", "Orbot", "Tor VPN", "ByeByeDPI"};
+    public static final String[] NOTES = {"Google Play", "Google Play", "Google Play", "Google Play", "Google Play, beta", "GitHub"};
+    private static final String[] TARGETS = {"org.amnezia.vpn", "com.redshieldvpn.app", "net.mullvad.mullvadvpn", "org.torproject.android", "org.torproject.vpn", "https://github.com/romanvht/ByeByeDPI"};
 
     private static final Runnable check = ConnectionHelp::check;
     private static boolean scheduled;
@@ -91,6 +91,11 @@ public final class ConnectionHelp {
                 });
         shown.setDuration(-1); // stays until the connection is back or it is swiped away
         shown.show();
+    }
+
+    /** What a proxy does not cover, and what to do about it. */
+    public static String text() {
+        return t("net.leaks") + "\n\n" + t("net.helpText");
     }
 
     public static void open(Context context, int index) {

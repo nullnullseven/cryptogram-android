@@ -69,6 +69,8 @@ public class Memo extends UniversalFragment {
                 t("memo.protocolText"));
         section(items, t("memo.provider"),
                 t("memo.providerText"));
+        section(items, t("memo.proxy"),
+                t("net.leaks"));
         section(items, t("memo.helps"),
                 t("memo.helpsText"));
 

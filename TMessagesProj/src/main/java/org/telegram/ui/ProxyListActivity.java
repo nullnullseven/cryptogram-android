@@ -905,7 +905,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     if (position == rotationTimeoutInfoRow) {
                         cell.setText(getString(R.string.ProxyRotationTimeoutInfo));
                     } else if (position == helpInfoRow) {
-                        cell.setText(org.cryptogram.Lang.t("net.helpText"));
+                        cell.setText(org.cryptogram.ConnectionHelp.text());
                     }
                     break;
                 }
