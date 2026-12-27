@@ -220,6 +220,12 @@ public final class Groups {
         }
     }
 
+    static void closeLock(int account, long dialogId) {
+        if (supported(account, dialogId) && !isSafe(account, dialogId) && !isLocked(account, dialogId)) {
+            setLocked(account, dialogId, true);
+        }
+    }
+
     private static String lockKey(int account, long dialogId) {
         return "lock_" + UserConfig.getInstance(account).getClientUserId() + "/" + dialogId;
     }
@@ -723,6 +729,7 @@ public final class Groups {
             return;
         }
         Phones.work(account);
+        Phones.onReturn();
         queue.postRunnable(() -> {
             GroupCrypto crypto = crypto(account);
             if (crypto != null) {
@@ -1540,7 +1547,7 @@ public final class Groups {
                 .create());
     }
 
-    private static void reopen(ChatActivity chat) {
+    static void reopen(ChatActivity chat) {
         int account = chat.getCurrentAccount();
         long dialogId = chat.getDialogId();
         refreshPreview(account, dialogId);

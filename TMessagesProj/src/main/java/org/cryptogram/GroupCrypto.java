@@ -972,6 +972,30 @@ public final class GroupCrypto {
         return root == null ? null : linkCode(root, myKey());
     }
 
+    private static byte[] offerName(String offer) {
+        return sha(offer.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public synchronized String ready(String offer) {
+        if (offerRoot(offer) == null) {
+            return null;
+        }
+        byte[] name = offerName(offer);
+        return PREFIX + "P" + Base62.encode(concat(new byte[]{4}, name, identity.getPrivateKey().calculateSignature(accountPart("ready", me, name))));
+    }
+
+    public synchronized boolean isReady(String text, String askText, String offer, long now) {
+        byte[] data = linkStep(text) != 4 ? null : Base62.decode(text, PREFIX.length() + 1), ask = isMain() ? ask(askText, now) : null;
+        if (data == null || data.length != 1 + 32 + 64 || ask == null || !Arrays.equals(Arrays.copyOfRange(data, 1, 33), offerName(offer))) {
+            return false;
+        }
+        try {
+            return publicKey(identityOf(ask)).verifySignature(accountPart("ready", me, offerName(offer)), Arrays.copyOfRange(data, 33, data.length));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public synchronized List<Long> acceptOffer(String text) {
         byte[] root = offerRoot(text);
         if (root == null) {
