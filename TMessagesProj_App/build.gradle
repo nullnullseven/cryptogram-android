@@ -28,6 +28,11 @@ android {
 
     defaultConfig.applicationId = APP_PACKAGE
 
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
 
     lint {
         disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
