@@ -22,6 +22,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -159,7 +161,7 @@ public class BackupActivity extends UniversalFragment {
             for (Map.Entry<Long, Long> e : sizes.groups.entrySet()) {
                 TLRPC.Chat chat = e.getKey() < 0 ? MessagesController.getInstance(currentAccount).getChat(-e.getKey()) : null;
                 TLRPC.User user = e.getKey() > 0 ? MessagesController.getInstance(currentAccount).getUser(e.getKey()) : null;
-                String title = user != null ? org.telegram.messenger.UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? t("copy.personal") : t("copy.group");
+                String title = user != null ? UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? t("copy.personal") : t("copy.group");
                 items.add(UItem.asButton(GROUP + groups.size(), title, AndroidUtilities.formatFileSize(e.getValue())));
                 groups.add(e.getKey());
             }
@@ -294,9 +296,7 @@ public class BackupActivity extends UniversalFragment {
                             message(t("copy.failed"), error, null);
                             return;
                         }
-                        Backups.setSecret(currentAccount, made);
-                        update();
-                        sendNow();
+                        use(made);
                     });
                 })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> hide(fields))
@@ -304,6 +304,56 @@ public class BackupActivity extends UniversalFragment {
                     hide(fields);
                     AndroidUtilities.runOnUIThread(this::newCode, 200);
                 }));
+    }
+
+    private void use(Backup.Secret made) {
+        List<Integer> others = Backups.secret(currentAccount) == null ? new ArrayList<>() : Backups.otherAccounts(currentAccount);
+        Backups.setSecret(currentAccount, made);
+        update();
+        if (others.isEmpty()) {
+            sendNow();
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (getParentActivity() == null || isFinished || Duress.covered()) {
+                sendNow();
+                return;
+            }
+            boolean[] all = new boolean[1];
+            AlertDialog dialog = new AlertDialog.Builder(getParentActivity())
+                    .setTitle(t("copy.allTitle"))
+                    .setMessage(t("copy.allText", names(others)))
+                    .setPositiveButton(t("copy.all"), (d, w) -> {
+                        all[0] = true;
+                        busy(true);
+                        Backups.changeOthers(others, made, (failed, error) -> {
+                            busy(false);
+                            if (failed.isEmpty()) {
+                                sendNow();
+                            } else {
+                                message(t("copy.failed"), t("copy.allFailed", names(failed)), this::sendNow);
+                            }
+                        });
+                    })
+                    .setNegativeButton(t("copy.onlyThis"), null)
+                    .create();
+            dialog.setCanceledOnTouchOutside(false);
+            if (showDialog(dialog, d -> {
+                if (!all[0]) {
+                    sendNow();
+                }
+            }) == null) {
+                sendNow();
+            }
+        }, 250);
+    }
+
+    private static String names(List<Integer> accounts) {
+        StringBuilder names = new StringBuilder();
+        for (int account : accounts) {
+            names.append(names.length() == 0 ? "" : ", ").append(UserObject.getUserName(UserConfig.getInstance(account).getCurrentUser()));
+        }
+        return names.toString();
     }
 
     private void newCode() {
@@ -412,9 +462,7 @@ public class BackupActivity extends UniversalFragment {
                 AndroidUtilities.runOnUIThread(() -> checkPaper(code, t("code.wrong", wrong), typed), 200);
                 return;
             }
-            Backups.setSecret(currentAccount, Backup.Secret.ofCode(code));
-            update();
-            sendNow();
+            use(Backup.Secret.ofCode(code));
         });
     }
 

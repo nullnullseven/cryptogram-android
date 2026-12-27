@@ -155,6 +155,51 @@ final class Backups {
         }
     }
 
+    static List<Integer> otherAccounts(int account) {
+        List<Integer> others = new ArrayList<>();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != account && UserConfig.getInstance(a).isClientActivated() && Groups.crypto(a) != null && secret(a) != null) {
+                others.add(a);
+            }
+        }
+        return others;
+    }
+
+    static void changeOthers(List<Integer> accounts, Backup.Secret secret, Done<List<Integer>> callback) {
+        queue.postRunnable(() -> {
+            List<Integer> changed = new ArrayList<>(), failed = new ArrayList<>();
+            for (int account : accounts) {
+                try {
+                    setSecret(account, secret);
+                    changed.add(account);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                    failed.add(account);
+                }
+            }
+            AndroidUtilities.runOnUIThread(() -> saveNext(changed, failed, callback));
+        });
+    }
+
+    private static void saveNext(List<Integer> accounts, List<Integer> failed, Done<List<Integer>> callback) {
+        if (accounts.isEmpty()) {
+            callback.done(failed, null);
+            return;
+        }
+        int account = accounts.remove(0);
+        save(account, false, (copy, error) -> {
+            if (error != null) {
+                if (isAuto(account)) {
+                    prefs().edit().remove("backup_try_" + user(account)).apply();
+                    touch(account);
+                } else {
+                    failed.add(account);
+                }
+            }
+            saveNext(accounts, failed, callback);
+        });
+    }
+
     static void makePassword(String password, Done<Backup.Secret> callback) {
         queue.postRunnable(() -> {
             Backup.Secret secret = null;
