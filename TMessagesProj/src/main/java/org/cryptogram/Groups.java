@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
 
 public final class Groups {
 
-    public static final int MAX_MEMBERS = 200;
+    public static final int MAX_MEMBERS = 50;
 
     private static final Pattern IN_PUSH = Pattern.compile("cgm1[HKDMSALEXP][0-9A-Za-z]{12,}");
 
