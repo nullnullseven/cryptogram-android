@@ -100,8 +100,3 @@
 
 # Cryptogram: libsignal is called from native code
 -keep class org.signal.libsignal.** { *; }
-
-# Cryptogram: the tunnel, static JNI exports are resolved by name
--keepclasseswithmembers,includedescriptorclasses class org.cryptogram.Tunnel {
-    native <methods>;
-}
