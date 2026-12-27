@@ -656,7 +656,7 @@ public class ConnectionsManager extends BaseController {
         if (connectionState == ConnectionStateConnected && isUpdating) {
             return ConnectionStateUpdating;
         }
-        return connectionState;
+        return org.cryptogram.Tunnel.shownState(connectionState);
     }
 
     public void setUserId(long id) {
@@ -679,7 +679,9 @@ public class ConnectionsManager extends BaseController {
     public void init(int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection) {
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
         final ProxySettings proxySettings = ProxySettings.fromSharedPreferences(preferences);
-        if (preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()) {
+        if (org.cryptogram.Tunnel.isOn()) {
+            org.cryptogram.Tunnel.route(currentAccount);
+        } else if (preferences.getBoolean("proxy_enabled", false) && proxySettings.isValid()) {
             if (proxySettings.getType() == ProxySettings.Type.WEB) {
                 int localPort = WebProxyTransport.start(proxySettings.getAddress(), proxySettings.getSecret());
                 native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "",
@@ -789,6 +791,10 @@ public class ConnectionsManager extends BaseController {
 
     public long checkProxy(ProxySettings settings, RequestTimeDelegate requestTimeDelegate) {
         if (settings == null || !settings.isValid()) {
+            return 0;
+        }
+        if (org.cryptogram.Tunnel.isOn()) { // the check itself would go past the tunnel
+            requestTimeDelegate.run(-1);
             return 0;
         }
         if (settings.getType() == ProxySettings.Type.WEB) {
@@ -916,6 +922,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onRequestNewServerIpAndPort(final int second, final int currentAccount) {
+        if (org.cryptogram.Tunnel.isOn()) { // these questions go to Google and others directly
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             boolean networkOnline = ApplicationLoader.isNetworkOnline();
             Utilities.stageQueue.postRunnable(() -> {
@@ -1001,6 +1010,11 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void setProxySettings(boolean enabled, ProxySettings settings) {
+        if (org.cryptogram.Tunnel.isOn()) {
+            WebProxyTransport.stop();
+            org.cryptogram.Tunnel.routeAll();
+            return;
+        }
         String address = "";
         int port = 0;
         String username = "";
@@ -1108,6 +1122,9 @@ public class ConnectionsManager extends BaseController {
 
     @SuppressLint("NewApi")
     protected byte getIpStrategy() {
+        if (org.cryptogram.Tunnel.isOn()) {
+            return org.cryptogram.Tunnel.onlyV6() ? USE_IPV6_ONLY : USE_IPV4_ONLY;
+        }
         if (Build.VERSION.SDK_INT < 19) {
             return USE_IPV4_ONLY;
         }

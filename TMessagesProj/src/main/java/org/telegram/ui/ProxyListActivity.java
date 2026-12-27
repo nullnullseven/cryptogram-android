@@ -878,7 +878,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
                     } else if (position >= helpStartRow && position < helpEndRow) {
                         final int help = position - helpStartRow;
-                        textCell.setTextAndValue(org.cryptogram.ConnectionHelp.NAMES[help], org.cryptogram.ConnectionHelp.NOTES[help], position + 1 < helpEndRow);
+                        textCell.setTextAndValue(org.cryptogram.ConnectionHelp.NAMES[help], org.cryptogram.ConnectionHelp.note(help), position + 1 < helpEndRow);
                     }
                     break;
                 }
