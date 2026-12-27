@@ -159,7 +159,11 @@ public class FeedActivity extends UniversalFragment {
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                checkTopButton();
+                if (dx == 0 && dy == 0) {
+                    recyclerView.post(FeedActivity.this::checkTopButton);
+                } else {
+                    checkTopButton();
+                }
             }
         });
         goToPlace();
