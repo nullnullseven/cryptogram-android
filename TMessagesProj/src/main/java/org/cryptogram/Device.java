@@ -73,6 +73,9 @@ public final class Device {
                 WebSettingsCompat.setUserAgentMetadata(settings,
                     new UserAgentMetadata.Builder(WebSettingsCompat.getUserAgentMetadata(settings)).setModel(MODEL).build());
             }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, java.util.Collections.emptySet());
+            }
         } catch (Throwable e) {
             FileLog.e(e);
         }

@@ -234,8 +234,9 @@ public final class GroupCrypto {
             for (String dir : new String[]{"/seen/", "/pending/", "/notice/"}) {
                 for (String path : store.keys(old + dir)) {
                     String target = now + path.substring(old.length());
-                    if (store.get(target) == null) {
-                        store.put(target, store.get(path));
+                    byte[] value = store.get(path); // null if the record is damaged
+                    if (value != null && store.get(target) == null) {
+                        store.put(target, value);
                     }
                 }
             }
@@ -249,6 +250,9 @@ public final class GroupCrypto {
     /** The other person may already have written in the new group: then the same rules apply as in acceptBundle(). */
     private void moveDevice(String path, String target, long to) {
         byte[] known = store.get(path), there = store.get(target);
+        if (known == null) {
+            return;
+        }
         long user = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
         boolean direct = ByteBuffer.wrap(known).getLong() == 0;
         if (direct) {
@@ -693,7 +697,9 @@ public final class GroupCrypto {
             ByteBuffer in = ByteBuffer.wrap(state);
             in.position(16);
             long age = now - in.getLong();
-            if (early == null && (age > maxAge(autoDelete) || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
+            // the key itself is damaged: without a new one nothing could be sent until the usual change
+            boolean lost = !have.isEmpty() && senderKeys.loadSenderKey(new SignalProtocolAddress(myName(), 1), uuid(Arrays.copyOf(state, 16))) == null;
+            if (early == null && (lost || age > maxAge(autoDelete) || age < -86400 || in.getInt() >= ROTATE_AFTER_MESSAGES) || !readers.keySet().containsAll(have)) {
                 // somebody has left (or it is simply time): the key they know must not open anything new
                 expired = state;
                 state = null;
@@ -1017,6 +1023,9 @@ public final class GroupCrypto {
     // ---- people and keys ----
 
     private boolean usable(long group, long user, byte[] record, Set<Long> inGroup) {
+        if (record == null) {
+            return false;
+        }
         long relayedBy = ByteBuffer.wrap(record).getLong();
         // an introduction is worth something only while the person who made it is in the group
         return inGroup.contains(user) && (relayedBy == 0 || relayedBy == MOVED || inGroup.contains(relayedBy)) && store.get("g/" + group + "/pending/" + user) == null;
@@ -1083,7 +1092,8 @@ public final class GroupCrypto {
     public synchronized Map<Long, String> changedKeys(long group) {
         Map<Long, String> result = new java.util.TreeMap<>();
         for (String path : store.keys("g/" + group + "/notice/")) {
-            result.put(Long.parseLong(path.substring(path.lastIndexOf('/') + 1)), hex(store.get(path)));
+            byte[] key = store.get(path);
+            result.put(Long.parseLong(path.substring(path.lastIndexOf('/') + 1)), key == null ? "" : hex(key));
         }
         return result;
     }

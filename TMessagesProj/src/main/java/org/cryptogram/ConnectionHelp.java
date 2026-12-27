@@ -29,7 +29,7 @@ public final class ConnectionHelp {
     private static final long PATIENCE = 10_000, RECHECK = 5_000, PAUSE = 120_000;
 
     public static final String[] NAMES = {"Amnezia VPN", "Red Shield VPN", "Mullvad VPN", "Orbot", "Tor VPN", "ByeByeDPI"};
-    public static final String[] NOTES = {"Google Play", "Google Play", "Google Play", "Google Play", "Google Play, beta", "GitHub"};
+    public static final String[] NOTES = {"Google Play", "Google Play", "Google Play", "Google Play", "Google Play", "GitHub"};
     private static final String[] TARGETS = {"org.amnezia.vpn", "com.redshieldvpn.app", "net.mullvad.mullvadvpn", "org.torproject.android", "org.torproject.vpn", "https://github.com/romanvht/ByeByeDPI"};
 
     private static final Runnable check = ConnectionHelp::check;

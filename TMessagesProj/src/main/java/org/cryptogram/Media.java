@@ -43,7 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Media {
 
-    private static final String OUT_NAME = "cryptogram.bin";
+    private static final String OUT_NAME = "file.bin";
     private static final byte TINY = 0x43;
     private static final String TGS = "application/x-tgsticker";
     private static final int PHOTO_ID = 77, THUMB_ID = 78;
