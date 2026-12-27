@@ -80,6 +80,7 @@ final class Rss {
     static final class Item {
         Site site;
         int id, date;
+        long edited; // for articles of Nostr
         String title = "", text = "", link;
 
         String all() {
@@ -91,6 +92,7 @@ final class Rss {
         String title = "";
         final ArrayList<Item> items = new ArrayList<>();
         int undated;
+        boolean partial; // a server is silent: there may be more
     }
 
     // ---- the list of sites ----
@@ -148,66 +150,13 @@ final class Rss {
         }
     }
 
-    // Nostr: posts of an account come through a site that makes RSS of them. It sees who is read, and signatures are not checked.
-    private static final String NOSTR = "https://njump.me/";
-    private static final String BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
-
-    /** A secret key of Nostr, typed by mistake instead of the public one: it must not leave the phone. */
-    static boolean hasSecret(String typed) {
-        final String text = typed.toLowerCase(Locale.US);
-        return text.contains("nsec1") || text.contains("ncryptsec1");
-    }
-
-    static boolean isNpub(String typed) {
-        return typed.trim().matches("(?i)(nostr:)?npub1\\S*");
-    }
-
-    /** With its check sum, so that a mistyped key is noticed on the phone; null if it is wrong. */
-    private static String npub(String typed) {
-        final String key = typed.trim().toLowerCase(Locale.US).replaceFirst("^nostr:", "");
-        if (key.length() != 63) {
-            return null;
-        }
-        int sum = 1;
-        final int[] head = {3, 3, 3, 3, 0, 'n' & 31, 'p' & 31, 'u' & 31, 'b' & 31};
-        for (int i = 0; i < head.length + 58; i++) {
-            final int value = i < head.length ? head[i] : BECH32.indexOf(key.charAt(i - head.length + 5));
-            if (value < 0) {
-                return null;
-            }
-            final int top = sum >>> 25;
-            sum = (sum & 0x1ffffff) << 5 ^ value;
-            final int[] add = {0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3};
-            for (int bit = 0; bit < 5; bit++) {
-                sum ^= (top >>> bit & 1) == 0 ? 0 : add[bit];
-            }
-        }
-        return sum == 1 ? key : null;
-    }
-
-    /** The site puts service lines around a post. */
-    private static void tidyNostr(Item item, boolean media) {
-        if (item.link == null || !item.link.startsWith(NOSTR)) {
-            return;
-        }
-        item.text = item.text.replaceFirst("^In reply to \\S+\\s+_{5,}\\s*", "↩ ").trim();
-        final String title = item.title, text = item.text.replaceFirst("^↩ ?", "").replaceAll("\\s+", " ");
-        if (title.startsWith("Nostr event ") || !text.isEmpty() && text.startsWith(title.substring(0, Math.min(10, title.length())))) {
-            item.title = ""; // the beginning of the text once more
-        }
-        if (item.title.isEmpty() && text.isEmpty()) {
-            item.text = media ? (item.text + " " + t("feed.attachment")).trim() : "";
-        }
-    }
-
     /** What the user has typed as an https address; null if it cannot be one. */
     static String address(String typed) {
-        if (hasSecret(typed)) {
+        if (Nostr.hasSecret(typed)) {
             return null;
         }
-        if (isNpub(typed)) {
-            final String key = npub(typed);
-            return key == null ? null : NOSTR + key + ".rss";
+        if (Nostr.isNpub(typed)) {
+            return Nostr.address(typed);
         }
         String text = typed.trim();
         final String lower = text.toLowerCase(Locale.US);
@@ -281,7 +230,11 @@ final class Rss {
         void run(Site site, Channel channel, String error);
     }
 
-    static void loadAll(List<Site> sites, Answer answer) {
+    static void loadAll(List<Site> all, int since, Answer answer) {
+        final ArrayList<Site> sites = new ArrayList<>(all), nostr = new ArrayList<>(all);
+        sites.removeIf(site -> Nostr.keyOf(site.url) != null);
+        nostr.removeIf(site -> Nostr.keyOf(site.url) == null);
+        Nostr.loadAll(nostr, since, answer);
         if (sites.isEmpty()) {
             return;
         }
@@ -303,9 +256,10 @@ final class Rss {
         threads.shutdown(); // after what has been given to it
     }
 
-    private static String reason(Throwable e) {
+    static String reason(Throwable e) {
         final String text = e.getMessage();
-        return e instanceof java.net.SocketTimeoutException ? t("feed.noAnswer")
+        return e instanceof Nostr.Unknown ? text
+                : e instanceof java.net.SocketTimeoutException ? t("feed.noAnswer")
                 : text != null && text.startsWith("HTTP ") ? text
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ? t("rss.noSite")
                 : t("feed.badAnswer");
@@ -318,6 +272,11 @@ final class Rss {
             Channel channel = null;
             String error = null;
             try {
+                if (Nostr.keyOf(address) != null) {
+                    final Site account = Nostr.find(address);
+                    AndroidUtilities.runOnUIThread(() -> answer.run(account, null, null));
+                    return;
+                }
                 String url = address;
                 byte[] data = load(url);
                 final String link = feedOf(new String(data, 0, Math.min(data.length, 300_000), StandardCharsets.UTF_8), url);
@@ -329,7 +288,7 @@ final class Rss {
                     error = t("rss.noDates");
                 }
                 final String title = channel.title.isEmpty() ? new URL(url).getHost() : channel.title;
-                site = new Site(url, true, url.startsWith(NOSTR) ? title.replaceFirst("^Nostr notes by ", "") + " (Nostr)" : title); // names there are not unique
+                site = new Site(url, true, title);
             } catch (Throwable e) {
                 error = reason(e);
             }
@@ -382,13 +341,12 @@ final class Rss {
         xml.setInput(new ByteArrayInputStream(data), null);
         final Channel channel = new Channel();
         final HashSet<Integer> ids = new HashSet<>();
-        boolean known = false, media = false;
+        boolean known = false;
         Item item = null;
         String key = null, date = null;
         for (int event = xml.next(); event != XmlPullParser.END_DOCUMENT; event = xml.next()) {
             final String name = xml.getName();
             if (event == XmlPullParser.END_TAG && item != null && (name.equals("item") || name.equals("entry"))) {
-                tidyNostr(item, media);
                 item.date = date(date);
                 if (item.date == 0) {
                     channel.undated++;
@@ -416,7 +374,6 @@ final class Rss {
             } else if (name.equals("item") || name.equals("entry")) {
                 item = new Item();
                 key = date = null;
-                media = false;
             } else if (item == null) {
                 if (name.equals("title") && channel.title.isEmpty()) {
                     channel.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
@@ -429,8 +386,7 @@ final class Rss {
                         item.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
                         break;
                     case "description": case "summary": case "content": case "content:encoded":
-                        final String html = inside(xml), text = plain(html, MAX_TEXT);
-                        media |= html.contains("<img") || html.contains("<video");
+                        final String text = plain(inside(xml), MAX_TEXT);
                         if (text.length() > item.text.length()) {
                             item.text = text;
                         }
@@ -499,6 +455,11 @@ final class Rss {
             text = text.replaceAll("(?is)<(script|style)\\b.*?(</\\1\\s*>|$)", " ");
             text = Html.fromHtml(text).toString();
         }
+        return clean(text, max);
+    }
+
+    /** Invisible signs go, the rest is shown as it is written. */
+    static String clean(String text, int max) {
         text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
                 .replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "") // they can turn the text around
                 .replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").trim();
@@ -640,7 +601,7 @@ final class Rss {
         private void add(String typed) {
             final String address = address(typed);
             if (address == null) {
-                error(t(hasSecret(typed) ? "rss.secret" : isNpub(typed) ? "rss.badNpub" : "rss.badAddress"));
+                error(t(Nostr.hasSecret(typed) ? "rss.secret" : Nostr.isNpub(typed) ? "rss.badNpub" : "rss.badAddress"));
                 return;
             }
             busy = true;

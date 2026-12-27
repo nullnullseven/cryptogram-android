@@ -65,7 +65,7 @@ public class FeedActivity extends UniversalFragment {
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
     private static final int TOP_ITEMS = 6; // the button to the top is not needed there
     private static final int FIRST_POST = 4; // above it: three buttons and the note
-    private static final long PATIENCE = 20_000, EVERY = 10 * 60_000;
+    private static final long PATIENCE = 20_000;
 
     private static class Post {
         MessageObject message; // the first of an album; null if this is from a site
@@ -104,9 +104,6 @@ public class FeedActivity extends UniversalFragment {
     private int subscribed, fresh; // channels: all, and with posts in the period
     private String reason; // why the last one failed
     private final HashSet<Long> waiting = new HashSet<>(); // channels that have not answered in full
-    private final Runnable auto = this::renew;
-    private boolean quiet; // the feed renews itself: nothing on the screen shows it
-    private long renewed; // when the last loading ended
     private FeedRefreshLayout pull;
     private boolean loading;
     private long answered; // when the last answer came
@@ -136,7 +133,6 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onFragmentDestroy() {
         generation++; // late answers are dropped
-        AndroidUtilities.cancelRunOnUIThread(auto);
         if (flagSecure != null) {
             flagSecure.detach();
         }
@@ -200,11 +196,9 @@ public class FeedActivity extends UniversalFragment {
             hidden = now;
             marks = nowMarks;
             toPlace = true;
-            quiet = false;
             reload();
             update();
         }
-        planAuto();
         if (flagSecure != null) {
             flagSecure.attach();
         }
@@ -213,7 +207,6 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onPause() {
         super.onPause();
-        AndroidUtilities.cancelRunOnUIThread(auto);
         savePlace();
         if (flagSecure != null) {
             flagSecure.detach();
@@ -250,7 +243,7 @@ public class FeedActivity extends UniversalFragment {
     }
 
     private void savePlace() {
-        if (loading && !quiet || toPlace || posts.isEmpty() || listView == null) {
+        if (loading || toPlace || posts.isEmpty() || listView == null) {
             return; // the old one is still right
         }
         final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
@@ -330,30 +323,12 @@ public class FeedActivity extends UniversalFragment {
 
     // ---- loading: main thread, except for parse() ----
 
-    /** Every ten minutes, only while the feed is on the screen; at once if it was away for longer. */
-    private void planAuto() {
-        AndroidUtilities.cancelRunOnUIThread(auto);
-        if (!isPaused && !loading) {
-            AndroidUtilities.runOnUIThread(auto, Math.max(0, renewed + EVERY - SystemClock.elapsedRealtime()));
-        }
-    }
-
-    private void renew() {
-        if (!isPaused && !loading && !Duress.isActive()) {
-            quiet = true;
-            reload();
-        }
-    }
-
-    /** By hand: the button or the pull. */
+    /** By hand: the button or the pull. Otherwise the feed loads only when it is opened. */
     private void refresh() {
-        if (!loading || quiet) {
+        if (!loading) {
             savePlace();
             newer = 0;
-            quiet = false;
-            if (!loading) { // otherwise it is already on the way
-                reload();
-            }
+            reload();
             update();
         }
     }
@@ -445,7 +420,7 @@ public class FeedActivity extends UniversalFragment {
         for (Rss.Site site : sites) {
             waiting.add(site.id());
         }
-        Rss.loadAll(sites, (site, channel, error) -> {
+        Rss.loadAll(sites, since, (site, channel, error) -> {
             if (current != generation || !loading) {
                 return;
             }
@@ -455,7 +430,9 @@ public class FeedActivity extends UniversalFragment {
                 failed++;
                 reason = site.title + ": " + error;
             } else {
-                waiting.remove(site.id());
+                if (!channel.partial) {
+                    waiting.remove(site.id());
+                }
                 for (Rss.Item item : channel.items) {
                     if (item.date > since) {
                         item.site = site;
@@ -599,8 +576,7 @@ public class FeedActivity extends UniversalFragment {
             seen = posts.get(0).date();
         }
 
-        loading = quiet = false;
-        renewed = SystemClock.elapsedRealtime();
+        loading = false;
         posts = renewedPosts;
         update();
         if (reading != null && !posts.isEmpty()) {
@@ -618,7 +594,6 @@ public class FeedActivity extends UniversalFragment {
         if (pull != null) {
             pull.setRefreshing(false);
         }
-        planAuto();
     }
 
     /** What the user has opened stays open, and a channel that has not answered keeps the posts it had. */
@@ -731,7 +706,6 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        final boolean loading = this.loading && !quiet;
         items.add(UItem.asButton(REFRESH, loading ? t("feed.loading") : t("feed.refresh")));
         items.add(UItem.asButton(CHANNELS, t("feed.choose"), hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
         items.add(UItem.asButton(SITES, t("rss.title"), sites.isEmpty() ? "" : String.valueOf(sites.size())));
