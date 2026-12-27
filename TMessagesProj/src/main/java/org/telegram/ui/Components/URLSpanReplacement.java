@@ -20,6 +20,8 @@ public class URLSpanReplacement extends URLSpan {
 
     private TextStyleSpan.TextStyleRun style;
     private boolean navigateToPremiumBot;
+    /** What the text says at this link, see org.cryptogram.Links. */
+    public String cryptogramText;
 
     public URLSpanReplacement(String url) {
         this(url, null);
@@ -43,6 +45,7 @@ public class URLSpanReplacement extends URLSpan {
         if (navigateToPremiumBot && widget.getContext() instanceof LaunchActivity) {
             ((LaunchActivity) widget.getContext()).setNavigateToPremiumBot(true);
         }
+        org.cryptogram.Links.pressed(this);
         Uri uri = Uri.parse(getURL());
         Browser.openUrl(widget.getContext(), uri);
     }

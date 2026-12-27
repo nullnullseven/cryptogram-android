@@ -332,7 +332,17 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (player == null) return;
+        if (player == null) {
+            final String note = org.cryptogram.Extras.htmlNote();
+            if (note != null) {
+                final android.text.TextPaint paint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+                paint.setTextSize(dp(14));
+                paint.setColor(0xff808080);
+                paint.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText(android.text.TextUtils.ellipsize(note, paint, maxWidth, android.text.TextUtils.TruncateAt.END).toString(), maxWidth / 2f, laidOutHeight / 2f + dp(5), paint);
+            }
+            return;
+        }
         if (themeSignature != WidgetSandboxTheme.signature(resourcesProvider(), root.isOut())) updateTheme();
         // The paddings are known when drawn; the widget was laid out for bleed() on both sides.
         bleedLeft = isInQuote() ? 0 : Math.max(0, Math.min(bleed(), root.padLeft - dp(2)));

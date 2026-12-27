@@ -8639,7 +8639,9 @@ public class MessageObject {
                     url = url.replaceAll("∕|⁄|%E2%81%84|%E2%88%95", "/");
                 }
                 if (Browser.isTonsitePunycode(url)) continue;
-                spannable.setSpan(new URLSpanReplacement(url, run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                final URLSpanReplacement replacement = new URLSpanReplacement(url, run);
+                replacement.cryptogramText = org.cryptogram.Links.around(text, run.urlEntity.offset, run.urlEntity.offset + run.urlEntity.length);
+                spannable.setSpan(replacement, run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (run.urlEntity instanceof TLRPC.TL_messageEntityMentionName) {
                 spannable.setSpan(new URLSpanUserMention("" + ((TLRPC.TL_messageEntityMentionName) run.urlEntity).user_id, t, run), run.start, run.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (run.urlEntity instanceof TLRPC.TL_inputMessageEntityMentionName) {

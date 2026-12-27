@@ -105,7 +105,7 @@ public class NewsLinks {
 
     private void open(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, boolean fromMenu) {
         if (span == null || fragment.getParentActivity() == null) return;
-        org.cryptogram.Links.pressed(view == null ? null : view.getText(), span);
+        org.cryptogram.Links.pressed(span);
         if (span instanceof URLSpanMono) {
             copyMono(message, (URLSpanMono) span);
         } else if (span instanceof URLSpanUserMention) {

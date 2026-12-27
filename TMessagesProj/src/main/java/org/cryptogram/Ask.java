@@ -9,6 +9,7 @@ import android.content.Context;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.LaunchActivity;
@@ -34,6 +35,9 @@ public final class Ask {
     private static boolean hold(Context context, String title, String text, Runnable run, Utilities.Callback<Dialog> show) {
         if (agreed || !Extras.askFirst()) {
             return false;
+        }
+        if (SharedConfig.appLocked) {
+            return true; // no question over the lock screen, and nothing is sent from behind it
         }
         Activity activity = AndroidUtilities.findActivity(context);
         if (activity == null || activity.isFinishing()) {

@@ -222,21 +222,33 @@ public final class Extras {
         prefs().edit().putBoolean("ask_first", value).apply();
     }
 
-    private static volatile Boolean htmlOff;
+    private static volatile Boolean html;
 
-    /** Messages with a program inside (Telegram's widgets) do not run. With the spare passcode they do, as in the usual Telegram. */
-    public static boolean htmlOff() {
-        Boolean value = htmlOff;
+    /**
+     * Messages with a program inside (Telegram's widgets): they start by themselves, so nothing of them runs until the
+     * user has allowed it. The same with the spare passcode: Telegram's own switch leaves the same empty place.
+     */
+    public static boolean html() {
+        Boolean value = html;
         if (value == null) {
-            htmlOff = value = prefs().getBoolean("html_off", false);
+            html = value = prefs().getBoolean("html_on", false);
         }
-        return value && !Duress.isActive();
+        return value;
     }
 
-    public static void setHtmlOff(boolean value) {
-        htmlOff = value;
-        prefs().edit().putBoolean("html_off", value).apply();
-        org.telegram.utils.twidget.WidgetMedia.onKillSwitch(); // stops those that are running
+    public static void setHtml(boolean value) {
+        html = value;
+        prefs().edit().putBoolean("html_on", value).apply();
+        if (value) {
+            org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(ApplicationLoader.applicationContext));
+        } else {
+            org.telegram.utils.twidget.WidgetMedia.onKillSwitch(); // stops those that are running
+        }
+    }
+
+    /** What stands in place of such a message, null for nothing. */
+    public static String htmlNote() {
+        return html() || Duress.isActive() ? null : Lang.t("html.note");
     }
 
     /** The app is locked together with the screen of the phone, not only after some minutes. */

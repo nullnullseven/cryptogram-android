@@ -8,16 +8,16 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.style.URLSpan;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.TypefaceSpan;
+import org.telegram.ui.Components.URLSpanReplacement;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.List;
@@ -45,23 +45,36 @@ public final class Links {
         return !Duress.isActive() && (Extras.confirmLinks() || url != null && falseText(CleanLinks.clean(Uri.parse(url))) != null);
     }
 
-    /** A link in a text is being pressed: remember what the text says. */
-    public static void pressed(CharSequence text, Object span) {
-        pressedText = pressedKey = null;
-        if (!(text instanceof Spanned) || !(span instanceof URLSpan) || ((URLSpan) span).getURL() == null) {
-            return;
-        }
-        final int start = ((Spanned) text).getSpanStart(span), end = ((Spanned) text).getSpanEnd(span);
-        if (start >= 0 && end > start) {
-            pressed(text.subSequence(start, end).toString(), ((URLSpan) span).getURL());
-        }
+    /** A link in a text is being pressed: remember what the text says. Only a {@link URLSpanReplacement} may lead elsewhere. */
+    public static void pressed(Object span) {
+        final URLSpanReplacement link = span instanceof URLSpanReplacement ? (URLSpanReplacement) span : null;
+        pressed(link == null ? null : link.cryptogramText, link == null ? null : link.getURL());
     }
 
-    public static void pressed(MessageObject message, Object span) {
-        pressed(message == null ? null : message.caption, span);
-        if (pressedKey == null) {
-            pressed(message == null ? null : message.messageText, span);
+    /**
+     * What a reader sees at a link: its words, and if there is no address in them, also what is joined to them.
+     * Otherwise a link on "google" with a plain ".com" after it would promise nothing.
+     */
+    public static String around(CharSequence text, int start, int end) {
+        if (text == null || start < 0 || end > text.length() || start >= end) {
+            return null;
         }
+        final String own = text.subSequence(start, Math.min(end, start + 1000)).toString();
+        if (!TextLinks.find(clean(own)).isEmpty() || NAME.matcher(clean(own)).find()) {
+            return own;
+        }
+        final int from = start, to = end;
+        while (start > 0 && from - start < 100 && !Character.isWhitespace(text.charAt(start - 1))) {
+            start--;
+        }
+        while (end < text.length() && end - to < 100 && !Character.isWhitespace(text.charAt(end))) {
+            end++;
+        }
+        return text.subSequence(start, Math.min(end, from + 1000)).toString();
+    }
+
+    private static String clean(String text) {
+        return text.replaceAll("[\\u00AD\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]", "");
     }
 
     public static void pressed(String text, String url) {
@@ -71,7 +84,7 @@ public final class Links {
 
     /** The address in the text of the pressed link if the link leads somewhere else, otherwise null. */
     private static String falseText(Uri uri) {
-        final String key = pressedKey == null ? null : key(uri);
+        final String key = pressedKey == null ? null : key(CleanLinks.clean(uri));
         return key != null && key.equals(pressedKey) ? claimed(pressedText, key) : null;
     }
 
@@ -82,7 +95,7 @@ public final class Links {
         if (text == null || url == null) {
             return null;
         }
-        text = text.replaceAll("[\\u00AD\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]", "");
+        text = clean(text);
         final String[] target = place(url);
         String first = null;
         for (TextLinks.Link link : TextLinks.find(text)) {
@@ -166,6 +179,9 @@ public final class Links {
         if (scheme.equals("tel") || scheme.equals("mailto") || "https".equals(scheme) && "telegram.org".equalsIgnoreCase(uri.getEncodedAuthority())) {
             return false; // the dialer and the mail ask themselves; Telegram's own help
         }
+        if (SharedConfig.appLocked) {
+            return true; // an answer that came too late: nothing opens behind the lock and no question lies over it
+        }
         final String key = key(uri);
         if (key.equals(confirmed) && SystemClock.elapsedRealtime() - confirmedAt < CONFIRMED_FOR) {
             return false;
@@ -179,7 +195,7 @@ public final class Links {
         }
         final Activity on = activity;
         AndroidUtilities.runOnUIThread(() -> {
-            if (on.isFinishing() || shown != null && shown.isShowing()) {
+            if (on.isFinishing() || SharedConfig.appLocked || shown != null && shown.isShowing()) {
                 return;
             }
             final AlertDialog.Builder builder = new AlertDialog.Builder(on);

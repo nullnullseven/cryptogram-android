@@ -998,6 +998,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                                     dismiss();
                                 }
                             } else if (fragment != null) {
+                                org.cryptogram.Links.pressed(urlSpan);
                                 AlertsCreator.showOpenUrlAlert(fragment, urlSpan.getURL(), false, false);
                             }
                         }

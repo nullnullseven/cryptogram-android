@@ -3048,7 +3048,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                             return;
                         }
                         MessageObject messageObject = cell.getMessageObject();
-                        org.cryptogram.Links.pressed(messageObject, url);
+                        org.cryptogram.Links.pressed(url);
                         if (url instanceof URLSpanMono) {
                             ((URLSpanMono) url).copyToClipboard();
                             if (AndroidUtilities.shouldShowClipboardToast()) {

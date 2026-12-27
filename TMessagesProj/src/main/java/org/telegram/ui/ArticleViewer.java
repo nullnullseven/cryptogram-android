@@ -733,10 +733,17 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         return sb;
     }
 
+    private void cryptogramPressed(TextPaintUrlSpan span) {
+        final CharSequence text = pressedLinkOwnerLayout == null ? null : pressedLinkOwnerLayout.getText();
+        final Spanned spanned = text instanceof Spanned ? (Spanned) text : null;
+        org.cryptogram.Links.pressed(spanned == null ? null : org.cryptogram.Links.around(text, spanned.getSpanStart(span), spanned.getSpanEnd(span)), span.getUrl());
+    }
+
     public void handleLinkClick(WebpageAdapter adapter, TextPaintUrlSpan span) {
         if (span == null) return;
         final String url = span.getUrl();
         if (url == null) return;
+        cryptogramPressed(span);
         if (linkSheet != null) {
             linkSheet.dismiss();
             linkSheet = null;
@@ -1460,6 +1467,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                     try {
                         windowView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     } catch (Exception ignored) {}
+                    cryptogramPressed(pressedLink.getSpan());
                     showCopyPopup(pressedLink.getSpan().getUrl());
                     pressedLink = null;
                     pressedLinkOwnerLayout = null;

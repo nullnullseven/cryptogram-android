@@ -2139,6 +2139,9 @@ public class RichMessageLayout {
         formatText(text, out, flags);
         if (out.length() > start) {
             setSpansWithoutClash(span, out, start, out.length());
+            if (span instanceof URLSpanReplacement) {
+                ((URLSpanReplacement) span).cryptogramText = org.cryptogram.Links.around(out, start, out.length());
+            }
         }
         return out;
     }

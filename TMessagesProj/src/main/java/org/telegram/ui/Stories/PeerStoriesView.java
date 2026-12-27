@@ -944,6 +944,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
             @Override
             public void onLinkClick(CharacterStyle span, View spoilersTextView) {
+                org.cryptogram.Links.pressed(span);
                 if (span instanceof URLSpanUserMention) {
                     TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(Utilities.parseLong(((URLSpanUserMention) span).getURL()));
                     if (user != null) {
