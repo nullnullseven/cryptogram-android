@@ -527,20 +527,24 @@ public class BackupActivity extends UniversalFragment {
     }
 
     private void secret(AlertDialog.Builder builder) {
+        secret(this, builder);
+    }
+
+    private static void secret(BaseFragment screen, AlertDialog.Builder builder) {
         AlertDialog dialog = builder.create();
         if (dialog.getWindow() != null) {
             dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
         dialog.setCanceledOnTouchOutside(false);
-        showDialog(dialog);
+        screen.showDialog(dialog);
     }
 
-    private EditTextBoldCursor field(FrameLayout frame, int inputType, String hint) {
+    private static EditTextBoldCursor field(FrameLayout frame, int inputType, String hint) {
         return field(frame, inputType, hint, true);
     }
 
-    private EditTextBoldCursor field(FrameLayout frame, int inputType, String hint, boolean focus) {
-        EditTextBoldCursor edit = new EditTextBoldCursor(getParentActivity());
+    private static EditTextBoldCursor field(FrameLayout frame, int inputType, String hint, boolean focus) {
+        EditTextBoldCursor edit = new EditTextBoldCursor(frame.getContext());
         edit.setInputType(inputType);
         edit.setHint(hint);
         edit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
@@ -688,18 +692,25 @@ public class BackupActivity extends UniversalFragment {
     }
 
     private void askPasscode(Runnable next) {
+        askPasscode(this, next);
+    }
+
+    static void askPasscode(BaseFragment screen, Runnable next) {
+        if (screen.getParentActivity() == null) {
+            return;
+        }
         if (SharedConfig.passcodeHash.length() == 0) {
             next.run();
             return;
         }
         if (SharedConfig.passcodeRetryInMs > 0) {
-            message(t("pass.tooMany"), t("pass.tooManyText"), null);
+            Phones.message(screen, t("pass.tooMany"), t("pass.tooManyText"));
             return;
         }
-        FrameLayout frame = new FrameLayout(getParentActivity());
+        FrameLayout frame = new FrameLayout(screen.getParentActivity());
         EditTextBoldCursor edit = field(frame, SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN
                 ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, t("pass.hint"));
-        secret(new AlertDialog.Builder(getParentActivity()).setTitle(t("pass.title")).setView(frame)
+        secret(screen, new AlertDialog.Builder(screen.getParentActivity()).setTitle(t("pass.title")).setView(frame)
                 .setPositiveButton(LocaleController.getString(R.string.Done), (d, w) -> {
                     AndroidUtilities.hideKeyboard(edit);
                     if (Duress.confirm(edit.getText().toString())) {
@@ -708,7 +719,7 @@ public class BackupActivity extends UniversalFragment {
                         AndroidUtilities.runOnUIThread(next, 200);
                     } else {
                         SharedConfig.increaseBadPasscodeTries();
-                        message(t("pass.wrong"), "", null);
+                        AndroidUtilities.runOnUIThread(() -> Phones.message(screen, t("pass.wrong"), ""), 250);
                     }
                 })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> AndroidUtilities.hideKeyboard(edit)));

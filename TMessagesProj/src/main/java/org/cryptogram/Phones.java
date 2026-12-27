@@ -32,10 +32,10 @@ import java.util.Set;
 
 public class Phones extends UniversalFragment {
 
-    private static final int ADD = 1, MAIN = 2, LINKED = 100;
+    private static final int ADD = 1, MAIN = 2, PENDING = 3, LINKED = 100;
 
-    private static final Map<Long, String> asks = new HashMap<>(), offers = new HashMap<>();
-    private static final Set<String> answered = new HashSet<>(), seen = new HashSet<>(), told = new HashSet<>();
+    private static final Map<Long, String> asks = new HashMap<>(), offers = new HashMap<>(), pending = new HashMap<>();
+    private static final Set<String> answered = new HashSet<>(), seen = new HashSet<>(), told = new HashSet<>(), closed = new HashSet<>(), seenOffers = new HashSet<>();
     private static final Set<Long> done = new HashSet<>(), working = new HashSet<>();
     private static boolean planned;
 
@@ -88,6 +88,10 @@ public class Phones extends UniversalFragment {
         }
         boolean main = crypto.isMain();
         names.clear();
+        if (isPending(currentAccount, crypto)) {
+            items.add(UItem.asButton(PENDING, t("phones.pending")).accent());
+            items.add(UItem.asShadow(t("phones.pendingNote")));
+        }
         items.add(UItem.asButton(0, t("phones.this"), t(main ? "phones.main" : "phones.second")));
         for (Map.Entry<String, Long> phone : crypto.linkedPhones().entrySet()) {
             items.add(UItem.asButton(LINKED + names.size(), t("phones.linked"), LocaleController.formatDateAudio(phone.getValue(), true)));
@@ -110,7 +114,14 @@ public class Phones extends UniversalFragment {
         if (getParentActivity() == null || crypto == null) {
             return;
         }
-        if (item.id == ADD) {
+        if (item.id == PENDING) {
+            String ask = pending.get(me(currentAccount));
+            if (!isPending(currentAccount, crypto)) {
+                update();
+            } else {
+                question(this, currentAccount, crypto, ask);
+            }
+        } else if (item.id == ADD) {
             add(crypto);
         } else if (item.id == MAIN) {
             showDialog(new AlertDialog.Builder(getParentActivity())
@@ -165,6 +176,31 @@ public class Phones extends UniversalFragment {
         return false;
     }
 
+    private static boolean isPending(int account, GroupCrypto crypto) {
+        String ask = pending.get(me(account));
+        return ask != null && crypto.isAsk(ask, Groups.now(account));
+    }
+
+    private static void forget(int account, String ask) {
+        closed.add(ask);
+        if (ask.equals(pending.get(me(account)))) {
+            pending.remove(me(account));
+        }
+        refresh();
+    }
+
+    private static void refresh() {
+        BaseFragment screen = LaunchActivity.getSafeLastFragment();
+        if (screen instanceof Phones) {
+            ((Phones) screen).update();
+        }
+    }
+
+    private static String waitText() {
+        return t("phones.waitText") + "\n\n" + t("phones.waitPath", LocaleController.getString(R.string.Settings),
+                LocaleController.getString(R.string.SettingsPrivacySecurity), t("copy.title"), t("phones.title"));
+    }
+
     private static long me(int account) {
         return UserConfig.getInstance(account).getClientUserId();
     }
@@ -210,7 +246,7 @@ public class Phones extends UniversalFragment {
             if (error != null) {
                 Groups.toast(error);
             } else {
-                message(screen, t("phones.waitTitle"), t("phones.waitText"));
+                message(screen, t("phones.waitTitle"), waitText());
                 waitFor(account);
             }
         });
@@ -243,7 +279,7 @@ public class Phones extends UniversalFragment {
         }
     }
 
-    private static void message(BaseFragment screen, String title, String text) {
+    static void message(BaseFragment screen, String title, String text) {
         if (screen == null || screen.getParentActivity() == null || Duress.covered()) {
             return;
         }
@@ -264,6 +300,9 @@ public class Phones extends UniversalFragment {
         if (step == 1 && crypto.isAsk(text, now)) {
             AndroidUtilities.runOnUIThread(() -> {
                 seen.add(text);
+                if (!closed.contains(text) && !text.equals(pending.put(me(account), text))) {
+                    refresh();
+                }
                 if (!answered.contains(text)) {
                     asks.put(me(account), text);
                     show();
@@ -278,6 +317,7 @@ public class Phones extends UniversalFragment {
             });
         } else if (step == 2 && crypto.offerCode(text) != null) {
             AndroidUtilities.runOnUIThread(() -> {
+                seenOffers.add(text);
                 if (!answered.contains(text)) {
                     offers.put(me(account), text);
                     show();
@@ -351,7 +391,7 @@ public class Phones extends UniversalFragment {
                 finished(account, crypto, chats);
             })) {
                 offers.remove(me);
-                answered.add(offer);
+                answered.addAll(seenOffers);
                 sendReady(account, crypto.ready(offer));
             }
             return;
@@ -359,7 +399,7 @@ public class Phones extends UniversalFragment {
         if (ready.contains(me)) {
             String[] pair = confirming.get(me);
             String same = pair == null ? null : crypto.askCode(pair[0], Groups.now(account));
-            if (same == null || showCode(screen, same, () -> approve(account, crypto, pair[0]))) {
+            if (same == null || showCode(screen, same, () -> AndroidUtilities.runOnUIThread(() -> BackupActivity.askPasscode(screen, () -> approve(account, crypto, pair[0])), 250))) {
                 ready.remove(me);
                 confirming.remove(me);
                 waiting.remove(account);
@@ -386,18 +426,24 @@ public class Phones extends UniversalFragment {
             asks.remove(me);
             return;
         }
+        question(screen, account, crypto, ask);
+    }
+
+    private static void question(BaseFragment screen, int account, GroupCrypto crypto, String ask) {
         if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
                 .setTitle(t("phones.askTitle"))
                 .setMessage(t("phones.askText"))
                 .setPositiveButton(t("phones.compare"), (d, w) -> AndroidUtilities.runOnUIThread(() -> compare(screen, account, crypto, ask), 250))
                 .setNegativeButton(t("phones.notMe"), (d, w) -> {
+                    forget(account, ask);
                     clean(account);
                     AndroidUtilities.runOnUIThread(() -> message(screen, t("phones.notMe"), t("phones.notMeText")), 250);
                 })
                 .create()) != null) {
-            asks.remove(me);
+            asks.remove(me(account));
             answered.addAll(seen);
-            confirming.remove(me);
+            confirming.remove(me(account));
+            ready.remove(me(account));
         }
     }
 
@@ -449,6 +495,9 @@ public class Phones extends UniversalFragment {
     }
 
     private static void approve(int account, GroupCrypto crypto, String ask) {
+        if (Duress.isActive()) {
+            return;
+        }
         List<Long> chats = Groups.lockedChats(account);
         chats.remove(me(account));
         String answer;
@@ -465,6 +514,7 @@ public class Phones extends UniversalFragment {
         Groups.sendService(account, me(account), answer, problem -> {
             Groups.toast(problem == null ? t("phones.doneTitle") : problem);
             if (problem == null) {
+                AndroidUtilities.runOnUIThread(() -> forget(account, ask));
                 for (long dialogId : chats) {
                     if (crypto.replaced(dialogId)) {
                         crypto.want(dialogId, true);
