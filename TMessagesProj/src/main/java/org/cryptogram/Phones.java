@@ -142,11 +142,6 @@ public class Phones extends UniversalFragment {
         return UserConfig.getInstance(account).getClientUserId();
     }
 
-    static boolean mustChoose(GroupCrypto crypto, long dialogId) {
-        return crypto.isMain() && !crypto.isJoined(dialogId)
-                && (crypto.replaced(dialogId) || !crypto.flag("alone") && (crypto.otherSeen(dialogId) || !crypto.joinedAnywhere()));
-    }
-
     static void choose(BaseFragment screen, int account, Runnable onlyThis, Runnable cancelled) {
         AndroidUtilities.runOnUIThread(() -> {
             boolean[] chosen = new boolean[1];
@@ -270,7 +265,13 @@ public class Phones extends UniversalFragment {
             String code = crypto.offerCode(offer);
             if (code == null) {
                 offers.remove(me);
-            } else if (showCode(screen, code, () -> finished(account, crypto, crypto.acceptOffer(offer)))) {
+            } else if (showCode(screen, code, () -> {
+                List<Long> chats = crypto.acceptOffer(offer);
+                if (chats == null) {
+                    Groups.toast(t("phones.waitTitle"));
+                }
+                finished(account, crypto, chats);
+            })) {
                 offers.remove(me);
                 answered.add(offer);
             }
@@ -339,7 +340,17 @@ public class Phones extends UniversalFragment {
                     Groups.toast(t("key.prepare"));
                     return;
                 }
-                Groups.sendService(account, me(account), answer, problem -> Groups.toast(problem == null ? t("phones.doneTitle") : problem));
+                Groups.sendService(account, me(account), answer, problem -> {
+                    Groups.toast(problem == null ? t("phones.doneTitle") : problem);
+                    if (problem == null) {
+                        for (long dialogId : chats) {
+                            if (crypto.replaced(dialogId)) {
+                                crypto.want(dialogId, true);
+                            }
+                        }
+                        work(account);
+                    }
+                });
             });
         });
     }

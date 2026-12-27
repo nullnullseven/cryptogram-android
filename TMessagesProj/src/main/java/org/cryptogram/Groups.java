@@ -527,7 +527,8 @@ public final class Groups {
         if ("HKAL".indexOf(type) >= 0 && !forwarded && (from == dialogId || dialogId < 0 || result.kind == GroupCrypto.Kind.HELLO_LINKED)) {
             handOut(account, dialogId);
         }
-        if (result.kind == GroupCrypto.Kind.REJECTED && type != 'M' && !crypto.drops(dialogId).isEmpty()) {
+        if (type == 'X' && from == UserConfig.getInstance(account).getClientUserId() ? !crypto.chatsToDrop().isEmpty()
+                : result.kind == GroupCrypto.Kind.REJECTED && type != 'M' && !crypto.drops(dialogId).isEmpty()) {
             Phones.work(account);
         }
         return opened;
@@ -1360,7 +1361,7 @@ public final class Groups {
                         reopen(chat);
                         BackupHints.onLocked();
                     });
-                    if (Phones.mustChoose(crypto, dialogId)) {
+                    if (crypto.mustAsk(dialogId)) {
                         Phones.choose(chat, account, go, () -> {});
                     } else {
                         go.run();
@@ -1470,7 +1471,7 @@ public final class Groups {
                 .setMessage(t(crypto.replaced(dialogId) ? "lock.replaced" : "lock.newHere") + "\n\n" + t("lock.phoneText"))
                 .setPositiveButton(t(sending ? "lock.connectSend" : "lock.connect"), (d, w) -> {
                     chosen[0] = true;
-                    if (Phones.mustChoose(crypto, dialogId)) {
+                    if (crypto.mustAsk(dialogId)) {
                         Phones.choose(screen, account, go, () -> cancelled.done(null));
                     } else {
                         go.run();

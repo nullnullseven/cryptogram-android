@@ -795,7 +795,13 @@ public final class GroupCrypto {
         boolean[] removed = new boolean[1];
         for (String path : store.keys("g/")) {
             if (path.endsWith("/dev/" + from) || path.endsWith("/pending/" + from)) {
-                removed[0] |= remove(path, from) && path.startsWith("g/" + group + "/dev/");
+                boolean now = remove(path, from), here = path.startsWith("g/" + group + "/");
+                removed[0] |= now && path.startsWith("g/" + group + "/dev/");
+                byte[] own = now && !here && from == me ? store.get(path) : null;
+                String chat = path.substring(0, path.indexOf('/', 2));
+                if (own != null && Arrays.equals(root, myRoot()) && created(entryBundle(entries(own).get(0))) == 0 && store.get(chat + "/wrap") != null) {
+                    store.put(chat + "/drop/" + name(key), data);
+                }
             }
         }
         byte[] cut = store.get("g/" + group + "/cut/" + from + "/" + name(key));
@@ -909,6 +915,11 @@ public final class GroupCrypto {
 
     public synchronized boolean isAskForMain(String text, long now) {
         return !isMain() && ask(text, now) != null;
+    }
+
+    public synchronized boolean mustAsk(long group) {
+        return isMain() && !isJoined(group) && linkedPhones().isEmpty()
+                && (replaced(group) || !flag("alone") && (otherSeen(group) || !joinedAnywhere()));
     }
 
     public synchronized boolean hasRoomFor(String text, long now) {
