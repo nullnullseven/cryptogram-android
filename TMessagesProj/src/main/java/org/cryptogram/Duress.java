@@ -212,6 +212,8 @@ public final class Duress {
         }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
+                // the settings of the phone list the accounts, its phone book has their contacts
+                ContactsController.getInstance(a).checkAppAccount();
                 // the last messages in the chat list keep the text they were made with
                 Groups.refreshPreviews(a);
                 refresh(a);
@@ -237,6 +239,9 @@ public final class Duress {
     }
 
     private static void refresh(int account) {
+        if (active) {
+            NotificationsController.getInstance(account).cryptogramForgetHidden();
+        }
         // a non-null argument makes sorting work even while the main screen is paused
         MessagesController.getInstance(account).sortDialogs(new LongSparseArray<>());
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);

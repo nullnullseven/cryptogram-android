@@ -382,7 +382,7 @@ public class NotificationsController extends BaseController implements Notificat
     // Wallet requests are local notifications, never synthetic chat messages or stored FCM messages.
     public void showTonConnectNotification(String dapp, long time) {
         notificationsQueue.postRunnable(() -> {
-            if (!getUserConfig().isClientActivated()
+            if (!org.cryptogram.Duress.showsAccount(currentAccount)
                     || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
                 return;
             }
@@ -3691,6 +3691,49 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    /**
+     * Cryptogram: the settings of Android list the names of accounts and of chats with a sound of their own, and the latest
+     * conversations. What the spare passcode hides leaves these lists; with the next notification it is made anew.
+     */
+    public void cryptogramForgetHidden() {
+        Runnable forget = () -> {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    if (org.cryptogram.Duress.hidesAccount(currentAccount)) {
+                        for (String group : new String[]{"channels", "groups", "stories", "reactions", "private", "other"}) {
+                            systemNotificationManager.deleteNotificationChannelGroup(group + currentAccount);
+                        }
+                        systemNotificationManager.deleteNotificationChannel("wallet_tonconnect_" + currentAccount);
+                        channelGroupsCreated = false;
+                    }
+                    String start = currentAccount + "channel_";
+                    for (NotificationChannel channel : systemNotificationManager.getNotificationChannels()) {
+                        String id = channel.getId();
+                        int end = id.startsWith(start) ? id.indexOf('_', start.length()) : -1;
+                        // the common channels have a word there and not a number
+                        if (end > 0 && org.cryptogram.Duress.hides(currentAccount, Utilities.parseLong(id.substring(start.length(), end)))) {
+                            systemNotificationManager.deleteNotificationChannel(id);
+                        }
+                    }
+                }
+                ArrayList<String> ids = new ArrayList<>();
+                for (ShortcutInfoCompat shortcut : ShortcutManagerCompat.getShortcuts(ApplicationLoader.applicationContext, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC | ShortcutManagerCompat.FLAG_MATCH_CACHED)) {
+                    String id = shortcut.getId();
+                    if (id.startsWith("ndid_") && org.cryptogram.Duress.hides(currentAccount, Utilities.parseLong(id.substring(5)))) {
+                        ids.add(id);
+                    }
+                }
+                if (!ids.isEmpty()) {
+                    ShortcutManagerCompat.removeLongLivedShortcuts(ApplicationLoader.applicationContext, ids);
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        };
+        notificationsQueue.postRunnable(forget);
+        notificationsQueue.postRunnable(forget, 5000); // a notification that was on its way could bring them back
+    }
+
     private boolean unsupportedNotificationShortcut() {
         return Build.VERSION.SDK_INT < 29 || !SharedConfig.chatBubbles;
     }
@@ -4201,7 +4244,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private void showOrUpdateNotification(boolean notifyAboutLast) {
-        if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
+        if (!org.cryptogram.Duress.showsAccount(currentAccount) || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
             dismissNotification();
             return;
         }

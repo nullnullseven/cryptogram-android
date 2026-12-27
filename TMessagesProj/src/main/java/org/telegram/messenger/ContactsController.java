@@ -398,7 +398,7 @@ public class ContactsController extends BaseController {
                     for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
                         TLRPC.User user = UserConfig.getInstance(b).getCurrentUser();
                         if (user != null) {
-                            if (acc.name.equals("" + user.id)) {
+                            if (acc.name.equals("" + user.id) && !org.cryptogram.Duress.hidesAccount(b)) {
                                 if (b == currentAccount) {
                                     systemAccount = acc;
                                 }
@@ -421,7 +421,7 @@ public class ContactsController extends BaseController {
             }
             if (getUserConfig().isClientActivated()) {
                 readContacts();
-                if (systemAccount == null) {
+                if (systemAccount == null && !org.cryptogram.Duress.hidesAccount(currentAccount)) {
                     try {
                         systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
                         am.addAccountExplicitly(systemAccount, "", null);
