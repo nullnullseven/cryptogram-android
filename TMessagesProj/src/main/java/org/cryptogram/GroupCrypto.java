@@ -48,6 +48,7 @@ public final class GroupCrypto {
     static final long ROTATE_SENDER_KEY_SEC = 7 * 86400;
     static final long ROTATE_WRAP_KEY_SEC = 30 * 86400;
     static final int ROTATE_AFTER_MESSAGES = 400;
+    static final long PAIR_SEC = 15 * 86400;
 
     private static final int OLD_BUNDLE = 8 + 32 + 32 + 4 + 64;
     private static final int ASK = OLD_BUNDLE;
@@ -1769,7 +1770,7 @@ public final class GroupCrypto {
             return null;
         }
         long age = now - ByteBuffer.wrap(pair).getLong(32), messages = sent - ByteBuffer.wrap(pair).getLong(40);
-        return age < 0 || age > ROTATE_WRAP_KEY_SEC || messages < 0 || messages > PAIR_MESSAGES ? null : pair;
+        return age < 0 || age > PAIR_SEC || messages < 0 || messages > PAIR_MESSAGES ? null : pair;
     }
 
     private static void directory(List<Outgoing> out, String type, List<byte[]> bundles, byte[] told) {
