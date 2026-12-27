@@ -469,16 +469,20 @@ public class Phones extends UniversalFragment {
                 return;
             }
             waitFor(account);
-            if (screen.getParentActivity() != null && !Duress.covered() && !ready.contains(me(account))) {
-                screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+            String code = crypto.askCode(ask, Groups.now(account));
+            if (code != null && screen.getParentActivity() != null && !Duress.covered() && !ready.contains(me(account))) {
+                AlertDialog dialog = new AlertDialog.Builder(screen.getParentActivity())
                         .setTitle(t("phones.readyTitle"))
-                        .setMessage(t("phones.readyText"))
+                        .setMessage(Groups.pretty(code) + "\n\n" + t("phones.readyText", t("lock.match")))
                         .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> {
                             confirming.remove(me(account));
                             ready.remove(me(account));
                             waiting.remove(account);
                         })
-                        .create());
+                        .create();
+                if (screen.showDialog(dialog) != null) {
+                    dialog.setCanceledOnTouchOutside(false);
+                }
             }
         });
     }
