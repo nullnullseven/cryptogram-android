@@ -34,7 +34,7 @@ public class Phones extends UniversalFragment {
     private static final int ADD = 1, MAIN = 2, LINKED = 100;
 
     private static final Map<Long, String> asks = new HashMap<>(), offers = new HashMap<>();
-    private static final Set<String> answered = new HashSet<>();
+    private static final Set<String> answered = new HashSet<>(), told = new HashSet<>();
     private static final Set<Long> done = new HashSet<>(), working = new HashSet<>();
     private static boolean planned;
 
@@ -111,6 +111,7 @@ public class Phones extends UniversalFragment {
                         wantLocked(currentAccount, crypto);
                         update();
                         work(currentAccount);
+                        look(currentAccount);
                     })
                     .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                     .create());
@@ -210,6 +211,13 @@ public class Phones extends UniversalFragment {
                     show();
                 }
             });
+        } else if (step == 1 && crypto.isAskForMain(text, now)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!told.contains(text)) {
+                    asks.put(me(account), text);
+                    show();
+                }
+            });
         } else if (step == 2 && crypto.offerCode(text) != null) {
             AndroidUtilities.runOnUIThread(() -> {
                 if (!answered.contains(text)) {
@@ -272,6 +280,18 @@ public class Phones extends UniversalFragment {
             return;
         }
         long now = Groups.now(account);
+        if (crypto.isAskForMain(ask, now)) {
+            if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                    .setTitle(t("phones.askTitle"))
+                    .setMessage(t("phones.secondNote"))
+                    .setPositiveButton(t("phones.title"), (d, w) -> screen.presentFragment(new Phones()))
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .create()) != null) {
+                asks.remove(me);
+                told.add(ask);
+            }
+            return;
+        }
         if (!crypto.isAsk(ask, now)) {
             asks.remove(me);
             return;
