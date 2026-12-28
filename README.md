@@ -34,7 +34,7 @@ Cryptogram takes into account the recommendations of security experts and human 
 
 **Telegram is only the postman here.** A message is encrypted on your phone before it is sent and decrypted only on the phones of the people you are talking to. The private Signal keys are created on the phone and are never sent to Telegram: only encrypted data and public keys pass through its server, and they are not enough to read the conversation. To make sure nobody has swapped the public keys on the way, compare the digits with the other person.
 
-* **You decide when to encrypt.** Without the lock, a chat stays an ordinary Telegram chat, and a notice at the top says so.
+* **You decide when to encrypt.** The lock is open by default so that you can keep chatting as usual with people who do not use Cryptogram: they could not read an encrypted message. Without the lock, a chat stays an ordinary Telegram chat, and a notice at the top says so.
 * **Encrypted:** text, photos, videos, voice messages, files and stickers.
 * **Only the members have the keys.** Keys are created and stored on their phones.
 * **Keys are protected twice:** with conventional (X25519) and post-quantum (ML-KEM-768) cryptography. An attacker has to break both to open a key in transit.
