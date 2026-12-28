@@ -139,6 +139,37 @@ python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk down
 
 `apkdiff.py` 会比较两个文件的内容。唯一的差别应当是签名。
 
+## 支持本项目
+
+Cryptogram 是免费的，任何功能都不依赖捐赠。如果它对您有用，欢迎支持它的开发：
+
+**Monero (XMR)**
+```
+8C2yWmpDVKY29Rg54DHy6M9JxCLTxJrB3NKMcXnWeNYD58USoPBqzGp7iALfEEvkiJAsNjxrfmMZNFKcAwKtUFby8UkDQRt
+```
+
+**Zcash (ZEC), 隐私地址**
+```
+u1v6kc57pdtum5jjrwjq080sjvf6mvfxh42pqxz5e89zyjnqcj9pec7kprrannen0dqwnahg8jpmtm2hnq6pstwxjhfz3hllph4g6pksvx
+```
+
+**Zcash (ZEC), 透明地址**
+```
+t1Npz7jgAtfCQV7Y2qWpZnEqAPMyUHqeVVe
+```
+
+**Bitcoin (BTC)**
+```
+bc1ql2vfup3wq5u75zey354ve2f3ujssnr00jghxz9
+```
+
+**Ethereum (ETH)**
+```
+0xCa7Df21cFD16f1b8498De0a5434a0CeAbFAdf1Bf
+```
+
+Monero 和 Zcash 隐私地址最能保护您的隐私：其他货币的转账对所有人可见。
+
 ## 许可证与致谢
 
 Telegram 的代码采用 GPL-2.0 或更高版本许可，libsignal 采用 AGPL-3.0 许可。整个应用按 GPL-3.0 与 AGPL-3.0 的条款发布。

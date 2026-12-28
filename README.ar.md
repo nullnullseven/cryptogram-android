@@ -145,6 +145,37 @@ python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk down
 
 يقارن `apkdiff.py` محتوى الملفين. ويجب أن يقتصر الاختلاف على التوقيع.
 
+## دعم المشروع
+
+تطبيق Cryptogram مجاني، ولا تعتمد أي ميزة فيه على التبرعات. إذا كان مفيدًا لك فيمكنك دعم تطويره:
+
+**Monero (XMR)**
+```
+8C2yWmpDVKY29Rg54DHy6M9JxCLTxJrB3NKMcXnWeNYD58USoPBqzGp7iALfEEvkiJAsNjxrfmMZNFKcAwKtUFby8UkDQRt
+```
+
+**Zcash (ZEC), عنوان محمي**
+```
+u1v6kc57pdtum5jjrwjq080sjvf6mvfxh42pqxz5e89zyjnqcj9pec7kprrannen0dqwnahg8jpmtm2hnq6pstwxjhfz3hllph4g6pksvx
+```
+
+**Zcash (ZEC), عنوان شفاف**
+```
+t1Npz7jgAtfCQV7Y2qWpZnEqAPMyUHqeVVe
+```
+
+**Bitcoin (BTC)**
+```
+bc1ql2vfup3wq5u75zey354ve2f3ujssnr00jghxz9
+```
+
+**Ethereum (ETH)**
+```
+0xCa7Df21cFD16f1b8498De0a5434a0CeAbFAdf1Bf
+```
+
+يحمي Monero والعنوان المحمي في Zcash خصوصيتك أكثر من غيرهما: فالتحويلات بالعملات الأخرى مرئية للجميع.
+
 ## الترخيص والشكر
 
 شيفرة Telegram مرخّصة بموجب GPL-2.0 أو أي إصدار أحدث، ومكتبة libsignal بموجب AGPL-3.0. ويُوزَّع التطبيق كاملًا بشروط GPL-3.0 مع AGPL-3.0.
