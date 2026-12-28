@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+  <application>
+    <activity-alias android:name="org.telegram.messenger.DefaultIcon" tools:node="remove" />
+    <activity-alias android:name="org.telegram.messenger.VintageIcon" tools:node="remove" />
+    <activity-alias android:name="org.telegram.messenger.AquaIcon" tools:node="remove" />
+    <activity-alias android:name="org.telegram.messenger.PremiumIcon" tools:node="remove" />
+    <activity-alias android:name="org.telegram.messenger.TurboIcon" tools:node="remove" />
+    <activity-alias android:name="org.telegram.messenger.NoxIcon" tools:node="remove" />
+
+    <activity-alias
+      android:name="org.cryptogram.Icon"
+      android:exported="true"
+      android:targetActivity="org.telegram.ui.LaunchActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+      </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+    </activity-alias>
+  </application>
+</manifest>

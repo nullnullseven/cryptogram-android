@@ -155,6 +155,11 @@ android {
         }
     }
 
+    if (project.hasProperty("cryptogram")) {
+        sourceSets.afat.res.srcDirs += 'src/cryptogram/res'
+        sourceSets.afat.manifest.srcFile 'src/cryptogram/AndroidManifest.xml'
+    }
+
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
     defaultConfig {

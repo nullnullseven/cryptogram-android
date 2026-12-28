@@ -1492,6 +1492,9 @@ public class LocaleController {
     // deprecated: String key is no longer necessary
     @Deprecated
     public static String getString(String key, @StringRes int res) {
+        if (BuildConfig.OWN_NAME && res == R.string.AppName) {
+            return "Cryptogram";
+        }
         return getInstance().getStringInternal(key, res);
     }
 

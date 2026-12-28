@@ -7,6 +7,7 @@ import androidx.webkit.UserAgentMetadata;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.TLRPC;
@@ -30,7 +31,7 @@ public final class Device {
     }
 
     public static String appName(TLRPC.TL_authorization session) {
-        return session.api_id == BuildVars.APP_ID ? "Telegram Android" : session.app_name;
+        return session.api_id == BuildVars.APP_ID && !BuildConfig.OWN_NAME ? "Telegram Android" : session.app_name;
     }
 
     public static String shownName(TLRPC.TL_authorization session) {
