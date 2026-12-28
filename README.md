@@ -72,7 +72,7 @@ We deliberately changed nothing in secret chats and leave that work to Telegram'
 
 ## Why it looks like Telegram on the phone
 
-This is deliberate: someone glancing at your phone does not need to know that you use encryption. That is why we say it plainly here: this is a fork, not the official app.
+This is deliberate: someone glancing at your phone does not need to know that you use encryption. With a different icon and name, Cryptogram users would stand out from the crowd; this disguise helps them avoid unwanted questions and extra checks. That is why we say it plainly here: this is a fork, not the official app.
 
 ## What else is added
 
