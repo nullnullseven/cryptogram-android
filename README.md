@@ -165,6 +165,14 @@ bc1ql2vfup3wq5u75zey354ve2f3ujssnr00jghxz9
 ```
 0xCa7Df21cFD16f1b8498De0a5434a0CeAbFAdf1Bf
 ```
+**Tron (TRX)**
+```
+TNroZrpSVihoGVcyGmd2QAUwaPwTxhXcqN
+```
+**Gram (TON)**
+```
+UQCtgzCNJ-BSsRy5RoW2fVsfuWJPKHh_enmLdJzmcuo6tpQA
+```
 
 Monero and shielded Zcash protect your privacy best: transfers in the other currencies are visible to everyone.
 
