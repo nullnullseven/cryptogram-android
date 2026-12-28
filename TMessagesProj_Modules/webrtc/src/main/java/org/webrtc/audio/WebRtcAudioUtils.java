@@ -48,7 +48,7 @@ public final class WebRtcAudioUtils {
     Logging.d(
         tag,
         ("Android SDK: " + Build.VERSION.SDK_INT)
-            + (", Release: " + Build.VERSION.RELEASE)); // Cryptogram: no model, call logs may go to the server
+            + (", Release: " + Build.VERSION.RELEASE));
   }
 
   /**
