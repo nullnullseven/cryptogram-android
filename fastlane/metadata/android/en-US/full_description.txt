@@ -1,0 +1,13 @@
+Cryptogram is an unofficial fork of Telegram. It adds end-to-end encryption, based on the Signal library, to regular private chats and groups: tap the lock, and Telegram's server sees only ciphertext instead of your messages.
+
+* Text, photos, videos, voice messages, files and stickers are encrypted
+* Keys are created on the phone and are never sent to Telegram
+* Post-quantum protection of keys (X25519 and ML-KEM-768)
+* Up to three phones per account, up to 50 people in an encrypted group
+* Backups of chats and keys stay on your phone, protected by a password
+* A secret passcode opens the app without the encrypted chats
+* News feed from channels, RSS and Nostr
+
+This version contains no Google services. Everyone in an encrypted chat needs Cryptogram. Telegram still sees who you talk to and when, the size of messages, and your phone number and IP address.
+
+The app has not been independently audited. If someone's life or freedom depends on a conversation, use SimpleX or Signal.

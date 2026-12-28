@@ -1,0 +1,1 @@
+First release for F-Droid, based on Telegram 13.4.6.

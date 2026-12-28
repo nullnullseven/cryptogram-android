@@ -1,0 +1,1 @@
+F-Droid 首个版本，基于 Telegram 13.4.6。
