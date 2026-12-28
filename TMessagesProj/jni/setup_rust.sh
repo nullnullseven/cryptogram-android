@@ -9,7 +9,7 @@ export PATH="$CARGO_HOME/bin:$PATH"
 
 TARGETS="aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android"
 
-RUSTUP="$CARGO_HOME/bin/rustup"
+RUSTUP="$(command -v rustup || echo "$CARGO_HOME/bin/rustup")"
 if [ ! -x "$RUSTUP" ]; then
     curl -sSf https://sh.rustup.rs \
         | sh -s -- -y --no-modify-path --profile minimal \
