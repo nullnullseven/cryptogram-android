@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" width="128" alt="Cryptogram"></p>
+
 # Cryptogram Android 版
 
 *电报，邮差也能读；密报，只有收件人能读。*
