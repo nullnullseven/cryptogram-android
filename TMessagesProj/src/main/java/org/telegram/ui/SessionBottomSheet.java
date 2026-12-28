@@ -92,8 +92,9 @@ public class SessionBottomSheet extends BottomSheet {
         timeView.setText(timeText);
 
         StringBuilder stringBuilder = new StringBuilder();
-        if (session.device_model.length() != 0) {
-            stringBuilder.append(session.device_model);
+        final String deviceName = org.cryptogram.Device.shownName(session);
+        if (deviceName.length() != 0) {
+            stringBuilder.append(deviceName);
         }
         if (stringBuilder.length() == 0) {
             if (session.platform.length() != 0) {

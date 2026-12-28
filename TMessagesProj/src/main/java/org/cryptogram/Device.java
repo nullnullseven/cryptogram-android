@@ -33,6 +33,23 @@ public final class Device {
         return session.api_id == BuildVars.APP_ID ? "Telegram Android" : session.app_name;
     }
 
+    public static String shownName(TLRPC.TL_authorization session) {
+        return Duress.isActive() && (session.flags & 1) != 0 ? realName(Build.MANUFACTURER, Build.MODEL) : session.device_model;
+    }
+
+    static String realName(String maker, String model) {
+        maker = maker == null || Build.UNKNOWN.equals(maker) ? "" : maker.trim();
+        model = model == null || Build.UNKNOWN.equals(model) ? "" : model.trim();
+        if (model.isEmpty()) {
+            return maker.isEmpty() ? "Android" : capital(maker);
+        }
+        return maker.isEmpty() || model.regionMatches(true, 0, maker, 0, maker.length()) ? capital(model) : capital(maker) + " " + model;
+    }
+
+    private static String capital(String text) {
+        return text.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + text.substring(1);
+    }
+
     public static void maskHttpAgent() {
         try {
             System.setProperty("http.agent", httpAgent());
