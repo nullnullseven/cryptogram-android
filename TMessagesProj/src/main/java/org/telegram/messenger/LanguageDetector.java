@@ -1,5 +1,10 @@
 package org.telegram.messenger;
 
+import android.content.Context;
+import android.os.Build;
+import android.view.textclassifier.TextClassificationManager;
+import android.view.textclassifier.TextLanguage;
+
 public class LanguageDetector {
     public interface StringCallback {
         void run(String str);
@@ -9,7 +14,7 @@ public class LanguageDetector {
     }
 
     public static boolean hasSupport() {
-        return true;
+        return Build.VERSION.SDK_INT >= 29;
     }
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail) {
@@ -17,41 +22,34 @@ public class LanguageDetector {
     }
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail, boolean initializeFirst) {
-        try {
-            if (initializeFirst) {
-                com.google.mlkit.common.sdkinternal.MlKitContext.zza(ApplicationLoader.applicationContext);
-            }
-            com.google.mlkit.nl.languageid.LanguageIdentification.getClient()
-                .identifyLanguage(text)
-                .addOnSuccessListener(str -> {
+        Utilities.globalQueue.postRunnable(() -> {
+            final String language = detect(text);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (language != null) {
                     if (onSuccess != null) {
-                        onSuccess.run(str);
+                        onSuccess.run(language);
                     }
-                })
-                .addOnFailureListener(e -> {
-                    if (onFail != null) {
-                        onFail.run(e);
-                    }
-                });
-        } catch (IllegalStateException e) {
-            if (!initializeFirst) {
-                detectLanguage(text, onSuccess, onFail, true);
-            } else {
-                if (onFail != null) {
-                    onFail.run(e);
+                } else if (onFail != null) {
+                    onFail.run(new Exception("no language detector"));
                 }
-                FileLog.e(e, false);
+            });
+        });
+    }
+
+    private static String detect(String text) {
+        if (!hasSupport()) {
+            return null;
+        }
+        try {
+            final TextLanguage result = ((TextClassificationManager) ApplicationLoader.applicationContext.getSystemService(Context.TEXT_CLASSIFICATION_SERVICE))
+                    .getTextClassifier().detectLanguage(new TextLanguage.Request.Builder(text).build());
+            if (result.getLocaleHypothesisCount() > 0 && result.getConfidenceScore(result.getLocale(0)) >= 0.5f) {
+                return result.getLocale(0).getLanguage();
             }
-        } catch (Exception e) {
-            if (onFail != null) {
-                onFail.run(e);
-            }
-            FileLog.e(e);
-        } catch (Throwable t) {
-            if (onFail != null) {
-                onFail.run(null);
-            }
-            FileLog.e(t, false);
+            return "und";
+        } catch (Throwable e) {
+            FileLog.e(e, false);
+            return null;
         }
     }
 }

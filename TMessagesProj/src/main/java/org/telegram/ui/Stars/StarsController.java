@@ -19,10 +19,10 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.android.billingclient.api.BillingClient;
-import com.android.billingclient.api.BillingFlowParams;
-import com.android.billingclient.api.ProductDetails;
-import com.android.billingclient.api.QueryProductDetailsParams;
+import org.cryptogram.compat.billing.BillingClient;
+import org.cryptogram.compat.billing.BillingFlowParams;
+import org.cryptogram.compat.billing.ProductDetails;
+import org.cryptogram.compat.billing.QueryProductDetailsParams;
 
 import org.json.JSONObject;
 import org.telegram.SQLite.SQLiteCursor;

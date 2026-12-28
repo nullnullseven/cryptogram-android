@@ -60,6 +60,7 @@ public class LocationController extends BaseController implements NotificationCe
     private SparseIntArray requests = new SparseIntArray();
     private LongSparseArray<Boolean> cacheRequests = new LongSparseArray<>();
     private long locationEndWatchTime;
+    private long fixWaitStartTime;
 
     public ArrayList<SharingLocationInfo> sharingLocationsUI = new ArrayList<>();
     private LongSparseArray<SharingLocationInfo> sharingLocationsMapUI = new LongSparseArray<>();
@@ -74,6 +75,7 @@ public class LocationController extends BaseController implements NotificationCe
     private final static int FOREGROUND_UPDATE_TIME = 20 * 1000;
     private final static int WATCH_LOCATION_TIMEOUT = 65 * 1000;
     private final static int SEND_NEW_LOCATION_TIME = 2 * 1000;
+    private final static int FRESH_FIX_MAX_WAIT = 60 * 1000;
 
     private ILocationServiceProvider.ILocationRequest locationRequest;
 
@@ -444,6 +446,11 @@ public class LocationController extends BaseController implements NotificationCe
     }
 
     private boolean shouldStopGps() {
+        final Location location = lastKnownLocation;
+        final boolean fresh = location != null && location.getElapsedRealtimeNanos() / 1_000_000L >= fixWaitStartTime;
+        if (started && !fresh && SystemClock.elapsedRealtime() - fixWaitStartTime < FRESH_FIX_MAX_WAIT) {
+            return false;
+        }
         return SystemClock.elapsedRealtime() > locationEndWatchTime;
     }
 
@@ -840,7 +847,7 @@ public class LocationController extends BaseController implements NotificationCe
         if (started) {
             return;
         }
-        lastLocationStartTime = SystemClock.elapsedRealtime();
+        lastLocationStartTime = fixWaitStartTime = SystemClock.elapsedRealtime();
         started = true;
         boolean ok = false;
         if (checkServices()) {

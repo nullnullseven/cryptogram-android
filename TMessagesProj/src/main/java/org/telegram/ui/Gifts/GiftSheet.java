@@ -59,9 +59,9 @@ import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.GridLayoutManager;
 
-import com.android.billingclient.api.BillingClient;
-import com.android.billingclient.api.ProductDetails;
-import com.android.billingclient.api.QueryProductDetailsParams;
+import org.cryptogram.compat.billing.BillingClient;
+import org.cryptogram.compat.billing.ProductDetails;
+import org.cryptogram.compat.billing.QueryProductDetailsParams;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BillingController;

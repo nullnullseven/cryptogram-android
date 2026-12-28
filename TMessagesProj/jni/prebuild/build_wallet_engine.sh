@@ -34,7 +34,7 @@ rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 cp -R "$ADAPTER_DIR" "$STAGE_DIR/gram-wallet"
 cp -R "$ENGINE_DIR" "$STAGE_DIR/wallet-engine"
-rm -f "$STAGE_DIR/wallet-engine/.git"
+rm -rf "$STAGE_DIR/wallet-engine/.git"
 patch -s -d "$STAGE_DIR/wallet-engine" -p1 \
     < "$JNI_DIR/patches/wallet-engine/0001-sort-cpp-bindgen-type-order.patch"
 mv "$STAGE_DIR/gram-wallet/Cargo.lock" "$STAGE_DIR/Cargo.lock"
