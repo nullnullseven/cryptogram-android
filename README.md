@@ -1,46 +1,114 @@
-## Telegram messenger for Android
+# Cryptogram for Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+*A postman can read a telegram. Only the recipient can read a cryptogram.*
 
-## Creating your Telegram Application
+[Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md)
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+Cryptogram is an unofficial fork of Telegram for Android. It adds end-to-end encryption based on the Signal library to ordinary private chats and groups: tap the lock, and Telegram's server sees only ciphertext instead of your messages.
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+Many people think Telegram chats are encrypted by default, but they are not. Cloud chats (ordinary private messages, public and private groups, channels and chats with bots) have no end-to-end encryption: they are encrypted on the way from the app to the server, but on the server they are decrypted and accessible to Telegram. The Telegram team is therefore technically able to see all messages, likes and your activity in the messenger. The article [What a Telegram server can store](https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/mtproto-telegram.md) describes roughly how this works.
 
-### API, Protocol documentation
+Cryptogram takes into account the recommendations of security experts and human rights defenders, who have criticised the official Telegram for many years for its weak protection of users' privacy and confidentiality.
 
-Telegram API manuals: https://core.telegram.org/api
+**Security experts and human rights defenders on Telegram:**
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+* [Cryptographer Matthew Green: Is Telegram really an encrypted messaging app?](https://blog.cryptographyengineering.com/2024/08/25/telegram-is-not-really-an-encrypted-messaging-app/) (English)
+* [Cryptographer Matthew Green: Telegram’s campaign against Signal](https://x.com/matthew_d_green/status/1789687898863792453) (English)
+* [IEEE Spectrum: Telegram may not be as secure as it claims](https://spectrum.ieee.org/telegram-security) (English)
+* [rys.io: tracking Telegram users through network traffic](https://rys.io/en/179.html) (English)
+* [Symbolic Software: a review of MTProto](https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/) (English)
+* [Whonix: the shortcomings of Telegram](https://www.whonix.org/wiki/Telegram) (English)
+* [Weaknesses in MTProto found in 2021](https://mtpsym.github.io/) (English)
+* [Access Now: a call on Telegram to protect its users’ rights](https://www.accessnow.org/press-release/telegram-protect-the-rights-of-500-million-people/) (English)
+* [Freedom of the Press Foundation: Telegram’s growing mountain of data requests](https://freedom.press/digisec/blog/telegrams-growing-mountain-of-data-requests/) (English)
+* [TechCrunch: experts on Telegram’s team of 30 engineers](https://techcrunch.com/2024/06/24/experts-say-telegrams-30-engineers-team-is-a-security-red-flag/) (English)
+* [Just Security: Telegram’s security sham](https://www.justsecurity.org/99869/telegrams-security-sham/) (English)
+* [Mashable: Telegram is not end-to-end encrypted by default](https://mashable.com/article/russia-telegram-encryption) (English)
+* [First Department: how to choose a secure messenger](https://dept.one/memo/safe-messenger/) (Russian)
+* [404 Media: how Telegram hands data to the U.S. government](https://www.404media.co/heres-what-telegram-giving-data-to-the-u-s-government-looks-like/) (English)
+* [Encrypt It Already: Telegram should encrypt private chats by default](https://encryptitalready.org/) (English)
 
-### Compilation Guide
+## How the lock works
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+**Telegram is only the postman here.** A message is encrypted on your phone before it is sent and decrypted only on the phones of the people you are talking to. The private Signal keys are created on the phone and are never sent to Telegram: only encrypted data and public keys pass through its server, and they are not enough to read the conversation. To make sure nobody has swapped the public keys on the way, compare the digits with the other person.
 
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
+* **You decide when to encrypt.** Without the lock, a chat stays an ordinary Telegram chat, and a notice at the top says so.
+* **Encrypted:** text, photos, videos, voice messages, files and stickers.
+* **Only the members have the keys.** Keys are created and stored on their phones.
+* **Keys are protected twice:** with conventional (X25519) and post-quantum (ML-KEM-768) cryptography. An attacker has to break both to open a key in transit.
+* **Number check.** Compare the digits on both screens in person or on a call to make sure nobody is in the middle.
+* **Warnings** about a new key, a new phone or a new member.
+* **Likes are off** because they are not encrypted. You can turn them on in the settings, but then Telegram will see every like.
+* **Up to three phones** per account and up to 50 people in an encrypted group.
+* **Backups of chats and keys** stay on your phone, protected by a password.
 
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+Everyone in the chat needs Cryptogram. The regular Telegram app shows a string of letters instead of the message.
 
-### Localization
+## What the lock does not hide
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+* who you talk to, when and how often;
+* the size of messages and files;
+* the group's name and its members;
+* your phone number, IP address and Android version.
+
+Calls and Telegram's own secret chats work as in the official app.
+
+## Why we do not use the built-in secret chats
+
+* Telegram uses MTProto, a home-made protocol in which a flaw has already been found that let the server silently decrypt secret chats; it was fixed long ago (see [The Most Backdoor-Looking Bug I’ve Ever Seen](https://words.filippo.io/telegram-ecdh/));
+* we know of no full independent security audit of Telegram: its server code is closed. Researchers have studied the protocol itself and found weaknesses in it;
+* secret chats have no backup: when you buy a new phone, your old secret chats are lost;
+* secret chats do not support groups (one-to-one only).
+
+We deliberately changed nothing in secret chats and leave that work to Telegram's developers.
+
+## Security, honestly
+
+* The encryption is built on the open [libsignal](https://github.com/signalapp/libsignal) library, but the way we fitted it into Telegram chats is our own. We have done our best to check the code thoroughly, but **it is not the complete Signal protocol, and it has not been independently audited.**
+* No protection is absolute. Encryption does not help if the phone is infected or falls into the wrong hands while unlocked.
+* If someone's life or freedom depends on a conversation, use [SimpleX](https://simplex.chat) or [Signal](https://signal.org): these messengers have been through many independent audits.
+
+## Why it looks like Telegram on the phone
+
+This is deliberate: someone glancing at your phone does not need to know that you use encryption. That is why we say it plainly here: this is a fork, not the official app.
+
+## What else is added
+
+* a secret passcode that opens the app without the encrypted chats, the Cryptogram settings and the accounts you choose;
+* a news feed from channels, RSS and Nostr accounts;
+* bookmarks for public channels without subscribing (they can be read in the news feed);
+* a prompt before opening links, and removal of tracking parameters;
+* masking of the phone model;
+* auto-lock after 5 minutes, notifications without text and a hidden phone number by default;
+* anonymous sending of stars and gifts by default;
+* advice on getting around blocking;
+* a minimalist look (without the bottom bar) and a cyberpunk theme.
+
+## Two versions
+
+| | GitHub | F-Droid |
+|---|---|---|
+| Google services | yes | no |
+| Notifications | Google or our own connection | our own connection |
+| Maps | Google | OpenStreetMap (MapLibre, OpenFreeMap) |
+| Emoji | Apple | Noto and Twemoji |
+| Encryption | the same | the same |
+
+## Check that the app was built from this code
+
+You need Linux, git, and podman or docker.
+
+```sh
+git clone --recursive https://github.com/nullnullseven/cryptogram-android
+cd cryptogram-android
+sh reproduce/build.sh
+python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk downloaded.apk
+```
+
+`apkdiff.py` compares the contents of the two files. Only the signature should differ.
+
+## Licence and thanks
+
+Telegram's code is licensed under GPL-2.0 or later, libsignal under AGPL-3.0. The app as a whole is distributed under GPL-3.0 together with AGPL-3.0.
+
+Thanks to the authors of [Telegram for Android](https://github.com/DrKLO/Telegram), [Signal](https://github.com/signalapp/libsignal), [Mercurygram](https://github.com/Mercurygram/Mercurygram) (building libraries from source, the Google-free version and other fixes) and [Partisan-Telegram-Android](https://github.com/wrwrabbit/Partisan-Telegram-Android). Some fixes come from [Inugram](https://github.com/teidesu/inugram) (MIT). See [NOTICE.md](NOTICE.md) for details.
