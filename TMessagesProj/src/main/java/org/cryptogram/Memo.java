@@ -63,6 +63,8 @@ public class Memo extends UniversalFragment {
                 t("memo.deletedText"));
         section(items, t("memo.protocol"),
                 t("memo.protocolText"));
+        section(items, t("memo.quantum"),
+                t("memo.quantumText"));
         section(items, t("memo.provider"),
                 t("memo.providerText"));
         section(items, t("memo.proxy"),
