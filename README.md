@@ -80,6 +80,7 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 * a news feed from channels, RSS and Nostr accounts. It is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
 * bookmarks for public channels without subscribing (they can be read in the news feed);
 * a prompt before opening links, and removal of tracking parameters;
+* the built-in browser erases its history, cookies, cache and site data every time the app locks (with a passcode set);
 * masking of the phone model;
 * auto-lock after 5 minutes, notifications without text and a hidden phone number by default;
 * anonymous sending of stars and gifts by default;
