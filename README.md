@@ -137,6 +137,37 @@ python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk down
 
 `apkdiff.py` compares the contents of the two files. Only the signature should differ.
 
+## Support the project
+
+Cryptogram is free, and none of its features depend on donations. If it is useful to you, you can support its development:
+
+**Monero (XMR)**
+```
+8C2yWmpDVKY29Rg54DHy6M9JxCLTxJrB3NKMcXnWeNYD58USoPBqzGp7iALfEEvkiJAsNjxrfmMZNFKcAwKtUFby8UkDQRt
+```
+
+**Zcash (ZEC), shielded address**
+```
+u1v6kc57pdtum5jjrwjq080sjvf6mvfxh42pqxz5e89zyjnqcj9pec7kprrannen0dqwnahg8jpmtm2hnq6pstwxjhfz3hllph4g6pksvx
+```
+
+**Zcash (ZEC), transparent address**
+```
+t1Npz7jgAtfCQV7Y2qWpZnEqAPMyUHqeVVe
+```
+
+**Bitcoin (BTC)**
+```
+bc1ql2vfup3wq5u75zey354ve2f3ujssnr00jghxz9
+```
+
+**Ethereum (ETH)**
+```
+0xCa7Df21cFD16f1b8498De0a5434a0CeAbFAdf1Bf
+```
+
+Monero and shielded Zcash protect your privacy best: transfers in the other currencies are visible to everyone.
+
 ## Licence and thanks
 
 Telegram's code is licensed under GPL-2.0 or later, libsignal under AGPL-3.0. The app as a whole is distributed under GPL-3.0 together with AGPL-3.0.
