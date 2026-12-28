@@ -103,11 +103,13 @@ Cryptogram 是 Telegram Android 版的非官方分支。它为普通私聊和群
 您需要 Linux、git 以及 podman 或 docker。
 
 ```sh
-git clone --recursive https://github.com/nullnullseven/cryptogram-android
+git clone --recursive -b v13.4.6-1 https://github.com/nullnullseven/cryptogram-android
 cd cryptogram-android
 sh reproduce/build.sh
 python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk downloaded.apk
 ```
+
+`v13.4.6-1` 是发布版本的标签：请换成您所下载版本的标签。F-Droid 版本的标签以 `-fdroid` 结尾。
 
 `apkdiff.py` 会比较两个文件的内容。唯一的差别应当是签名。
 

@@ -101,6 +101,7 @@ android {
         }
 
         release {
+            vcsInfo.include = false
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release

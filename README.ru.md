@@ -101,11 +101,13 @@ Cryptogram создан с учётом рекомендаций специал�
 Нужны Linux, git и podman или docker.
 
 ```sh
-git clone --recursive https://github.com/nullnullseven/cryptogram-android
+git clone --recursive -b v13.4.6-1 https://github.com/nullnullseven/cryptogram-android
 cd cryptogram-android
 sh reproduce/build.sh
 python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk скачанный.apk
 ```
+
+`v13.4.6-1` – номер выпуска: укажите тот, который скачали. У версии для F-Droid он оканчивается на `-fdroid`.
 
 `apkdiff.py` сравнивает содержимое двух файлов. Отличаться должна только подпись.
 
