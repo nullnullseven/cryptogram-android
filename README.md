@@ -46,32 +46,6 @@ Cryptogram takes into account the recommendations of security experts and human 
 
 Everyone in the chat needs Cryptogram. The regular Telegram app shows a string of letters instead of the message.
 
-## How to use it
-
-These are drawings, not screenshots: colours and small details may differ on your phone.
-
-### The lock in a chat
-
-| Lock open | Lock closed |
-|---|---|
-| <img src="docs/guide/en-chat-open.png" width="300" alt="Chat with the lock open"> | <img src="docs/guide/en-chat-locked.png" width="300" alt="Chat with the lock closed"> |
-| **1.** Tap the lock, then “Turn on”. The other person has to do the same on their phone.<br>**2.** More about what Telegram can see. | **1.** Green lock: messages are encrypted. Tap it to compare digits with the other person (“Compare keys”) or to open the lock.<br>**2.** and **3.** The backup is here too. |
-
-* **Orange lock** – this phone is not yet connected to encryption in this chat. Tap the lock to connect it.
-* **The lock in Saved Messages** turns them into a safe: new notes and files are encrypted.
-
-### Menu and settings
-
-| Three dots above the chat list | Settings → Privacy & Security |
-|---|---|
-| <img src="docs/guide/en-menu.png" width="300" alt="Menu above the chat list"> | <img src="docs/guide/en-settings.png" width="300" alt="Privacy and Security screen"> |
-| **1.** Cyberpunk-style theme.<br>**2.** Simple look without the bottom bar.<br>**3.** News feed: channels, websites and Nostr.<br>**4.** Bookmarked channels. | **1.** The passcode, with the spare passcode and the list of hidden chats inside.<br>**2.** The backup and your other phones.<br>**3.** A note on what Telegram can see.<br>**4.** A check of how well your account and phone are protected.<br>The other Cryptogram switches are below. |
-
-* **Backup.** Tap “Turn on backup” and choose a password. The backup is kept on the phone in the “Backup” folder inside Downloads. Copy it to a computer as well: if the phone is lost, encrypted chats cannot be restored without a backup.
-* **The spare passcode** opens the app without the locked chats and without the chats you chose to hide. Set the ordinary passcode first.
-* **Bookmarking a channel.** Open a public channel, tap the three dots and “Add to bookmarks”. You do not need to subscribe.
-* **Websites and Nostr in the feed.** Open the feed and tap “Websites (RSS)”. To remove a channel or a website from the feed, press and hold one of its posts.
-
 ## What the lock does not hide
 
 * who you talk to, when and how often;
@@ -111,6 +85,32 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 * anonymous sending of stars and gifts by default;
 * advice on getting around blocking;
 * a minimalist look (without the bottom bar) and a cyberpunk theme.
+
+## How to use it
+
+These are drawings, not screenshots: colours and small details may differ on your phone.
+
+### The lock in a chat
+
+| Lock open | Lock closed |
+|---|---|
+| <img src="docs/guide/en-chat-open.png" width="300" alt="Chat with the lock open"> | <img src="docs/guide/en-chat-locked.png" width="300" alt="Chat with the lock closed"> |
+| **1.** Tap the lock, then “Turn on”. The other person has to do the same on their phone.<br>**2.** More about what Telegram can see. | **1.** Green lock: messages are encrypted. Tap it to compare digits with the other person (“Compare keys”) or to open the lock.<br>**2.** and **3.** The backup is here too. |
+
+* **Orange lock** – this phone is not yet connected to encryption in this chat. Tap the lock to connect it.
+* **The lock in Saved Messages** turns them into a safe: new notes and files are encrypted.
+
+### Menu and settings
+
+| Three dots above the chat list | Settings → Privacy & Security |
+|---|---|
+| <img src="docs/guide/en-menu.png" width="300" alt="Menu above the chat list"> | <img src="docs/guide/en-settings.png" width="300" alt="Privacy and Security screen"> |
+| **1.** Cyberpunk-style theme.<br>**2.** Simple look without the bottom bar.<br>**3.** News feed: channels, websites and Nostr.<br>**4.** Bookmarked channels. | **1.** The passcode, with the spare passcode and the list of hidden chats inside.<br>**2.** The backup and your other phones.<br>**3.** A note on what Telegram can see.<br>**4.** A check of how well your account and phone are protected.<br>The other Cryptogram switches are below. |
+
+* **Backup.** Tap “Turn on backup” and choose a password. The backup is kept on the phone in the “Backup” folder inside Downloads. Copy it to a computer as well: if the phone is lost, encrypted chats cannot be restored without a backup.
+* **The spare passcode** opens the app without the locked chats and without the chats you chose to hide. Set the ordinary passcode first.
+* **Bookmarking a channel.** Open a public channel, tap the three dots and “Add to bookmarks”. You do not need to subscribe.
+* **Websites and Nostr in the feed.** Open the feed and tap “Websites (RSS)”. To remove a channel or a website from the feed, press and hold one of its posts.
 
 ## Two versions
 
