@@ -3,7 +3,7 @@ FROM docker.io/library/debian@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f697
 RUN rm -f /etc/apt/sources.list.d/* && for s in "debian trixie" "debian trixie-updates" "debian-security trixie-security"; do set -- $s; \
     echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/$1/20261227T000000Z $2 main"; done > /etc/apt/sources.list
 
-RUN apt-get -o Acquire::Retries=5 update && apt-get -o Acquire::Retries=5 install -y --no-install-recommends openjdk-21-jdk-headless ca-certificates curl unzip git python3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get -o Acquire::Retries=5 update && apt-get -o Acquire::Retries=5 install -y --no-install-recommends openjdk-21-jdk-headless ca-certificates curl unzip git python3 make gcc g++ cmake ninja-build meson nasm pkg-config gperf patch perl && rm -rf /var/lib/apt/lists/*
 
 ENV ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=UTC
 

@@ -292,3 +292,91 @@ task checkVisibility {
 }
 
 preBuild.dependsOn checkVisibility
+
+interface NativeExecOps {
+    @javax.inject.Inject
+    ExecOperations getExecOps()
+}
+def nativeExec = objects.newInstance(NativeExecOps).execOps
+
+def prebuildSteps = [
+    ['build_boringssl.sh', ['libcrypto.a', 'libssl.a'], []],
+    ['build_openh264.sh', ['libopenh264.a'], []],
+    ['build_opus.sh', ['libopus.a'], []],
+    ['build_libvpx.sh', ['libvpx.a'], []],
+    ['build_dav1d.sh', ['libdav1d.a'], []],
+    ['build_ffmpeg.sh', ['libavcodec.a', 'libavformat.a', 'libavutil.a', 'libswresample.a', 'libswscale.a'], ['%ABI%/libavutil/avconfig.h']],
+    ['build_rust_bundle.sh', ['libtgrust.a'], ['tinyasr/tinyasr.h', 'mtproto_engine/mtproto_engine.h']],
+    ['build_wallet_engine.sh', [], ['wallet-engine/wallet_engine.cpp']],
+    ['build_tdlib.sh', ['libtde2e.a', 'libtdutils.a'], []],
+    ['build_sqlite.sh', ['libsqlite.a'], ['sqlite/sqlite3.h']],
+    ['build_twidget_rust.sh', ['libtwidget_rust.a'], ['twidget_rust/twidget_rust.h']],
+]
+def rustToolchainFiles = [
+    'build_rust_bundle.sh'  : 'jni/rust-bundle/rust-toolchain.toml',
+    'build_wallet_engine.sh': 'jni/gram-wallet/rust-toolchain.toml',
+    'build_twidget_rust.sh' : 'jni/twidget/rust/rust-toolchain.toml',
+]
+def rustChannel = { String path ->
+    def m = file(path).text =~ /(?m)^\s*channel\s*=\s*"(\d+\.\d+\.\d+)"/
+    if (!m.find()) {
+        throw new GradleException("${path}: no pinned version")
+    }
+    return m.group(1)
+}
+
+def abiTasks = ['arm64-v8a': 'buildNativeLibsArm64', 'armeabi-v7a': 'buildNativeLibsArm32', 'x86_64': 'buildNativeLibsX86_64', 'x86': 'buildNativeLibsX86']
+def previousTask = null
+abiTasks.each { abi, taskName ->
+    def before = previousTask
+    tasks.register(taskName) {
+        if (before != null) {
+            mustRunAfter before
+        }
+        doLast {
+            def prebuildDir = "${projectDir}/jni/prebuild"
+            nativeExec.exec {
+                workingDir "${projectDir}/jni"
+                commandLine 'bash', 'patch_dav1d.sh'
+            }
+            prebuildSteps.each { script, archives, includes ->
+                if (archives.every { file("${prebuildDir}/lib/${abi}/${it}").exists() } && includes.every { file("${prebuildDir}/include/${it.replace('%ABI%', abi)}").exists() }) {
+                    return
+                }
+                def env = [
+                    ANDROID_NDK_HOME: androidComponents.sdkComponents.ndkDirectory.get().asFile.toString(),
+                    ANDROID_SDK_ROOT: androidComponents.sdkComponents.sdkDirectory.get().asFile.toString(),
+                    ABIS            : abi,
+                ]
+                if (script == 'build_ffmpeg.sh') {
+                    env['GIT_DIR'] = '/nonexistent'
+                }
+                if (rustToolchainFiles[script]) {
+                    def toolchain = rustChannel(rustToolchainFiles[script])
+                    env['RUSTUP_HOME'] = '/var/tmp/cryptogram-rustup'
+                    env['CARGO_HOME'] = '/var/tmp/cryptogram-cargo'
+                    env['PATH'] = "/var/tmp/cryptogram-cargo/bin:" + System.getenv('PATH')
+                    env['RUSTUP_TOOLCHAIN'] = toolchain
+                    nativeExec.exec {
+                        workingDir "${projectDir}/jni"
+                        environment env
+                        commandLine 'bash', 'setup_rust.sh', toolchain
+                    }
+                }
+                nativeExec.exec {
+                    workingDir prebuildDir
+                    environment env
+                    commandLine 'bash', "${prebuildDir}/${script}"
+                }
+            }
+        }
+    }
+    previousTask = taskName
+}
+
+afterEvaluate {
+    tasks.matching { it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake') }.configureEach { task ->
+        def abi = abiTasks.keySet().find { task.name.contains("[${it}]") }
+        dependsOn(abi ? [abiTasks[abi]] : abiTasks.values())
+    }
+}
