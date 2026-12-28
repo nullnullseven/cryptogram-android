@@ -101,11 +101,13 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 You need Linux, git, and podman or docker.
 
 ```sh
-git clone --recursive https://github.com/nullnullseven/cryptogram-android
+git clone --recursive -b v13.4.6-1 https://github.com/nullnullseven/cryptogram-android
 cd cryptogram-android
 sh reproduce/build.sh
 python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk downloaded.apk
 ```
+
+`v13.4.6-1` is the release tag: use the one you downloaded. Tags of the F-Droid version end in `-fdroid`.
 
 `apkdiff.py` compares the contents of the two files. Only the signature should differ.
 
