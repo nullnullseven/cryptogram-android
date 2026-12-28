@@ -77,7 +77,7 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 ## What else is added
 
 * a secret passcode that opens the app without the encrypted chats, the Cryptogram settings and the accounts you choose;
-* a news feed from channels, RSS and Nostr accounts;
+* a news feed from channels, RSS and Nostr accounts. It is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
 * bookmarks for public channels without subscribing (they can be read in the news feed);
 * a prompt before opening links, and removal of tracking parameters;
 * masking of the phone model;
