@@ -88,7 +88,7 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 
 ## Two versions
 
-| | GitHub | F-Droid |
+| | With Google | Without Google (F-Droid) |
 |---|---|---|
 | Google services | yes | no |
 | Notifications | Google or our own connection | our own connection |
@@ -107,7 +107,7 @@ sh reproduce/build.sh
 python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk downloaded.apk
 ```
 
-`v13.4.6-1` is the release tag: use the one you downloaded. Tags of the F-Droid version end in `-fdroid`.
+`v13.4.6-1` is the release tag: use the one you downloaded. Tags of the version without Google end in `-fdroid`.
 
 `apkdiff.py` compares the contents of the two files. Only the signature should differ.
 

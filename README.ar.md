@@ -92,7 +92,7 @@ Cryptogram نسخة معدّلة غير رسمية من Telegram لنظام Andr
 
 ## نسختان
 
-| | GitHub | F-Droid |
+| | مع Google | من دون Google (F-Droid) |
 |---|---|---|
 | خدمات Google | نعم | لا |
 | الإشعارات | عبر Google أو اتصالنا الخاص | اتصالنا الخاص |
@@ -115,7 +115,7 @@ python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk down
 
 <div dir="rtl">
 
-`v13.4.6-1` هو وسم الإصدار: استخدم وسم الإصدار الذي نزّلته. وتنتهي وسوم نسخة F-Droid بـ `-fdroid`.
+`v13.4.6-1` هو وسم الإصدار: استخدم وسم الإصدار الذي نزّلته. وتنتهي وسوم النسخة الخالية من Google بـ `-fdroid`.
 
 يقارن `apkdiff.py` محتوى الملفين. ويجب أن يقتصر الاختلاف على التوقيع.
 

@@ -90,7 +90,7 @@ Cryptogram 是 Telegram Android 版的非官方分支。它为普通私聊和群
 
 ## 两个版本
 
-| | GitHub | F-Droid |
+| | 含 Google | 无 Google（F-Droid） |
 |---|---|---|
 | Google 服务 | 有 | 无 |
 | 通知 | 通过 Google 或自有连接 | 自有连接 |
@@ -109,7 +109,7 @@ sh reproduce/build.sh
 python3 apkdiff.py TMessagesProj_App/build/outputs/apk/afat/release/app.apk downloaded.apk
 ```
 
-`v13.4.6-1` 是发布版本的标签：请换成您所下载版本的标签。F-Droid 版本的标签以 `-fdroid` 结尾。
+`v13.4.6-1` 是发布版本的标签：请换成您所下载版本的标签。无 Google 版本的标签以 `-fdroid` 结尾。
 
 `apkdiff.py` 会比较两个文件的内容。唯一的差别应当是签名。
 
