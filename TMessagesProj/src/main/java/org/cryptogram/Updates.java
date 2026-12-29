@@ -15,6 +15,7 @@ import org.telegram.ui.Cells.DialogsHintCell;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Timer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -89,6 +90,7 @@ public final class Updates {
 
     private static String ask() throws Exception {
         final HttpURLConnection connection = (HttpURLConnection) new URL(LATEST).openConnection();
+        final Timer timer = Rss.limit(connection, 2 * TIMEOUT);
         try {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(TIMEOUT);
@@ -99,6 +101,7 @@ public final class Updates {
             connection.getResponseCode();
             return connection.getHeaderField("Location");
         } finally {
+            timer.cancel();
             connection.disconnect();
         }
     }

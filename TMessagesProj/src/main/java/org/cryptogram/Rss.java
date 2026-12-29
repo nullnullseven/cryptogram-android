@@ -76,6 +76,15 @@ final class Rss {
         int id, date;
         long edited;
         String title = "", text = "", link;
+        final ArrayList<String> pictures = new ArrayList<>();
+        boolean adult;
+
+        void addPicture(String url) {
+            final String address = Pictures.address(url);
+            if (address != null && pictures.size() < Pictures.MAX_EACH && !pictures.contains(address)) {
+                pictures.add(address);
+            }
+        }
 
         String all() {
             return title.isEmpty() || text.startsWith(title) ? text : text.isEmpty() ? title : title + "\n\n" + text;
@@ -189,19 +198,24 @@ final class Rss {
         }
     }
 
-    static byte[] load(String address) throws IOException {
-        final URL url = new URL(address);
-        if (!"https".equalsIgnoreCase(url.getProtocol())) {
-            throw new IOException("https?");
-        }
-        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+    static Timer limit(HttpURLConnection connection, long time) {
         final Timer timer = new Timer(true);
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
                 connection.disconnect();
             }
-        }, maxTime);
+        }, time);
+        return timer;
+    }
+
+    static byte[] load(String address) throws IOException {
+        final URL url = new URL(address);
+        if (!"https".equalsIgnoreCase(url.getProtocol())) {
+            throw new IOException("https?");
+        }
+        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        final Timer timer = limit(connection, maxTime);
         try {
             connection.setConnectTimeout(TIMEOUT);
             connection.setReadTimeout(TIMEOUT);
@@ -255,7 +269,9 @@ final class Rss {
                 Channel channel = null;
                 String error = null;
                 try {
-                    channel = parse(load(site.url), (int) (System.currentTimeMillis() / 1000));
+                    final int now = (int) (System.currentTimeMillis() / 1000);
+                    final String actor = Bluesky.actorOf(site.url);
+                    channel = actor != null ? Bluesky.load(actor, now) : parse(load(site.url), now);
                 } catch (Throwable e) {
                     error = reason(e);
                 }
@@ -366,7 +382,7 @@ final class Rss {
     }
 
     static Channel parse(byte[] data, int now) throws Exception {
-        if (new String(data, StandardCharsets.ISO_8859_1).contains("<!ENTITY")) {
+        if (new String(data, StandardCharsets.ISO_8859_1).replace("\0", "").contains("<!ENTITY")) {
             throw new IOException("entities");
         }
         final XmlPullParser xml = Xml.newPullParser();
@@ -382,17 +398,22 @@ final class Rss {
         final HashSet<Integer> ids = new HashSet<>();
         boolean known = false;
         Item item = null;
-        String key = null, date = null;
+        String key = null, date = null, attached = null;
+        int media = 0;
+        boolean added = false;
         for (int event = xml.next(); event != XmlPullParser.END_DOCUMENT; event = xml.next()) {
             final String name = xml.getName();
             if (event == XmlPullParser.END_TAG && item != null && (name.equals("item") || name.equals("entry"))) {
+                if (item.pictures.isEmpty()) {
+                    item.addPicture(attached);
+                }
                 item.date = date(date);
                 if (item.date == 0) {
                     channel.undated++;
                 } else if (item.date <= now + AHEAD) {
                     item.date = Math.min(item.date, now);
                     item.id = (key != null ? key : item.link != null ? item.link : item.title).hashCode();
-                    if (!item.all().isEmpty() && ids.add(item.id)) {
+                    if ((!item.all().isEmpty() || !item.pictures.isEmpty()) && ids.add(item.id)) {
                         channel.items.add(item);
                     }
                 }
@@ -412,7 +433,8 @@ final class Rss {
                 }
             } else if (name.equals("item") || name.equals("entry")) {
                 item = new Item();
-                key = date = null;
+                key = date = attached = null;
+                media = 0;
             } else if (item == null) {
                 if (name.equals("title") && channel.title.isEmpty()) {
                     channel.title = plain(inside(xml), MAX_TITLE).replaceAll("\\s+", " ");
@@ -449,6 +471,31 @@ final class Rss {
                         break;
                     case "source":
                         inside(xml);
+                        break;
+                    case "media:content":
+                        final String type = String.valueOf(xml.getAttributeValue(null, "type"));
+                        final int before = item.pictures.size();
+                        if (type.startsWith("image/") || type.equals("null") && "image".equals(xml.getAttributeValue(null, "medium"))) {
+                            item.addPicture(xml.getAttributeValue(null, "url"));
+                        }
+                        media = xml.getDepth();
+                        added = item.pictures.size() > before;
+                        break;
+                    case "media:thumbnail":
+                        final String small = Pictures.address(xml.getAttributeValue(null, "url"));
+                        if (media > 0 && xml.getDepth() == media + 1 && added && small != null) {
+                            item.pictures.remove(item.pictures.size() - 1);
+                            added = false;
+                        }
+                        item.addPicture(small);
+                        break;
+                    case "media:rating":
+                        item.adult |= inside(xml).trim().equals("adult");
+                        break;
+                    case "enclosure":
+                        if (attached == null && String.valueOf(xml.getAttributeValue(null, "type")).startsWith("image/")) {
+                            attached = xml.getAttributeValue(null, "url");
+                        }
                         break;
                 }
             }
@@ -496,7 +543,7 @@ final class Rss {
 
     static String clean(String text, int max) {
         text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
-                .replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "")
+                .replaceAll("[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").replaceAll("(\\p{M}{4})\\p{M}+", "$1")
                 .replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         if (text.length() > max) {
             text = text.substring(0, Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max) + "…";
@@ -529,7 +576,7 @@ final class Rss {
 
     public static class Screen extends UniversalFragment {
 
-        private static final int ADD = 1, FIRST = 100;
+        private static final int ADD = 1, PICTURES = 2, FIRST = 100;
         private ArrayList<Site> sites = new ArrayList<>();
         private boolean busy;
 
@@ -554,7 +601,8 @@ final class Rss {
         protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             sites = sites(currentAccount);
             items.add(UItem.asButton(ADD, R.drawable.msg_link, busy ? t("feed.loading") : t("rss.add")).accent());
-            items.add(UItem.asShadow(t("rss.note") + "\n\n" + t("rss.nostr")));
+            items.add(UItem.asCheck(PICTURES, t("pic.always")).setChecked(Extras.feedPictures(currentAccount)));
+            items.add(UItem.asShadow(t("pic.note") + "\n\n" + t("rss.note") + "\n\n" + t("rss.nostr")));
             for (int i = 0; i < sites.size(); i++) {
                 items.add(UItem.asCheck(FIRST + i, sites.get(i).title).setChecked(sites.get(i).inFeed));
             }
@@ -576,6 +624,18 @@ final class Rss {
                     error(t("rss.full", MAX_SITES));
                 } else if (!busy) {
                     ask("");
+                }
+            } else if (item.id == PICTURES) {
+                if (item.checked) {
+                    Extras.setFeedPictures(currentAccount, false);
+                    update();
+                } else {
+                    showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider()).setTitle(t("pic.always")).setMessage(t("pic.ask"))
+                            .setPositiveButton(t("lock.on"), (d, w) -> {
+                                Extras.setFeedPictures(currentAccount, true);
+                                update();
+                            })
+                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create());
                 }
             } else if (item.id >= FIRST && item.id - FIRST < sites.size()) {
                 setInFeed(currentAccount, sites.get(item.id - FIRST).id(), !item.checked);

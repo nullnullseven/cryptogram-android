@@ -596,6 +596,7 @@ final class Nostr {
     }
 
     private static final Pattern MEDIA = Pattern.compile("(?i)https?://[^\\s?#]{1,500}\\.(?:jpe?g|png|gif|webp|avif|heic|mp4|mov|webm|m3u8)(?:[?#]\\S*)?(?=\\s|$)");
+    private static final Pattern PICTURE = Pattern.compile("(?i)[^?#]*\\.(?:jpe?g|png|gif|webp)(?:[?#].*)?");
     private static final Pattern MENTION = Pattern.compile("(?:nostr:)?((?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]{6})[02-9ac-hj-np-z]{40,}");
 
     private static Rss.Channel channel(Question question) throws Exception {
@@ -641,6 +642,13 @@ final class Nostr {
         text = text.substring(0, Math.min(text.length(), 20_000));
         final Matcher media = MEDIA.matcher(text);
         final boolean attached = media.find();
+        media.reset();
+        while (media.find() && item.pictures.size() < Pictures.MAX_EACH) {
+            if (PICTURE.matcher(media.group()).matches()) {
+                item.addPicture(media.group());
+            }
+        }
+        item.adult = tag(event, "content-warning") != null;
         text = MENTION.matcher(attached ? media.replaceAll("") : text).replaceAll("$1…");
         item.text = Rss.clean(text, MAX_TEXT);
         if (item.all().isEmpty()) {
