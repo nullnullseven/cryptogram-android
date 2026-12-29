@@ -20,8 +20,6 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigInteger;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -34,14 +32,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.Timer;
-import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLSocket;
 
 final class Nostr {
 
@@ -284,15 +278,9 @@ final class Nostr {
     private static void ask(String host, List<Question> questions) throws Exception {
         final long end = System.nanoTime() + Rss.maxTime * 1_000_000L;
         final ArrayList<Socket> sockets = new ArrayList<>();
-        final Timer timer = new Timer(true);
-        timer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                close(sockets);
-            }
-        }, Rss.maxTime);
+        final Timer timer = Web.closeLater(sockets, Rss.maxTime);
         try {
-            final Socket socket = connect(host, sockets, end);
+            final Socket socket = Web.connect(host, port, false, sockets, end);
             final Line line = new Line(socket);
             line.open(host);
             int asked = 0, open = 0;
@@ -338,50 +326,8 @@ final class Nostr {
             }
         } finally {
             timer.cancel();
-            close(sockets);
+            Web.close(sockets);
         }
-    }
-
-    private static void close(ArrayList<Socket> sockets) {
-        synchronized (sockets) {
-            for (Socket socket : sockets) {
-                try {
-                    socket.close();
-                } catch (Exception e) {
-                }
-            }
-        }
-    }
-
-    private static Socket connect(String host, ArrayList<Socket> sockets, long end) throws IOException {
-        IOException problem = null;
-        for (InetAddress address : InetAddress.getAllByName(host)) {
-            if (System.nanoTime() > end) {
-                break;
-            }
-            final Socket plain = new Socket();
-            try {
-                synchronized (sockets) {
-                    sockets.add(plain);
-                }
-                plain.setSoTimeout(TIMEOUT);
-                plain.connect(new InetSocketAddress(address, port), TIMEOUT / 2);
-                final SSLSocket socket = (SSLSocket) HttpsURLConnection.getDefaultSSLSocketFactory().createSocket(plain, host, port, true);
-                synchronized (sockets) {
-                    sockets.add(socket);
-                }
-                socket.setSoTimeout(TIMEOUT);
-                socket.startHandshake();
-                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, socket.getSession())) {
-                    throw new javax.net.ssl.SSLPeerUnverifiedException(host);
-                }
-                return socket;
-            } catch (IOException e) {
-                problem = e;
-                plain.close();
-            }
-        }
-        throw problem != null ? problem : new java.net.SocketTimeoutException();
     }
 
     static final class Line {
@@ -648,7 +594,7 @@ final class Nostr {
                 item.addPicture(media.group());
             }
         }
-        item.adult = tag(event, "content-warning") != null;
+        item.adult = isAdult(event);
         text = MENTION.matcher(attached ? media.replaceAll("") : text).replaceAll("$1…");
         item.text = Rss.clean(text, MAX_TEXT);
         if (item.all().isEmpty()) {
@@ -673,6 +619,18 @@ final class Nostr {
             others |= name.equals("p") && !tag.optString(1).equals(event.getString("pubkey"));
         }
         return reply && others;
+    }
+
+    static boolean isAdult(JSONObject event) throws JSONException {
+        final JSONArray tags = event.getJSONArray("tags");
+        for (int i = 0; i < tags.length(); i++) {
+            final JSONArray tag = tags.getJSONArray(i);
+            final String name = tag.optString(0), value = tag.optString(1).toLowerCase(Locale.US);
+            if (name.equals("content-warning") || (name.equals("t") || name.equals("l")) && value.matches("#?(?:nsfw|porn|nude|nudity|xxx|sexual|gore)")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String tag(JSONObject event, String name) throws JSONException {

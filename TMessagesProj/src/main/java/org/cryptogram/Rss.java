@@ -49,10 +49,9 @@ final class Rss {
 
     static final int MAX_SITES = 50;
     private static final int MAX_BYTES = 3 * 1024 * 1024, MAX_ITEMS = 200, MAX_HTML = 20_000, MAX_TEXT = 8000, MAX_TITLE = 300;
-    private static final int TIMEOUT = 10_000, MAX_TIME = 18_000;
+    private static final int MAX_TIME = 18_000;
     static int maxTime = MAX_TIME;
     private static final int AHEAD = 24 * 60 * 60;
-    private static final String AGENT = "Mozilla/5.0";
 
     private Rss() {}
 
@@ -210,45 +209,7 @@ final class Rss {
     }
 
     static byte[] load(String address) throws IOException {
-        final URL url = new URL(address);
-        if (!"https".equalsIgnoreCase(url.getProtocol())) {
-            throw new IOException("https?");
-        }
-        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        final Timer timer = limit(connection, maxTime);
-        try {
-            connection.setConnectTimeout(TIMEOUT);
-            connection.setReadTimeout(TIMEOUT);
-            connection.setUseCaches(false);
-            connection.setRequestProperty("User-Agent", AGENT);
-            if (isOn(address, "youtube.com")) {
-                connection.setRequestProperty("Cookie", "SOCS=CAI");
-            }
-            connection.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5");
-            final long start = System.nanoTime();
-            final int code = connection.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) {
-                throw new IOException("HTTP " + code);
-            }
-            try (InputStream in = connection.getInputStream()) {
-                return read(in, start);
-            }
-        } finally {
-            timer.cancel();
-            connection.disconnect();
-        }
-    }
-
-    static byte[] read(InputStream in, long start) throws IOException {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final byte[] buffer = new byte[16 * 1024];
-        for (int n; (n = in.read(buffer)) >= 0; ) {
-            out.write(buffer, 0, n);
-            if (out.size() > MAX_BYTES || (System.nanoTime() - start) / 1_000_000 > maxTime) {
-                throw new IOException(t("feed.badAnswer"));
-            }
-        }
-        return out.toByteArray();
+        return Web.load(address, "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5", false, MAX_BYTES, maxTime);
     }
 
     interface Answer {
@@ -393,7 +354,16 @@ final class Rss {
         } catch (Exception e) {
             FileLog.e(e);
         }
-        xml.setInput(new ByteArrayInputStream(data), null);
+        final long end = System.nanoTime() + maxTime * 1_000_000L;
+        xml.setInput(new ByteArrayInputStream(data) {
+            @Override
+            public synchronized int read(byte[] b, int off, int len) {
+                if (System.nanoTime() > end) {
+                    throw new IllegalStateException("too long");
+                }
+                return super.read(b, off, Math.min(len, 8192));
+            }
+        }, null);
         final Channel channel = new Channel();
         final HashSet<Integer> ids = new HashSet<>();
         boolean known = false;
@@ -455,7 +425,7 @@ final class Rss {
                     case "link":
                         final String rel = xml.getAttributeValue(null, "rel"), href = xml.getAttributeValue(null, "href");
                         final String link = href != null ? href : inside(xml);
-                        if (item.link == null && (rel == null || rel.equals("alternate")) && link.trim().matches("(?i)https?://\\S+")) {
+                        if (item.link == null && (rel == null || rel.equals("alternate")) && link.trim().matches("(?i)https?://[^\\s\\p{Cntrl}\\p{Cf}]{1,2000}")) {
                             item.link = link.trim();
                         }
                         break;
@@ -542,8 +512,8 @@ final class Rss {
     }
 
     static String clean(String text, int max) {
-        text = text.replace("\uFFFC", "").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
-                .replaceAll("[\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").replaceAll("(\\p{M}{4})\\p{M}+", "$1")
+        text = text.replace("\uFFFC", "").replaceAll("[\u2028\u2029]", "\n").replace('\u00A0', ' ').replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll(" {2,}", " ")
+                .replaceAll("[\\u00AD\\u061C\\u200B\\u2060-\\u2065\\uFEFF\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "").replaceAll("(\\p{M}{4})\\p{M}+", "$1")
                 .replaceAll(" ?\\n ?", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         if (text.length() > max) {
             text = text.substring(0, Character.isHighSurrogate(text.charAt(max - 1)) ? max - 1 : max) + "…";

@@ -79,7 +79,7 @@ public class FeedActivity extends UniversalFragment {
         FeedActivity feed;
         int picture = -1;
         float ratio;
-        boolean loading;
+        boolean loading, tapped;
 
         long dialogId() {
             return item != null ? item.site.id() : message.getDialogId();
@@ -890,6 +890,7 @@ public class FeedActivity extends UniversalFragment {
             }
             if (post.item != null && !post.item.pictures.isEmpty() && view instanceof Cell && (((Cell) view).isShow(y) || ((Cell) view).isPicture(y) && post.item.pictures.size() > 1)) {
                 if (!post.loading) {
+                    post.tapped = true;
                     post.picture = (Math.max(post.picture, -1) + 1) % post.item.pictures.size();
                     ((Cell) view).set(post);
                 }
@@ -1006,7 +1007,7 @@ public class FeedActivity extends UniversalFragment {
 
     static String toSave(Rss.Item item) {
         final String text = item.title.isEmpty() ? item.text : item.title;
-        final String safe = text.startsWith(GroupCrypto.PREFIX) ? "— " + text : text;
+        final String safe = text.replaceFirst("^[^A-Za-z0-9]+", "").startsWith(GroupCrypto.PREFIX) ? "— " + text : text;
         final String start = text.length() <= SHORT_TEXT ? safe : safe.substring(0, Character.isHighSurrogate(safe.charAt(SHORT_TEXT - 1)) ? SHORT_TEXT - 1 : SHORT_TEXT) + "…";
         return item.link == null ? start : (start + "\n\n" + item.link).trim();
     }
@@ -1244,7 +1245,7 @@ public class FeedActivity extends UniversalFragment {
             }
             if (chosen && ready == null && !post.loading) {
                 post.loading = true;
-                feed.pictures.load(list.get(post.picture), width(), bitmap -> {
+                feed.pictures.load(list.get(post.picture), width(), post.tapped, bitmap -> {
                     post.loading = false;
                     if (bitmap == null) {
                         post.picture = Post.FAILED;

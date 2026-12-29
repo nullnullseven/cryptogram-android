@@ -18,16 +18,12 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 
-import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.ByteBuffer;
-import java.util.Timer;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,8 +36,8 @@ final class Pictures {
     }
 
     static final int MAX_EACH = 4;
-    private static final int MAX_CACHE = 48 * 1024 * 1024, MAX_JUMPS = 3, MAX_ADDRESS = 2000;
-    private static final int TIMEOUT = 10_000, MAX_TIME = 25_000, OPEN_TIME = 10_000;
+    private static final int MAX_CACHE = 48 * 1024 * 1024, MAX_ADDRESS = 2000;
+    private static final int MAX_QUIET = 2 * 1024 * 1024, MAX_TIME = 25_000, OPEN_TIME = 10_000;
     private static final int PART = 4096;
 
     private final ExecutorService threads = Executors.newFixedThreadPool(2);
@@ -51,7 +47,7 @@ final class Pictures {
             return value.getByteCount();
         }
     };
-    private final Connection connection = new Connection();
+    private volatile Connection connection;
     private volatile boolean closed;
 
     static String address(String typed) {
@@ -79,7 +75,12 @@ final class Pictures {
             return false;
         }
         if (address instanceof Inet6Address) {
-            return (b[0] & 0xfe) != 0xfc;
+            final int from = b[0] == 0x20 && b[1] == 2 ? 2 : b[0] == 0 && b[1] == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b ? 12 : -1;
+            try {
+                return (b[0] & 0xfe) != 0xfc && (from >= 0 ? isPublic(InetAddress.getByAddress(java.util.Arrays.copyOfRange(b, from, from + 4))) : b[0] != 0);
+            } catch (java.net.UnknownHostException e) {
+                return false;
+            }
         }
         final int first = b[0] & 0xff, second = b[1] & 0xff;
         return first != 0 && first < 240 && !(first == 100 && second >= 64 && second < 128);
@@ -92,69 +93,19 @@ final class Pictures {
                 || b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P');
     }
 
-    static byte[] load(String address) throws IOException {
-        final long end = SystemClock.elapsedRealtime() + MAX_TIME;
-        String next = address(address);
-        for (int jump = 0; jump <= MAX_JUMPS; jump++) {
-            if (next == null) {
-                throw new IOException("address");
-            }
-            final URL url = new URL(next);
-            for (InetAddress one : InetAddress.getAllByName(url.getHost())) {
-                if (!isPublic(one)) {
-                    throw new IOException("not public");
-                }
-            }
-            final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            final Timer timer = Rss.limit(connection, Math.max(1, end - SystemClock.elapsedRealtime()));
-            try {
-                connection.setInstanceFollowRedirects(false);
-                connection.setConnectTimeout(TIMEOUT);
-                connection.setReadTimeout(TIMEOUT);
-                connection.setUseCaches(false);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0");
-                connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/gif");
-                final int code = connection.getResponseCode();
-                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    final String location = connection.getHeaderField("Location");
-                    next = location == null ? null : address(new URL(url, location).toString());
-                    continue;
-                }
-                if (code != HttpURLConnection.HTTP_OK) {
-                    throw new IOException("HTTP " + code);
-                }
-                try (InputStream in = connection.getInputStream()) {
-                    final byte[] data = read(in, end);
-                    if (!isPicture(data)) {
-                        throw new IOException("not a picture");
-                    }
-                    return data;
-                }
-            } finally {
-                timer.cancel();
-                connection.disconnect();
-            }
+    static byte[] load(String address, int max) throws IOException {
+        final byte[] data = Web.load(address, "image/webp,image/jpeg,image/png,image/gif", true, max, MAX_TIME);
+        if (!isPicture(data)) {
+            throw new IOException("not a picture");
         }
-        throw new IOException("redirects");
-    }
-
-    private static byte[] read(InputStream in, long end) throws IOException {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final byte[] part = new byte[16 * 1024];
-        for (int n; (n = in.read(part)) >= 0; ) {
-            out.write(part, 0, n);
-            if (out.size() > PictureService.MAX_BYTES || SystemClock.elapsedRealtime() > end) {
-                throw new IOException("too big");
-            }
-        }
-        return out.toByteArray();
+        return data;
     }
 
     Bitmap ready(String address) {
         return cache.get(address);
     }
 
-    void load(String address, int side, Answer answer) {
+    void load(String address, int side, boolean chosen, Answer answer) {
         if (closed) {
             return;
         }
@@ -162,7 +113,7 @@ final class Pictures {
             Bitmap picture = cache.get(address);
             try {
                 if (picture == null && !closed) {
-                    picture = open(load(address), Math.min(side, PictureService.MAX_SIDE));
+                    picture = open(load(address, chosen ? PictureService.MAX_BYTES : MAX_QUIET), Math.min(side, PictureService.MAX_SIDE));
                 }
             } catch (Throwable e) {
                 FileLog.e(e.toString());
@@ -183,21 +134,26 @@ final class Pictures {
         closed = true;
         threads.shutdownNow();
         cache.evictAll();
-        connection.stop();
+        final Connection last = connection;
+        if (last != null) {
+            last.stop();
+        }
     }
 
     private synchronized Bitmap open(byte[] data, int side) throws Exception {
-        final IBinder binder;
+        final Connection connection = new Connection();
+        this.connection = connection;
         try {
-            binder = connection.get();
-        } catch (Throwable e) {
+            if (closed) {
+                throw new IOException("closed");
+            }
+            return open(connection.get(), data, side);
+        } finally {
             connection.stop();
-            throw e;
         }
-        if (closed) {
-            connection.stop();
-            throw new IOException("closed");
-        }
+    }
+
+    private static Bitmap open(IBinder binder, byte[] data, int side) throws Exception {
         final ParcelFileDescriptor[] to = ParcelFileDescriptor.createPipe(), from = ParcelFileDescriptor.createPipe();
         try {
             final Parcel parcel = Parcel.obtain();
@@ -226,9 +182,6 @@ final class Pictures {
             final Bitmap picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             picture.copyPixelsFromBuffer(ByteBuffer.wrap(points));
             return picture;
-        } catch (Throwable e) {
-            connection.stop();
-            throw e;
         } finally {
             to[1].close();
             from[0].close();
@@ -260,42 +213,29 @@ final class Pictures {
 
     private static final class Connection implements ServiceConnection {
 
-        private IBinder binder;
-        private boolean bound;
-        private CountDownLatch waiting = new CountDownLatch(1);
+        private final CountDownLatch waiting = new CountDownLatch(1);
+        private volatile IBinder binder;
+        private boolean bound, stopped;
 
         IBinder get() throws Exception {
-            final CountDownLatch latch;
             synchronized (this) {
-                if (binder != null && binder.isBinderAlive()) {
-                    return binder;
+                if (stopped) {
+                    throw new IOException("closed");
                 }
-                if (bound && binder != null) {
-                    stop();
-                }
-                latch = waiting;
-                if (!bound) {
-                    final Context context = ApplicationLoader.applicationContext;
-                    bound = true;
-                    if (!context.bindService(new Intent(context, PictureService.class), this, Context.BIND_AUTO_CREATE)) {
-                        stop();
-                        throw new IOException("no service");
-                    }
-                }
-            }
-            if (!latch.await(OPEN_TIME, TimeUnit.MILLISECONDS)) {
-                stop();
-                throw new IOException("no service");
-            }
-            synchronized (this) {
-                if (binder == null) {
+                bound = true;
+                final Context context = ApplicationLoader.applicationContext;
+                if (!context.bindService(new Intent(context, PictureService.class), this, Context.BIND_AUTO_CREATE)) {
                     throw new IOException("no service");
                 }
-                return binder;
             }
+            if (!waiting.await(OPEN_TIME, TimeUnit.MILLISECONDS) || binder == null) {
+                throw new IOException("no service");
+            }
+            return binder;
         }
 
         synchronized void stop() {
+            stopped = true;
             if (bound) {
                 bound = false;
                 try {
@@ -304,20 +244,17 @@ final class Pictures {
                     FileLog.e(e);
                 }
             }
-            binder = null;
-            waiting = new CountDownLatch(1);
+            waiting.countDown();
         }
 
         @Override
-        public synchronized void onServiceConnected(ComponentName name, IBinder service) {
-            if (bound) {
-                binder = service;
-                waiting.countDown();
-            }
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            binder = service;
+            waiting.countDown();
         }
 
         @Override
-        public synchronized void onServiceDisconnected(ComponentName name) {
+        public void onServiceDisconnected(ComponentName name) {
             stop();
         }
     }
