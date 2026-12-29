@@ -1,0 +1,24 @@
+repository: https://github.com/nullnullseven/cryptogram-android
+release_filter: '^v[0-9.]+-[0-9]+$'
+match: '^Cryptogram-F-Droid-.*\.apk$'
+name: Cryptogram
+summary: "Encrypted Telegram chats, plus a feed: channels, RSS, Mastodon, Bluesky, Nostr"
+description: |
+  Cryptogram is an unofficial fork of Telegram. It adds end-to-end encryption, based on the Signal library, to regular private chats and groups: tap the lock, and Telegram's server sees only ciphertext instead of your messages.
+
+  * Text, photos, videos, voice messages, files and stickers are encrypted
+  * Keys are created on the phone and are never sent to Telegram
+  * Post-quantum protection of keys (X25519 and ML-KEM-768)
+  * Up to three phones per account, up to 50 people in an encrypted group
+  * Backups of chats and keys stay on your phone, protected by a password
+  * A secret passcode opens the app without the encrypted chats
+  * News feed: Telegram channels, websites (RSS), YouTube, Mastodon, Bluesky and Nostr in one place, with tabs and stop words
+
+  This version contains no Google services. Everyone in an encrypted chat needs Cryptogram. Telegram still sees who you talk to and when, the size of messages, and your phone number and IP address.
+
+  The app has not been independently audited. If someone's life or freedom depends on a conversation, use SimpleX or Signal.
+
+  The app is free and shows no ads of its own. Its development is supported only by voluntary donations; Telegram’s own sponsored messages in channels stay.
+license: AGPL-3.0-only
+tags: [messaging, encryption, privacy]
+metadata_sources: []
