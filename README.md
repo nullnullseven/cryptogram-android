@@ -77,7 +77,8 @@ This is deliberate: someone glancing at your phone does not need to know that yo
 ## What else is added
 
 * a secret passcode that opens the app without the encrypted chats, the Cryptogram settings and the accounts you choose;
-* a news feed from channels, RSS and Nostr accounts. It is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
+* a news feed from channels, websites (RSS), Mastodon, Bluesky, Nostr, YouTube and GitHub, with stop words and tags. Pictures from outside Telegram load only when tapped and are opened by a separate process with no access to the network or your keys. The feed is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
+* a reminder about new releases: once a day the app asks GitHub for the number of the latest one. It can be switched off, and the F-Droid version does not have it;
 * bookmarks for public channels without subscribing (they can be read in the news feed);
 * a prompt before opening links, and removal of tracking parameters;
 * the built-in browser erases its history, cookies, cache and site data every time the app locks (with a passcode set);
@@ -111,7 +112,7 @@ These are drawings, not screenshots: colours and small details may differ on you
 * **Backup.** Tap “Turn on backup” and choose a password. The backup is kept on the phone in the “Backup” folder inside Downloads. Copy it to a computer as well: if the phone is lost, encrypted chats cannot be restored without a backup.
 * **The spare passcode** opens the app without the locked chats and without the chats you chose to hide. Set the ordinary passcode first.
 * **Bookmarking a channel.** Open a public channel, tap the three dots and “Add to bookmarks”. You do not need to subscribe.
-* **Websites and Nostr in the feed.** Open the feed and tap “Websites (RSS)”. To remove a channel or a website from the feed, press and hold one of its posts.
+* **Websites, Mastodon, Bluesky and Nostr in the feed.** Open the feed and tap “Websites (RSS)”: the list of what can be added is there. To remove a channel or a website from the feed, press and hold one of its posts.
 
 ## Two versions
 
