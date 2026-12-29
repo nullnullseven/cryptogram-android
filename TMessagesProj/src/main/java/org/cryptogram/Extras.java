@@ -91,9 +91,25 @@ public final class Extras {
         prefs().edit().putString(feedKey("sites", account), text).apply();
     }
 
+    static String feedStops(int account) {
+        return prefs().getString(feedKey("stops", account), "");
+    }
+
+    static void setFeedStops(int account, String text) {
+        prefs().edit().putString(feedKey("stops", account), text).apply();
+    }
+
+    static int feedDays(int account) {
+        return prefs().getInt(feedKey("days", account), 2);
+    }
+
+    static void setFeedDays(int account, int days) {
+        prefs().edit().putInt(feedKey("days", account), days).apply();
+    }
+
     public static void forgetFeed(long userId) {
         SharedPreferences.Editor editor = prefs().edit();
-        for (String name : new String[]{"hidden", "place", "marks", "sites"}) {
+        for (String name : new String[]{"hidden", "place", "marks", "sites", "stops", "days"}) {
             editor.remove("feed_" + name + "_" + userId);
         }
         editor.apply();
@@ -306,6 +322,7 @@ public final class Extras {
         if (Duress.isActive()) {
             return;
         }
+        Updates.onList();
         BackupHints.onList();
         Phones.show();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

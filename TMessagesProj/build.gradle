@@ -162,6 +162,9 @@ android {
     defaultConfig {
         minSdk 23
 
+        buildConfigField "int", "CRYPTOGRAM_RELEASE", String.valueOf(rootProject.ext.cryptogramRelease)
+        buildConfigField "boolean", "OWN_NAME", project.hasProperty("cryptogram") ? "true" : "false"
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
