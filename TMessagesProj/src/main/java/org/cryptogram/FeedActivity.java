@@ -77,7 +77,7 @@ public class FeedActivity extends UniversalFragment {
         boolean revealed, expanded;
         static final int FAILED = -2;
         FeedActivity feed;
-        int picture = -1;
+        int picture = -1, last = -1;
         float ratio;
         boolean loading, tapped;
 
@@ -891,7 +891,7 @@ public class FeedActivity extends UniversalFragment {
             if (post.item != null && !post.item.pictures.isEmpty() && view instanceof Cell && (((Cell) view).isShow(y) || ((Cell) view).isPicture(y) && post.item.pictures.size() > 1)) {
                 if (!post.loading) {
                     post.tapped = true;
-                    post.picture = (Math.max(post.picture, -1) + 1) % post.item.pictures.size();
+                    post.picture = (post.last + 1) % post.item.pictures.size();
                     ((Cell) view).set(post);
                 }
                 return;
@@ -1228,6 +1228,7 @@ public class FeedActivity extends UniversalFragment {
             if (feed != null && feed.always && post.picture == -1 && !post.item.adult && !list.isEmpty()) {
                 post.picture = 0;
             }
+            post.last = post.picture >= 0 ? post.picture : post.last;
             final boolean chosen = feed != null && post.picture >= 0 && post.picture < list.size();
             final android.graphics.Bitmap ready = chosen ? feed.pictures.ready(list.get(post.picture)) : null;
             frame.setVisibility(ready != null || chosen && post.ratio > 0 ? VISIBLE : GONE);
