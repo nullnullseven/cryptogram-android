@@ -55,6 +55,7 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 
 public class FeedActivity extends UniversalFragment {
 
@@ -94,6 +95,9 @@ public class FeedActivity extends UniversalFragment {
         }
 
         boolean hasAny(ArrayList<String> stops) {
+            if (item != null && hasTag(item.tags, stops)) {
+                return true;
+            }
             if (stops.isEmpty() || text == null) {
                 return false;
             }
@@ -292,18 +296,34 @@ public class FeedActivity extends UniversalFragment {
     }
 
     static String simple(String text) {
-        return text.replace('İ', 'i').toLowerCase(java.util.Locale.ROOT).replace('ё', 'е').replace('ı', 'i');
+        return text.replace('İ', 'i').toLowerCase(java.util.Locale.ROOT).replace('ё', 'е').replace('ı', 'i').replace('＃', '#');
     }
 
     static ArrayList<String> stops(String typed) {
         final ArrayList<String> words = new ArrayList<>();
-        for (String word : simple(typed).split("[,;\\n،、，；]")) {
+        for (String word : simple(typed).replaceAll("(?<![\\p{L}\\p{N}_])#\\s*([^\\s#,;،、，；]+)", ",#$1,").split("[,;\\n،、，；]")) {
             final String clean = word.trim().replaceAll("\\s+", " ");
             if (!clean.isEmpty() && !words.contains(clean)) {
                 words.add(clean);
             }
         }
         return words;
+    }
+
+    private static String bare(String tag) {
+        return simple(tag).replaceAll("[^\\p{L}\\p{M}\\p{N}]", "");
+    }
+
+    static boolean hasTag(List<String> tags, List<String> stops) {
+        for (String stop : stops) {
+            final String own = stop.startsWith("#") ? bare(stop) : "";
+            for (int i = 0; !own.isEmpty() && i < tags.size(); i++) {
+                if (bare(tags.get(i)).startsWith(own)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static boolean hasWord(String text, String word) {

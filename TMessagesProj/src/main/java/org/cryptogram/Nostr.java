@@ -595,6 +595,12 @@ final class Nostr {
             }
         }
         item.adult = isAdult(event);
+        final JSONArray tags = event.getJSONArray("tags");
+        for (int i = 0; i < tags.length(); i++) {
+            if (tags.getJSONArray(i).optString(0).equals("t")) {
+                item.addTag(tags.getJSONArray(i).optString(1));
+            }
+        }
         text = MENTION.matcher(attached ? media.replaceAll("") : text).replaceAll("$1…");
         item.text = Rss.clean(text, MAX_TEXT);
         if (item.all().isEmpty()) {

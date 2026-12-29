@@ -89,6 +89,10 @@ final class Bluesky {
         item.id = ((repost ? "repost " : "") + uri.group()).hashCode();
         item.link = "https://bsky.app/profile/" + uri.group(1) + "/post/" + uri.group(2);
         pictures(post.optJSONObject("embed"), item);
+        final JSONArray tags = record.optJSONArray("tags");
+        for (int i = 0; tags != null && i < tags.length(); i++) {
+            item.addTag(tags.optString(i));
+        }
         String text = Rss.clean(record.optString("text"), MAX_TEXT);
         if (text.isEmpty() && item.pictures.isEmpty()) {
             text = t("feed.attachment");
