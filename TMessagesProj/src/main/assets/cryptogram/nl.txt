@@ -170,6 +170,7 @@ feed.saved=Opgeslagen in Opgeslagen berichten
 feed.saveOpen=Opgeslagen berichten heeft nu geen slot: Telegram ziet dit nieuwsbericht en de link. Zet eerst het slot in Opgeslagen berichten aan als je dat niet wilt.
 rss.title=Websites (RSS)
 rss.add=Website toevoegen
+rss.kinds=Wat je kunt toevoegen:\n• websites, blogs en podcasts met RSS of Atom: vaak is het adres van de site genoeg\n• Mastodon: @naam@server of een link naar het profiel\n• Bluesky: een link naar het profiel\n• Nostr: de npub van een account\n• YouTube: een link naar het kanaal\n• GitHub: een link naar het project, nieuwe versies verschijnen hier\n\nReddit kan niet worden toegevoegd: het heeft zijn feeds uitgezet.
 rss.ask=Plak het adres van een RSS-feed, van de website zelf (de feed wordt vaak vanzelf gevonden) of de npub van een Nostr-account.
 rss.note=Nieuws van websites en Nostr-berichten staan tussen de kanaalberichten.\n\nTelegram ziet niet welke websites en Nostr-accounts je hebt toegevoegd en wat je daar leest: je telefoon laadt ze rechtstreeks, buiten Telegram en de proxy daarvan om.\n\nDe website zelf ziet je IP-adres. Een VPN kan dat verbergen.
 rss.nostr=Nostr-accounts worden rechtstreeks geladen van twee Nostr-servers: relay.ditto.pub en relay.primal.net. Die zien je IP-adres en wie je leest. De echtheid van elk bericht wordt gecontroleerd aan de hand van de handtekening van de auteur. Antwoorden aan anderen worden niet getoond.

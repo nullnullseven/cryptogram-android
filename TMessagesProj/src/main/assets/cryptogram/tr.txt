@@ -170,6 +170,7 @@ feed.saved=Kayıtlı Mesajlar’a kaydedildi
 feed.saveOpen=Kayıtlı Mesajlar’da şu anda kilit yok: Telegram bu haberi ve bağlantısını görecek. Görmesini istemiyorsanız önce Kayıtlı Mesajlar’da kilidi etkinleştirin.
 rss.title=Web siteleri (RSS)
 rss.add=Site ekle
+rss.kinds=Neler eklenebilir:\n• RSS veya Atom sunan siteler, bloglar ve podcast’ler: çoğu zaman sitenin adresi yeterlidir\n• Mastodon: @ad@sunucu veya profil bağlantısı\n• Bluesky: profil bağlantısı\n• Nostr: hesabın npub’ı\n• YouTube: kanal bağlantısı\n• GitHub: proje bağlantısı, yeni sürümleri akışta görünür\n\nReddit eklenemez: akışlarını kapattı.
 rss.ask=Bir RSS akışının, sitenin kendisinin (akış çoğu zaman kendiliğinden bulunur) adresini ya da bir Nostr hesabının npub anahtarını yapıştırın.
 rss.note=Site haberleri ve Nostr gönderileri kanal gönderileriyle birlikte gösterilir.\n\nTelegram hangi siteleri ve Nostr hesaplarını eklediğinizi ve orada ne okuduğunuzu görmez: telefonunuz bunları Telegram’ı ve proxy’sini atlayarak doğrudan yükler.\n\nSitenin kendisi IP adresinizi görür. VPN bunu gizleyebilir.
 rss.nostr=Nostr hesapları doğrudan iki Nostr sunucusundan yüklenir: relay.ditto.pub ve relay.primal.net. Bu sunucular IP adresinizi ve kimi okuduğunuzu görür. Her gönderinin gerçekliği, yazarının imzasıyla denetlenir. Başkalarına verilen yanıtlar gösterilmez.

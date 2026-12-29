@@ -170,6 +170,7 @@ feed.saved=Saved to Saved Messages
 feed.saveOpen=Saved Messages has no lock now: Telegram will see this item and its link. To keep it private, first turn on the lock in Saved Messages.
 rss.title=Websites (RSS)
 rss.add=Add a website
+rss.kinds=What you can add:\n• websites, blogs and podcasts with RSS or Atom: the address of the site itself is often enough\n• Mastodon: @name@server or a link to the profile\n• Bluesky: a link to the profile\n• Nostr: the npub of an account\n• YouTube: a link to the channel\n• GitHub: a link to a project, its new releases will appear in the feed\n\nReddit cannot be added: it has switched off its feeds.
 rss.ask=Paste the address of an RSS feed, of the website itself (the feed can often be found automatically) or the npub of a Nostr account.
 rss.note=News from websites and Nostr posts are shown together with channel posts.\n\nTelegram does not see which websites and Nostr accounts you have added or what you read there: your phone loads them directly, bypassing Telegram and its proxy.\n\nThe website itself sees your IP address. A VPN can hide it.
 rss.nostr=Nostr accounts are loaded straight from two of its servers: relay.ditto.pub and relay.primal.net. They see your IP address and whom you read. Each post is checked by its author’s signature. Replies to other people are not shown.

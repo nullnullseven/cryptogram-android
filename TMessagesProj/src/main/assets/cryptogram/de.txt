@@ -170,6 +170,7 @@ feed.saved=In „Gespeichertes“ gespeichert
 feed.saveOpen=„Gespeichertes“ hat gerade kein Schloss: Telegram sieht diese Nachricht und den Link. Damit das privat bleibt, schalte zuerst das Schloss in „Gespeichertes“ ein.
 rss.title=Websites (RSS)
 rss.add=Website hinzufügen
+rss.kinds=Was du hinzufügen kannst:\n• Websites, Blogs und Podcasts mit RSS oder Atom: Oft reicht die Adresse der Website\n• Mastodon: @Name@Server oder ein Link zum Profil\n• Bluesky: ein Link zum Profil\n• Nostr: der npub eines Kontos\n• YouTube: ein Link zum Kanal\n• GitHub: ein Link zum Projekt, neue Versionen erscheinen im Feed\n\nReddit geht nicht: Es hat seine Feeds abgeschaltet.
 rss.ask=Füge die Adresse eines RSS-Feeds, der Website selbst (der Feed wird oft automatisch gefunden) oder den npub eines Nostr-Kontos ein.
 rss.note=Nachrichten von Websites und Nostr-Beiträge erscheinen zusammen mit den Kanalbeiträgen.\n\nTelegram sieht nicht, welche Websites und Nostr-Konten du hinzugefügt hast und was du dort liest: Dein Telefon lädt sie direkt, an Telegram und dessen Proxy vorbei.\n\nDie Website selbst sieht deine IP-Adresse. Ein VPN kann sie verbergen.
 rss.nostr=Nostr-Konten werden direkt von zwei Nostr-Servern geladen: relay.ditto.pub und relay.primal.net. Sie sehen deine IP-Adresse und wen du liest. Die Echtheit jedes Beitrags wird anhand der Signatur des Autors geprüft. Antworten an andere werden nicht angezeigt.
