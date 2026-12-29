@@ -471,6 +471,12 @@
             android:isolatedProcess="true"
             android:exported="false" />
 
+        <service
+            android:name="org.cryptogram.PictureService"
+            android:process=":pictures"
+            android:isolatedProcess="true"
+            android:exported="false" />
+
         <!-- The same, its processes forked from the app zygote, which has the engine's library and bundles loaded
              (WidgetEnginePreload). Android 10+; the client binds the one above where this does not come up. -->
         <service

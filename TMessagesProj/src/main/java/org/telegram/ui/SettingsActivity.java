@@ -1050,9 +1050,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     public String getVersionName() {
         try {
             PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            int code = pInfo.versionCode / 10;
+            final int cryptogramCode = org.cryptogram.Updates.telegramCode(pInfo.versionCode);
+            int code = cryptogramCode / 10;
             String abi = "";
-            switch (pInfo.versionCode % 10) {
+            switch (cryptogramCode % 10) {
                 case 1:
                 case 2:
                     abi = "store bundled " + Build.CPU_ABI + " " + Build.CPU_ABI2;

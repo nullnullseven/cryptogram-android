@@ -99,6 +99,14 @@ public final class Extras {
         prefs().edit().putString(feedKey("stops", account), text).apply();
     }
 
+    static boolean feedPictures(int account) {
+        return prefs().getBoolean(feedKey("pictures", account), false);
+    }
+
+    static void setFeedPictures(int account, boolean value) {
+        prefs().edit().putBoolean(feedKey("pictures", account), value).apply();
+    }
+
     static int feedDays(int account) {
         return prefs().getInt(feedKey("days", account), 2);
     }
@@ -109,7 +117,7 @@ public final class Extras {
 
     public static void forgetFeed(long userId) {
         SharedPreferences.Editor editor = prefs().edit();
-        for (String name : new String[]{"hidden", "place", "marks", "sites", "stops", "days"}) {
+        for (String name : new String[]{"hidden", "place", "marks", "sites", "stops", "days", "pictures"}) {
             editor.remove("feed_" + name + "_" + userId);
         }
         editor.apply();

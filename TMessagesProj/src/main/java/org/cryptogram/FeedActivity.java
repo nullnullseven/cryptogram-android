@@ -75,6 +75,11 @@ public class FeedActivity extends UniversalFragment {
         final ArrayList<MessageObject> parts = new ArrayList<>();
         int count = 1;
         boolean revealed, expanded;
+        static final int FAILED = -2;
+        FeedActivity feed;
+        int picture = -1;
+        float ratio;
+        boolean loading;
 
         long dialogId() {
             return item != null ? item.site.id() : message.getDialogId();
@@ -133,6 +138,8 @@ public class FeedActivity extends UniversalFragment {
     private ArrayList<Rss.Site> sites;
     private int silent;
     private final HashSet<Long> removed = new HashSet<>();
+    private final Pictures pictures = new Pictures();
+    private boolean always;
     private TextView topButton;
     private FlagSecureReason flagSecure;
 
@@ -146,6 +153,7 @@ public class FeedActivity extends UniversalFragment {
         sites = Rss.inFeed(currentAccount);
         stops = stops(Extras.feedStops(currentAccount));
         days = Extras.feedDays(currentAccount);
+        always = Extras.feedPictures(currentAccount);
         reload();
         return super.onFragmentCreate();
     }
@@ -153,6 +161,7 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onFragmentDestroy() {
         generation++;
+        pictures.close();
         if (flagSecure != null) {
             flagSecure.detach();
         }
@@ -269,6 +278,7 @@ public class FeedActivity extends UniversalFragment {
         final ArrayList<Post> chosen = new ArrayList<>();
         stopped = 0;
         for (Post post : everything) {
+            post.feed = this;
             if (section != ALL && section != sectionOf(post)) {
                 continue;
             }
@@ -322,6 +332,12 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (always != Extras.feedPictures(currentAccount)) {
+            always = !always;
+            if (listView != null) {
+                listView.adapter.notifyDataSetChanged();
+            }
+        }
         final HashSet<String> now = Extras.feedHidden(currentAccount);
         final java.util.Set<Long> nowMarks = Bookmarks.inFeed(currentAccount);
         final ArrayList<Rss.Site> nowSites = Rss.inFeed(currentAccount);
@@ -725,6 +741,8 @@ public class FeedActivity extends UniversalFragment {
             if (same != null) {
                 same.revealed |= post.revealed;
                 same.expanded |= post.expanded;
+                same.picture = same.item != null && post.item != null && same.item.pictures.equals(post.item.pictures) && post.picture >= 0 ? post.picture : -1;
+                same.ratio = same.picture < 0 ? 0 : post.ratio;
             } else if (waiting.contains(post.dialogId()) && post.date() > since) {
                 loaded.add(post);
             }
@@ -870,6 +888,13 @@ public class FeedActivity extends UniversalFragment {
                 ((Cell) view).set(post);
                 return;
             }
+            if (post.item != null && !post.item.pictures.isEmpty() && view instanceof Cell && (((Cell) view).isShow(y) || ((Cell) view).isPicture(y) && post.item.pictures.size() > 1)) {
+                if (!post.loading) {
+                    post.picture = (Math.max(post.picture, -1) + 1) % post.item.pictures.size();
+                    ((Cell) view).set(post);
+                }
+                return;
+            }
             if (post.item != null) {
                 if (post.item.link != null) {
                     Browser.openUrl(getContext(), post.item.link, true, false);
@@ -970,10 +995,20 @@ public class FeedActivity extends UniversalFragment {
         }
     }
 
+    private void redraw(Post post) {
+        for (int i = 0; listView != null && i < listView.getChildCount(); i++) {
+            final View view = listView.getChildAt(i);
+            if (view instanceof Cell && ((Cell) view).post == post) {
+                ((Cell) view).set(post);
+            }
+        }
+    }
+
     static String toSave(Rss.Item item) {
         final String text = item.title.isEmpty() ? item.text : item.title;
-        final String start = text.length() <= SHORT_TEXT ? text : text.substring(0, Character.isHighSurrogate(text.charAt(SHORT_TEXT - 1)) ? SHORT_TEXT - 1 : SHORT_TEXT) + "…";
-        return item.link == null ? start : start + "\n\n" + item.link;
+        final String safe = text.startsWith(GroupCrypto.PREFIX) ? "— " + text : text;
+        final String start = text.length() <= SHORT_TEXT ? safe : safe.substring(0, Character.isHighSurrogate(safe.charAt(SHORT_TEXT - 1)) ? SHORT_TEXT - 1 : SHORT_TEXT) + "…";
+        return item.link == null ? start : (start + "\n\n" + item.link).trim();
     }
 
     private void saveItem(Rss.Item item, long self) {
@@ -1102,7 +1137,8 @@ public class FeedActivity extends UniversalFragment {
         private final AvatarDrawable avatarDrawable = new AvatarDrawable();
         private final BackupImageView avatar, picture;
         private final FrameLayout frame;
-        private final TextView title, time, text, label, badge, more;
+        private final TextView title, time, text, label, badge, more, show;
+        private Post post;
         private final int account;
         private final Theme.ResourcesProvider resourcesProvider;
 
@@ -1141,6 +1177,10 @@ public class FeedActivity extends UniversalFragment {
             addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 10, 0, 0));
             label = textView(14);
             addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+            show = textView(16);
+            show.setTypeface(AndroidUtilities.bold());
+            show.setPadding(0, dp(10), 0, dp(6));
+            addView(show, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             text = textView(Math.max(16, org.telegram.messenger.SharedConfig.fontSize));
             addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
             more = textView(16);
@@ -1158,14 +1198,16 @@ public class FeedActivity extends UniversalFragment {
         }
 
         void set(Post post) {
+            this.post = post;
             if (post.item != null) {
                 avatarDrawable.setInfo(post.dialogId(), post.item.site.title, null);
                 avatar.setImageDrawable(avatarDrawable);
                 title.setText(post.item.site.title);
-                frame.setVisibility(GONE);
                 label.setVisibility(GONE);
                 picture.setImageDrawable(null);
+                setItem(post);
             } else {
+                show.setVisibility(GONE);
                 setMessage(post);
             }
             title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
@@ -1177,6 +1219,55 @@ public class FeedActivity extends UniversalFragment {
             more.setVisibility(post.text == null || visible == post.text ? GONE : VISIBLE);
             more.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
             text.setText(Emoji.replaceEmoji(visible, text.getPaint().getFontMetricsInt(), false));
+        }
+
+        private void setItem(Post post) {
+            final ArrayList<String> list = post.item.pictures;
+            final FeedActivity feed = post.feed;
+            if (feed != null && feed.always && post.picture == -1 && !post.item.adult && !list.isEmpty()) {
+                post.picture = 0;
+            }
+            final boolean chosen = feed != null && post.picture >= 0 && post.picture < list.size();
+            final android.graphics.Bitmap ready = chosen ? feed.pictures.ready(list.get(post.picture)) : null;
+            frame.setVisibility(ready != null || chosen && post.ratio > 0 ? VISIBLE : GONE);
+            badge.setVisibility(list.size() > 1 ? VISIBLE : GONE);
+            badge.setText((post.picture + 1) + " / " + list.size());
+            if (ready != null) {
+                post.ratio = ready.getHeight() / (float) ready.getWidth();
+                picture.setImageBitmap(ready);
+            }
+            show.setVisibility(list.isEmpty() || ready != null ? GONE : VISIBLE);
+            show.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+            show.setText(chosen ? t("feed.loading") : t(post.item.adult ? "pic.adult" : post.picture == Post.FAILED ? "pic.again" : "pic.show", list.size()));
+            if (post.ratio > 0) {
+                setHeight(post.ratio);
+            }
+            if (chosen && ready == null && !post.loading) {
+                post.loading = true;
+                feed.pictures.load(list.get(post.picture), width(), bitmap -> {
+                    post.loading = false;
+                    if (bitmap == null) {
+                        post.picture = Post.FAILED;
+                        post.ratio = 0;
+                    }
+                    feed.redraw(post);
+                });
+            }
+        }
+
+        private static int width() {
+            return Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) - dp(56);
+        }
+
+        private int setHeight(float ratio) {
+            final int height = (int) (width() * Math.max(0.4f, Math.min(1.2f, ratio)));
+            frame.getLayoutParams().height = height;
+            frame.requestLayout();
+            return height;
+        }
+
+        boolean isShow(float y) {
+            return show.getVisibility() == VISIBLE && y >= show.getTop() && y <= show.getBottom();
         }
 
         private void setMessage(Post post) {
@@ -1214,7 +1305,7 @@ public class FeedActivity extends UniversalFragment {
         }
 
         boolean isPicture(float y) {
-            return frame.getVisibility() == VISIBLE && y >= frame.getTop() && y <= Math.max(frame.getBottom(), label.getBottom());
+            return frame.getVisibility() == VISIBLE && y >= frame.getTop() && y <= (label.getVisibility() == VISIBLE ? Math.max(frame.getBottom(), label.getBottom()) : frame.getBottom());
         }
 
         boolean isMore(float y) {
@@ -1237,10 +1328,7 @@ public class FeedActivity extends UniversalFragment {
             if (big == null || big.w <= 0 || big.h <= 0) {
                 return false;
             }
-            final int width = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) - dp(56);
-            final int height = (int) (width * Math.max(0.4f, Math.min(1.2f, big.h / (float) big.w)));
-            frame.getLayoutParams().height = height;
-            frame.requestLayout();
+            final int width = width(), height = setHeight(big.h / (float) big.w);
             final ColorDrawable empty = new ColorDrawable(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
             if (hidden) {
                 picture.setImageDrawable(message.strippedThumb != null ? message.strippedThumb : empty);
