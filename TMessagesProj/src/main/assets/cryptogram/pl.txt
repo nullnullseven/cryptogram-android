@@ -170,6 +170,7 @@ feed.saved=Zapisano w „Zapisanych wiadomościach”
 feed.saveOpen=„Zapisane wiadomości” nie mają teraz kłódki: Telegram zobaczy tę wiadomość i link do niej. Aby nic nie widział, najpierw włącz kłódkę w „Zapisanych wiadomościach”.
 rss.title=Strony (RSS)
 rss.add=Dodaj stronę
+rss.kinds=Co można dodać:\n• strony, blogi i podcasty z RSS lub Atom: często wystarczy adres samej strony\n• Mastodon: @nazwa@serwer lub link do profilu\n• Bluesky: link do profilu\n• Nostr: npub konta\n• YouTube: link do kanału\n• GitHub: link do projektu, pojawią się tu jego nowe wydania\n\nReddita nie można dodać: wyłączył swoje kanały.
 rss.ask=Wklej adres kanału RSS, samej strony (kanał RSS często znajduje się sam) lub npub konta Nostr.
 rss.note=Wiadomości ze stron i posty Nostr są pokazywane razem z postami kanałów.\n\nTelegram nie widzi, jakie strony i konta Nostr dodano ani co w nich czytasz: telefon pobiera je bezpośrednio, z pominięciem Telegrama i jego proxy.\n\nSama strona widzi Twój adres IP. Może go ukryć VPN.
 rss.nostr=Konta Nostr są wczytywane bezpośrednio z dwóch jego serwerów: relay.ditto.pub i relay.primal.net. Widzą one Twój adres IP i to, kogo czytasz. Autentyczność każdego posta jest sprawdzana na podstawie podpisu autora. Odpowiedzi do innych osób nie są pokazywane.

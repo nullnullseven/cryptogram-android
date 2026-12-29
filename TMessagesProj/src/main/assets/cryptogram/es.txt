@@ -170,6 +170,7 @@ feed.saved=Guardado en Mensajes guardados
 feed.saveOpen=Mensajes guardados no tiene candado ahora: Telegram verá esta noticia y su enlace. Para que no vea nada, activa antes el candado en Mensajes guardados.
 rss.title=Sitios web (RSS)
 rss.add=Añadir un sitio
+rss.kinds=Qué se puede añadir:\n• sitios, blogs y pódcast con RSS o Atom: a menudo basta la dirección del sitio\n• Mastodon: @nombre@servidor o un enlace al perfil\n• Bluesky: un enlace al perfil\n• Nostr: el npub de una cuenta\n• YouTube: un enlace al canal\n• GitHub: un enlace al proyecto, sus nuevas versiones aparecerán aquí\n\nReddit no se puede añadir: ha desactivado sus fuentes.
 rss.ask=Pega la dirección de un canal RSS, del propio sitio (el canal RSS suele encontrarse solo) o el npub de una cuenta de Nostr.
 rss.note=Las noticias de los sitios y las publicaciones de Nostr se muestran junto con las de los canales.\n\nTelegram no ve qué sitios y cuentas de Nostr has añadido ni qué lees en ellos: el teléfono los carga directamente, sin pasar por Telegram ni su proxy.\n\nEl propio sitio ve tu dirección IP. Una VPN puede ocultarla.
 rss.nostr=Las cuentas de Nostr se cargan directamente desde dos de sus servidores: relay.ditto.pub y relay.primal.net. Estos ven tu dirección IP y a quién lees. La autenticidad de cada publicación se comprueba con la firma de su autor. Las respuestas a otras personas no se muestran.

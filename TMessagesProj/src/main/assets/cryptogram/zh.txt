@@ -170,6 +170,7 @@ feed.saved=已保存到收藏夹
 feed.saveOpen=收藏夹目前没有加锁：Telegram 会看到这条新闻及其链接。如不想让它看到，请先在收藏夹中开启锁。
 rss.title=网站 (RSS)
 rss.add=添加网站
+rss.kinds=可以添加：\n• 提供 RSS 或 Atom 的网站、博客和播客：通常填写网站地址即可\n• Mastodon：@用户名@服务器，或个人主页链接\n• Bluesky：个人主页链接\n• Nostr：账号的 npub\n• YouTube：频道链接\n• GitHub：项目链接，新版本会显示在这里\n\n无法添加 Reddit：它已停用自己的订阅源。
 rss.ask=粘贴 RSS 订阅地址、网站本身的地址（通常可以自动找到订阅源）或 Nostr 账号的 npub。
 rss.note=网站新闻和 Nostr 帖子与频道帖子一起显示。\n\nTelegram 看不到您添加了哪些网站和 Nostr 账号，也看不到您在其中读什么：手机直接加载它们，不经过 Telegram 及其代理。\n\n网站本身会看到您的 IP 地址。VPN 可以隐藏它。
 rss.nostr=Nostr 账号直接从两台 Nostr 服务器加载：relay.ditto.pub 和 relay.primal.net。它们会看到您的 IP 地址以及您在读谁的内容。每篇帖子都会通过作者的签名验证真伪。对他人的回复不会显示。

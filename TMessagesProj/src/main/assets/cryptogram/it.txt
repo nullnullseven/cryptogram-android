@@ -170,6 +170,7 @@ feed.saved=Salvato nei Messaggi salvati
 feed.saveOpen=I Messaggi salvati ora non hanno il lucchetto: Telegram vedrà questa notizia e il suo link. Perché non veda nulla, attiva prima il lucchetto nei Messaggi salvati.
 rss.title=Siti web (RSS)
 rss.add=Aggiungi un sito
+rss.kinds=Che cosa si può aggiungere:\n• siti, blog e podcast con RSS o Atom: spesso basta l’indirizzo del sito\n• Mastodon: @nome@server o un link al profilo\n• Bluesky: un link al profilo\n• Nostr: l’npub di un account\n• YouTube: un link al canale\n• GitHub: un link al progetto, le sue nuove versioni appariranno qui\n\nReddit non si può aggiungere: ha disattivato i suoi feed.
 rss.ask=Incolla l’indirizzo di un feed RSS, del sito stesso (spesso il feed si trova da solo) o l’npub di un account Nostr.
 rss.note=Le notizie dei siti e i post di Nostr appaiono insieme ai post dei canali.\n\nTelegram non vede quali siti e account Nostr hai aggiunto né cosa vi leggi: il telefono li carica direttamente, senza passare da Telegram e dal suo proxy.\n\nIl sito stesso vede il tuo indirizzo IP. Una VPN può nasconderlo.
 rss.nostr=Gli account Nostr vengono caricati direttamente da due dei suoi server: relay.ditto.pub e relay.primal.net. I server vedono il tuo indirizzo IP e chi leggi. L’autenticità di ogni post viene verificata tramite la firma dell’autore. Le risposte ad altre persone non vengono mostrate.

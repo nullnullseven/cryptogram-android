@@ -582,6 +582,7 @@ final class Rss {
         protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             sites = sites(currentAccount);
             items.add(UItem.asButton(ADD, R.drawable.msg_link, busy ? t("feed.loading") : t("rss.add")).accent());
+            items.add(UItem.asShadow(t("rss.kinds")));
             items.add(UItem.asCheck(PICTURES, t("pic.always")).setChecked(Extras.feedPictures(currentAccount)));
             items.add(UItem.asShadow(t("pic.note") + "\n\n" + t("rss.note") + "\n\n" + t("rss.nostr")));
             for (int i = 0; i < sites.size(); i++) {
