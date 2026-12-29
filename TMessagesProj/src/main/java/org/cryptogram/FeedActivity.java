@@ -76,11 +76,11 @@ public class FeedActivity extends UniversalFragment {
         final ArrayList<MessageObject> parts = new ArrayList<>();
         int count = 1;
         boolean revealed, expanded;
-        static final int FAILED = -2;
         FeedActivity feed;
-        int picture = -1, last = -1;
+        volatile int picture = -1;
+        final HashSet<Integer> loading = new HashSet<>();
         float ratio;
-        boolean loading, tapped;
+        boolean failed, tapped;
 
         long dialogId() {
             return item != null ? item.site.id() : message.getDialogId();
@@ -908,13 +908,16 @@ public class FeedActivity extends UniversalFragment {
                 ((Cell) view).set(post);
                 return;
             }
-            if (post.item != null && !post.item.pictures.isEmpty() && view instanceof Cell && (((Cell) view).isShow(y) || ((Cell) view).isPicture(y) && post.item.pictures.size() > 1)) {
-                if (!post.loading) {
+            if (post.item != null && !post.item.pictures.isEmpty() && view instanceof Cell) {
+                final Cell cell = (Cell) view;
+                final int size = post.item.pictures.size();
+                if (cell.isShow(y) || cell.isPicture(y) && size > 1) {
+                    post.picture = cell.isShow(y) ? Math.max(0, post.picture) : (post.picture + (x < view.getWidth() / 2f ? size - 1 : 1)) % size;
                     post.tapped = true;
-                    post.picture = (post.last + 1) % post.item.pictures.size();
-                    ((Cell) view).set(post);
+                    post.failed = false;
+                    cell.set(post);
+                    return;
                 }
-                return;
             }
             if (post.item != null) {
                 if (post.item.link != null) {
@@ -1158,7 +1161,7 @@ public class FeedActivity extends UniversalFragment {
         private final AvatarDrawable avatarDrawable = new AvatarDrawable();
         private final BackupImageView avatar, picture;
         private final FrameLayout frame;
-        private final TextView title, time, text, label, badge, more, show;
+        private final TextView title, time, text, label, badge, more, show, back, forward;
         private Post post;
         private final int account;
         private final Theme.ResourcesProvider resourcesProvider;
@@ -1195,6 +1198,8 @@ public class FeedActivity extends UniversalFragment {
             badge.setPadding(dp(10), dp(5), dp(10), dp(5));
             badge.setBackground(Theme.createRoundRectDrawable(dp(14), 0xA0000000));
             frame.addView(badge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT, 8, 0, 8, 8));
+            back = arrow("‹", Gravity.LEFT);
+            forward = arrow("›", Gravity.RIGHT);
             addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 10, 0, 0));
             label = textView(14);
             addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
@@ -1209,6 +1214,18 @@ public class FeedActivity extends UniversalFragment {
             more.setText(t("feed.more"));
             more.setPadding(0, dp(10), 0, dp(6));
             addView(more, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        private TextView arrow(String sign, int side) {
+            final TextView view = textView(30);
+            view.setText(sign);
+            view.setTextColor(0xFFFFFFFF);
+            view.setGravity(Gravity.CENTER);
+            view.setIncludeFontPadding(false);
+            view.setPadding(0, 0, 0, dp(4));
+            view.setBackground(Theme.createRoundRectDrawable(dp(22), 0xA0000000));
+            frame.addView(view, LayoutHelper.createFrame(44, 44, Gravity.CENTER_VERTICAL | side, 8, 0, 8, 0));
+            return view;
         }
 
         private TextView textView(int size) {
@@ -1229,6 +1246,9 @@ public class FeedActivity extends UniversalFragment {
                 setItem(post);
             } else {
                 show.setVisibility(GONE);
+                back.setVisibility(GONE);
+                forward.setVisibility(GONE);
+                frame.setBackground(null);
                 setMessage(post);
             }
             title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
@@ -1248,31 +1268,31 @@ public class FeedActivity extends UniversalFragment {
             if (feed != null && feed.always && post.picture == -1 && !post.item.adult && !list.isEmpty()) {
                 post.picture = 0;
             }
-            post.last = post.picture >= 0 ? post.picture : post.last;
-            final boolean chosen = feed != null && post.picture >= 0 && post.picture < list.size();
-            final android.graphics.Bitmap ready = chosen ? feed.pictures.ready(list.get(post.picture)) : null;
-            frame.setVisibility(ready != null || chosen && post.ratio > 0 ? VISIBLE : GONE);
-            badge.setVisibility(list.size() > 1 ? VISIBLE : GONE);
-            badge.setText((post.picture + 1) + " / " + list.size());
+            final int number = post.picture;
+            final boolean chosen = feed != null && number >= 0 && number < list.size(), many = list.size() > 1;
+            final android.graphics.Bitmap ready = chosen ? feed.pictures.ready(list.get(number)) : null;
+            frame.setVisibility(ready != null || chosen && (many || post.ratio > 0) ? VISIBLE : GONE);
+            frame.setBackground(ready != null ? null : Theme.createRoundRectDrawable(dp(10), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
+            badge.setVisibility(many ? VISIBLE : GONE);
+            badge.setText((number + 1) + " / " + list.size());
+            back.setVisibility(many ? VISIBLE : GONE);
+            forward.setVisibility(many ? VISIBLE : GONE);
             if (ready != null) {
                 post.ratio = ready.getHeight() / (float) ready.getWidth();
                 picture.setImageBitmap(ready);
             }
             show.setVisibility(list.isEmpty() || ready != null ? GONE : VISIBLE);
             show.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-            show.setText(chosen ? t("feed.loading") : t(post.item.adult ? "pic.adult" : post.picture == Post.FAILED ? "pic.again" : "pic.show", list.size()));
-            if (post.ratio > 0) {
-                setHeight(post.ratio);
-            }
-            if (chosen && ready == null && !post.loading) {
-                post.loading = true;
-                feed.pictures.load(list.get(post.picture), width(), post.tapped, bitmap -> {
-                    post.loading = false;
-                    if (bitmap == null) {
-                        post.picture = Post.FAILED;
-                        post.ratio = 0;
+            show.setText(!chosen ? t(post.item.adult ? "pic.adult" : "pic.show", list.size()) : t(post.failed ? "pic.again" : "feed.loading"));
+            setHeight(post.ratio > 0 ? post.ratio : 0.6f);
+            if (chosen && ready == null && !post.failed && post.loading.add(number)) {
+                feed.pictures.load(list.get(number), width(), post.tapped, () -> post.picture == number, bitmap -> {
+                    post.loading.remove(number);
+                    if (post.picture == number) {
+                        post.failed = bitmap == null;
+                        post.ratio = bitmap == null && !many ? 0 : post.ratio;
+                        feed.redraw(post);
                     }
-                    feed.redraw(post);
                 });
             }
         }

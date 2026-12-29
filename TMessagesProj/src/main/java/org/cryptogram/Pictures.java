@@ -28,6 +28,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 final class Pictures {
 
@@ -35,7 +36,7 @@ final class Pictures {
         void run(Bitmap picture);
     }
 
-    static final int MAX_EACH = 4;
+    static final int MAX_EACH = 20;
     private static final int MAX_CACHE = 48 * 1024 * 1024, MAX_ADDRESS = 2000;
     private static final int MAX_QUIET = 2 * 1024 * 1024, MAX_TIME = 25_000, OPEN_TIME = 10_000;
     private static final int PART = 4096;
@@ -105,14 +106,14 @@ final class Pictures {
         return cache.get(address);
     }
 
-    void load(String address, int side, boolean chosen, Answer answer) {
+    void load(String address, int side, boolean chosen, BooleanSupplier wanted, Answer answer) {
         if (closed) {
             return;
         }
         threads.execute(() -> {
             Bitmap picture = cache.get(address);
             try {
-                if (picture == null && !closed) {
+                if (picture == null && !closed && wanted.getAsBoolean()) {
                     picture = open(load(address, chosen ? PictureService.MAX_BYTES : MAX_QUIET), Math.min(side, PictureService.MAX_SIDE));
                 }
             } catch (Throwable e) {
