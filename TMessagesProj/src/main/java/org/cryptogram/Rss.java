@@ -149,6 +149,10 @@ final class Rss {
             return Nostr.address(typed);
         }
         String text = typed.trim();
+        final Matcher handle = HANDLE.matcher(text);
+        if (handle.matches()) {
+            text = handle.group(2) + "/@" + handle.group(1);
+        }
         final String lower = text.toLowerCase(Locale.US);
         for (String scheme : new String[]{"https://", "http://", "feed://", "feed:https://", "feed:http://"}) {
             if (lower.startsWith(scheme)) {
@@ -162,9 +166,26 @@ final class Rss {
             if (!good || url.getHost().indexOf('.') <= 0 || url.getUserInfo() != null || text.matches("(?s).*[\\s\\p{Cntrl}].*")) {
                 return null;
             }
+            final Matcher away = AWAY.matcher(url.getPath());
+            if (away.matches()) {
+                return new URL("https", away.group(2), "/@" + away.group(1)).toString();
+            }
             return new URL("https", java.net.IDN.toASCII(url.getHost()), url.getPort(), url.getFile()).toString();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private static final Pattern HANDLE = Pattern.compile("@([\\w.-]{1,100})@([\\w-]+(?:\\.[\\w-]+)+)");
+    private static final Pattern AWAY = Pattern.compile("/" + HANDLE.pattern() + "/?");
+    private static final Pattern PROJECT = Pattern.compile("(https://(?:www\\.)?github\\.com/[\\w-]+/[\\w.-]+?)(?:\\.git)?/?");
+
+    static boolean isOn(String address, String site) {
+        try {
+            final String host = new URL(address).getHost().toLowerCase(Locale.US);
+            return host.equals(site) || host.endsWith("." + site);
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -186,6 +207,9 @@ final class Rss {
             connection.setReadTimeout(TIMEOUT);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", AGENT);
+            if (isOn(address, "youtube.com")) {
+                connection.setRequestProperty("Cookie", "SOCS=CAI");
+            }
             connection.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5");
             final long start = System.nanoTime();
             final int code = connection.getResponseCode();
@@ -246,6 +270,7 @@ final class Rss {
     static String reason(Throwable e) {
         final String text = e.getMessage();
         return e instanceof Nostr.Unknown ? text
+                : e instanceof NoFeed ? t("rss.noFeed")
                 : e instanceof java.net.SocketTimeoutException ? t("feed.noAnswer")
                 : text != null && text.startsWith("HTTP ") ? text
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ? t("rss.noSite")
@@ -265,9 +290,22 @@ final class Rss {
                 }
                 String url = address;
                 byte[] data = load(url);
-                final String link = feedOf(new String(data, 0, Math.min(data.length, 300_000), StandardCharsets.UTF_8), url);
-                if (link != null) {
-                    data = load(url = link);
+                final String page = new String(data, StandardCharsets.UTF_8);
+                if (isPage(page)) {
+                    url = linkOf(page, address);
+                    if (url == null) {
+                        throw new NoFeed();
+                    }
+                    try {
+                        data = load(url);
+                    } catch (IOException e) {
+                        if (!String.valueOf(e.getMessage()).startsWith("HTTP 5")) {
+                            throw e;
+                        }
+                        final Site later = new Site(url, true, titleOf(page, url));
+                        AndroidUtilities.runOnUIThread(() -> answer.run(later, null, null));
+                        return;
+                    }
                 }
                 channel = parse(data, (int) (System.currentTimeMillis() / 1000));
                 if (channel.items.isEmpty() && channel.undated > 0) {
@@ -286,12 +324,31 @@ final class Rss {
         thread.start();
     }
 
-    private static final Pattern LINK = Pattern.compile("<link\\s[^>]{1,1000}>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LINK = Pattern.compile("<link\\s[^<>]{1,1000}>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HREF = Pattern.compile("\\shref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", Pattern.CASE_INSENSITIVE);
 
-    static String feedOf(String page, String address) {
+    private static final class NoFeed extends IOException {}
+
+    private static final Pattern TITLE = Pattern.compile("<title[^<>]{0,200}>([^<]{1,1000})</title>", Pattern.CASE_INSENSITIVE);
+
+    static boolean isPage(String page) {
         final String start = page.substring(0, Math.min(page.length(), 2000)).toLowerCase(Locale.US);
-        if (!start.contains("<html") && !start.contains("<!doctype html")) {
+        return (start.contains("<html") || start.contains("<!doctype html")) && !start.contains("<rss") && !start.contains("<feed") && !start.contains("<rdf:rdf");
+    }
+
+    static String titleOf(String page, String address) throws IOException {
+        final Matcher title = TITLE.matcher(page);
+        final String text = title.find() ? plain(title.group(1), MAX_TITLE).replaceAll("\\s+", " ") : "";
+        return text.isEmpty() ? new URL(address).getHost() : text;
+    }
+
+    static String linkOf(String page, String address) {
+        final Matcher project = PROJECT.matcher(address);
+        return project.matches() ? project.group(1) + "/releases.atom" : feedOf(page, address);
+    }
+
+    static String feedOf(String page, String address) {
+        if (!isPage(page)) {
             return null;
         }
         for (Matcher links = LINK.matcher(page); links.find(); ) {
@@ -576,6 +633,10 @@ final class Rss {
             final String address = address(typed);
             if (address == null) {
                 error(t(Nostr.hasSecret(typed) ? "rss.secret" : Nostr.isNpub(typed) ? "rss.badNpub" : "rss.badAddress"));
+                return;
+            }
+            if (isOn(address, "reddit.com")) {
+                error(t("rss.reddit"));
                 return;
             }
             busy = true;

@@ -50,7 +50,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 .defaultConfig.versionCode
                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
             (variant as ApplicationVariant).outputs.forEach { output ->
-                output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
+                output.versionCode.set(baseVersionCode * 10 + abiVersionCode + (project.rootProject.extensions.extraProperties["cryptogramRelease"] as Int) - 1)
                 if (telegramApp.apkName.isPresent) {
                     output.outputFileName.set(telegramApp.apkName)
                 }

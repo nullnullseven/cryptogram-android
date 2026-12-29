@@ -27,7 +27,7 @@ final class Reposts {
         Refused(String why) { super(why); }
     }
 
-    static void send(int account, ArrayList<MessageObject> messages, long peer, boolean hideSender, boolean hideCaption, boolean notify,
+    static boolean send(int account, ArrayList<MessageObject> messages, long peer, boolean hideSender, boolean hideCaption, boolean notify,
                      MessageObject topic, long payStars) {
         List<SendMessagesHelper.SendMessageParams> list = new ArrayList<>();
         try {
@@ -47,11 +47,11 @@ final class Reposts {
             }
         } catch (Refused e) {
             Groups.toast(t("repost.failed", e.getMessage()));
-            return;
+            return false;
         } catch (Throwable e) {
             FileLog.e(e);
             Groups.toast(t("repost.failed", t("repost.unreadable")));
-            return;
+            return false;
         }
         for (SendMessagesHelper.SendMessageParams p : list) {
             p.payStars = payStars;
@@ -61,6 +61,7 @@ final class Reposts {
             }
         }
         AndroidUtilities.runOnUIThread(() -> next(account, list, 0, 0, null));
+        return true;
     }
 
     private static void next(int account, List<SendMessagesHelper.SendMessageParams> list, int index, int failed, String lastError) {

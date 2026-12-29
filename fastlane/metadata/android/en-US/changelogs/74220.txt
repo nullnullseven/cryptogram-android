@@ -1,0 +1,1 @@
+News feed: tabs, stop words, a choice of period, saving posts for later; YouTube, GitHub and Mastodon links can be added as they are.

@@ -11,3 +11,5 @@ Cryptogram is an unofficial fork of Telegram. It adds end-to-end encryption, bas
 This version contains no Google services. Everyone in an encrypted chat needs Cryptogram. Telegram still sees who you talk to and when, the size of messages, and your phone number and IP address.
 
 The app has not been independently audited. If someone's life or freedom depends on a conversation, use SimpleX or Signal.
+
+The app is free and shows no ads of its own. Its development is supported only by voluntary donations; Telegram’s own sponsored messages in channels stay.
