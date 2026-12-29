@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 final class Rss {
 
     static final int MAX_SITES = 50;
-    private static final int MAX_BYTES = 3 * 1024 * 1024, MAX_ITEMS = 200, MAX_HTML = 20_000, MAX_TEXT = 8000, MAX_TITLE = 300;
+    private static final int MAX_BYTES = 3 * 1024 * 1024, MAX_ITEMS = 200, MAX_HTML = 20_000, MAX_TEXT = 8000, MAX_TITLE = 300, MAX_TAGS = 50;
     private static final int MAX_TIME = 18_000;
     static int maxTime = MAX_TIME;
     private static final int AHEAD = 24 * 60 * 60;
@@ -76,7 +76,14 @@ final class Rss {
         long edited;
         String title = "", text = "", link;
         final ArrayList<String> pictures = new ArrayList<>();
+        final ArrayList<String> tags = new ArrayList<>();
         boolean adult;
+
+        void addTag(String tag) {
+            if (tag != null && !tag.isEmpty() && tags.size() < MAX_TAGS) {
+                tags.add(tag.substring(0, Math.min(tag.length(), 100)));
+            }
+        }
 
         void addPicture(String url) {
             final String address = Pictures.address(url);
@@ -458,6 +465,10 @@ final class Rss {
                             added = false;
                         }
                         item.addPicture(small);
+                        break;
+                    case "category":
+                        final String term = xml.getAttributeValue(null, "term");
+                        item.addTag(term != null ? term : inside(xml).trim());
                         break;
                     case "media:rating":
                         item.adult |= inside(xml).trim().equals("adult");
