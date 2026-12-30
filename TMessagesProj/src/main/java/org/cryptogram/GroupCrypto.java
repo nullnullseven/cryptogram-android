@@ -310,12 +310,16 @@ public final class GroupCrypto {
             return false;
         }
         store.transaction(() -> {
-            for (String slot : new String[]{"/wrap", "/wrapold"}) {
+            for (String slot : new String[]{"/wrap", "/wrapold", "/wrapkept"}) {
                 byte[] wrap = mine(from, slot);
                 if (wrap != null) {
                     byte[] unsigned = Arrays.copyOfRange(wrap, 32, 32 + BUNDLE - 64);
                     store.put(now + slot, concat(Arrays.copyOf(wrap, 32), unsigned, signHello(to, unsigned), Arrays.copyOfRange(wrap, 32 + BUNDLE, WRAP)));
                 }
+            }
+            byte[] told = store.get(old + "/wraptold");
+            if (told != null) {
+                store.put(now + "/wraptold", told);
             }
             store.put(now + "/greet", new byte[]{1});
             store.put(now + "/from", ByteBuffer.allocate(8).putLong(from).array());
@@ -549,17 +553,49 @@ public final class GroupCrypto {
         }
     }
 
+    private void retire(String chat, byte[] mine) {
+        final byte[] told = store.get(chat + "/wraptold"), before = store.get(chat + "/wrapold");
+        if (mine.length == WRAP && told != null && Arrays.equals(told, kemHash(myBundle(mine)))) {
+            store.delete(chat + "/wrapkept");
+        } else if (before != null && store.get(chat + "/wrapkept") == null) {
+            store.put(chat + "/wrapkept", before);
+        }
+        store.put(chat + "/wrapold", mine);
+    }
+
+    public synchronized void announced(long group, String text) {
+        if (!isOurs(text) || "HAKL".indexOf(text.charAt(PREFIX.length())) < 0) {
+            return;
+        }
+        final byte[] data = Base62.decode(text, PREFIX.length() + 1);
+        for (String slot : new String[]{"/wrap", "/wrapold"}) {
+            final byte[] mine = mine(group, slot);
+            if (data == null || data.length <= BUNDLE || mine == null || !Arrays.equals(Arrays.copyOf(data, BUNDLE), myBundle(mine))) {
+                continue;
+            }
+            final byte[] hash = kemHash(myBundle(mine)), told = store.get("g/" + group + "/wraptold"), now = mine(group, "/wrap");
+            if (Arrays.equals(hash, told) || now != null && told != null && Arrays.equals(told, kemHash(myBundle(now)))) {
+                return;
+            }
+            if (slot.equals("/wrapold")) {
+                store.delete("g/" + group + "/wrapkept");
+            }
+            store.put("g/" + group + "/wraptold", hash);
+            return;
+        }
+    }
+
     public synchronized String join(long group, long now) {
         byte[][] result = new byte[1][], kemPublic = new byte[1][];
         store.transaction(() -> {
             byte[] old = store.get("g/" + group + "/wrap");
             if (old != null) {
-                store.put("g/" + group + "/wrapold", old);
+                retire("g/" + group, old);
             }
             byte[] moved = store.get("g/" + group + "/from");
             if (moved != null) {
                 boolean left = false;
-                for (String slot : new String[]{"/wrap", "/wrapold"}) {
+                for (String slot : new String[]{"/wrap", "/wrapold", "/wrapkept", "/wraptold"}) {
                     String path = "g/" + ByteBuffer.wrap(moved).getLong() + slot;
                     byte[] there = store.get(path);
                     if (there != null && old != null && Arrays.equals(Arrays.copyOf(there, 32), Arrays.copyOf(old, 32))) {
@@ -594,11 +630,16 @@ public final class GroupCrypto {
                 store.delete(path);
             }
         }
-        byte[] now = mine(group, "/wrap"), old = mine(group, "/wrapold");
+        Set<String> own = new LinkedHashSet<>();
+        for (String slot : new String[]{"/wrap", "/wrapold", "/wrapkept"}) {
+            byte[] mine = mine(group, slot);
+            if (mine != null) {
+                own.add(hex(kemHash(myBundle(mine))));
+            }
+        }
         for (String path : store.keys("g/" + group + "/pin/")) {
             byte[] pair = store.get(path);
-            byte[] hash = pair == null || pair.length != 64 ? null : Arrays.copyOf(pair, 32);
-            if (hash == null || !(now != null && Arrays.equals(hash, kemHash(myBundle(now))) || old != null && Arrays.equals(hash, kemHash(myBundle(old))))) {
+            if (pair == null || pair.length != 64 || !own.contains(hex(Arrays.copyOf(pair, 32)))) {
                 store.delete(path);
             }
         }
@@ -664,6 +705,9 @@ public final class GroupCrypto {
             }
             if (forwarded) {
                 return result[0];
+            }
+            if (from == me && messageId > 0) {
+                announced(group, text);
             }
             byte[] data = Base62.decode(text, PREFIX.length() + 1);
             if (data == null) {
@@ -891,7 +935,7 @@ public final class GroupCrypto {
         }
         rememberOther(group, created);
         if (created > newest) {
-            store.put("g/" + group + "/wrapold", mine);
+            retire("g/" + group, mine);
             store.delete("g/" + group + "/wrap");
             store.delete(path);
             return Kind.HELLO_CHANGED;
@@ -1024,7 +1068,7 @@ public final class GroupCrypto {
             if (path.endsWith("/wrap")) {
                 byte[] mine = store.get(path);
                 if (mine != null) {
-                    store.put(path + "old", mine);
+                    retire(path.substring(0, path.length() - "/wrap".length()), mine);
                 }
                 store.delete(path);
             } else if (path.endsWith("/dev/" + me)) {
@@ -1445,7 +1489,7 @@ public final class GroupCrypto {
             }
             String pins = "g/" + group + "/pin/" + name(key) + "/", held = "g/" + group + "/held/" + name(key) + "/";
             boolean lost = false, paired = false;
-            for (String slot : new String[]{"/wrap", "/wrapold"}) {
+            for (String slot : new String[]{"/wrap", "/wrapold", "/wrapkept"}) {
                 byte[] mine = mine(group, slot);
                 if (mine == null || content != null) {
                     continue;
@@ -1821,6 +1865,7 @@ public final class GroupCrypto {
     }
 
     public synchronized void delivered(long group, Outgoing message) {
+        announced(group, message.text);
         if (message.recipients == null) {
             char type = message.text.charAt(PREFIX.length());
             if (message.told != null) {
