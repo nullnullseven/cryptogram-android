@@ -340,6 +340,30 @@ public final class Groups {
         }
     }
 
+    static void forgetChat(int account, long dialogId) {
+        queue.postRunnable(() -> {
+            GroupCrypto crypto = crypto(account);
+            if (crypto == null) {
+                return;
+            }
+            try {
+                for (byte[] file : crypto.forgetChat(dialogId)) {
+                    FileCrypto.Info info = FileCrypto.Info.decode(file);
+                    if (info != null) {
+                        Media.delete(info);
+                    }
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            String chat = account + "/" + dialogId + "/";
+            synchronized (shown) {
+                shown.keySet().removeIf(key -> key.startsWith(chat));
+            }
+            searched.keySet().removeIf(key -> key.startsWith(chat));
+        });
+    }
+
     static void forgetShown() {
         synchronized (shown) {
             shown.clear();

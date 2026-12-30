@@ -140,6 +140,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private boolean duressSetup;
     private int duressPasscodeRow = -1;
     private int duressChatsRow = -1;
+    private int duressEraseRow = -1;
     private int duressAccountRow = -1;
     private int duressInfoRow = -1;
 
@@ -372,6 +373,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         select.customTitle = org.cryptogram.Lang.t("spare.chats");
                         select.setDelegate((ids, flags) -> org.cryptogram.Duress.setHidden(currentAccount, ids));
                         presentFragment(select);
+                    } else if (position == duressEraseRow) {
+                        org.cryptogram.Erase.ask(PasscodeActivity.this);
                     } else if (position == duressAccountRow) {
                         final ArrayList<Long> ids = new ArrayList<>();
                         final ArrayList<CharSequence> names = new ArrayList<>();
@@ -950,12 +953,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         captureDetailRow = rowCount++;
         duressPasscodeRow = -1;
         duressChatsRow = -1;
+        duressEraseRow = -1;
         duressAccountRow = -1;
         duressInfoRow = -1;
         disablePasscodeRow = -1;
         if (!org.cryptogram.Duress.isActive()) {
             duressPasscodeRow = rowCount++;
             duressChatsRow = rowCount++;
+            duressEraseRow = rowCount++;
             if (UserConfig.getActivatedAccountsCount() > 1) {
                 duressAccountRow = rowCount++;
             }
@@ -1240,7 +1245,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == duressPasscodeRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == screenOffRow || position == captureRow ||
+            return position == duressPasscodeRow || position == duressEraseRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == screenOffRow || position == captureRow ||
                     position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
         }
 
@@ -1318,15 +1323,17 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
-                    } else if (position == duressPasscodeRow || position == duressChatsRow || position == duressAccountRow) {
+                    } else if (position == duressPasscodeRow || position == duressChatsRow || position == duressEraseRow || position == duressAccountRow) {
                         if (position == duressPasscodeRow) {
                             textCell.setTextAndValue(org.cryptogram.Lang.t("spare.title"), org.cryptogram.Duress.isConfigured() ? LocaleController.getString(R.string.PasswordOn) : LocaleController.getString(R.string.PasswordOff), true);
                         } else if (position == duressAccountRow) {
                             final long shown = org.cryptogram.Duress.getAccount();
                             final int slot = org.cryptogram.Duress.slotOf(shown);
                             textCell.setTextAndValue(org.cryptogram.Lang.t("spare.account"), shown == 0 ? org.cryptogram.Lang.t("spare.all") : slot < 0 ? org.cryptogram.Lang.t("spare.gone") : UserObject.getUserName(UserConfig.getInstance(slot).getCurrentUser()), false);
+                        } else if (position == duressEraseRow) {
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("erase.title"), Integer.toString(org.cryptogram.Erase.chosen(currentAccount).size()), duressAccountRow >= 0);
                         } else {
-                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.chats"), Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), duressAccountRow >= 0);
+                            textCell.setTextAndValue(org.cryptogram.Lang.t("spare.chats"), Integer.toString(org.cryptogram.Duress.getHidden(currentAccount).size()), true);
                         }
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
@@ -1381,7 +1388,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         public int getItemViewType(int position) {
             if (position == fingerprintRow || position == screenOffRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
                 return VIEW_TYPE_CHECK;
-            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressAccountRow) {
+            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressEraseRow || position == duressAccountRow) {
                 return VIEW_TYPE_SETTING;
             } else if (position == duressInfoRow || position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
                 return VIEW_TYPE_INFO;
