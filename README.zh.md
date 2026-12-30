@@ -120,6 +120,7 @@ Cryptogram 是 Telegram Android 版的非官方分支。它为普通私聊和群
 
 | | 含 Google | 无 Google（F-Droid） |
 |---|---|---|
+| 下载 | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases) | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases)、[Zapstore](https://zapstore.dev/apps/org.cryptogram.messenger) |
 | Google 服务 | 有 | 无 |
 | 通知 | 通过 Google 或自有连接 | 自有连接 |
 | 地图 | Google | OpenStreetMap（MapLibre、OpenFreeMap） |

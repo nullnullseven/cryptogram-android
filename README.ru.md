@@ -118,6 +118,7 @@ Cryptogram создан с учётом рекомендаций специал�
 
 | | С Google | Без Google (F-Droid) |
 |---|---|---|
+| Где скачать | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases) | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases), [Zapstore](https://zapstore.dev/apps/org.cryptogram.messenger) |
 | Службы Google | есть | нет |
 | Уведомления | через Google или своё соединение | своё соединение |
 | Карты | Google | OpenStreetMap (MapLibre, OpenFreeMap) |

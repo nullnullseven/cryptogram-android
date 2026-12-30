@@ -118,6 +118,7 @@ These are drawings, not screenshots: colours and small details may differ on you
 
 | | With Google | Without Google (F-Droid) |
 |---|---|---|
+| Download | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases) | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases), [Zapstore](https://zapstore.dev/apps/org.cryptogram.messenger) |
 | Google services | yes | no |
 | Notifications | Google or our own connection | our own connection |
 | Maps | Google | OpenStreetMap (MapLibre, OpenFreeMap) |

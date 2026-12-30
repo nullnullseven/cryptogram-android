@@ -122,6 +122,7 @@ Cryptogram نسخة معدّلة غير رسمية من Telegram لنظام Andr
 
 | | مع Google | من دون Google (F-Droid) |
 |---|---|---|
+| التنزيل | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases) | [GitHub](https://github.com/nullnullseven/cryptogram-android/releases)، [Zapstore](https://zapstore.dev/apps/org.cryptogram.messenger) |
 | خدمات Google | نعم | لا |
 | الإشعارات | عبر Google أو اتصالنا الخاص | اتصالنا الخاص |
 | الخرائط | Google | OpenStreetMap (MapLibre، OpenFreeMap) |
