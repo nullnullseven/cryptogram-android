@@ -1113,7 +1113,7 @@ public class FeedActivity extends UniversalFragment {
         items.add(UItem.asButton(STOPS, t("feed.stops"), stops.isEmpty() ? "" : loading ? String.valueOf(stops.size()) : t("feed.stopped", stopped)));
         items.add(UItem.asButton(STARTS, t("feed.starts"), starts.isEmpty() ? "" : String.valueOf(starts.size())));
         items.add(UItem.asButton(DAYS, t("feed.days"), daysText(days)));
-        String note = t("feed.note") + (feed == Feeds.GENERAL ? "\n\n" + t("feed.why") : "");
+        String note = t("feed.note");
         if (!loading) {
             note += "\n\n" + t("feed.found", subscribed, fresh);
         }

@@ -139,7 +139,6 @@ feed.choose=Kanalen kiezen
 feed.all=alle
 feed.removed=verwijderd: {0}
 feed.note=Berichten uit je kanalen van de gekozen periode. Tik op een bericht om het in het kanaal te openen. Houd ingedrukt om het bericht op te slaan of het kanaal uit het overzicht te halen.
-feed.why=We hebben dit overzicht toegevoegd voordat Telegram zijn eigen feed voor alle gebruikers openstelde, en niet alleen voor Premium-abonnees.
 feed.found=Gevonden kanalen: {0}, met nieuwe berichten: {1}.
 feed.failed=Geen antwoord van: {0} ({1}). Probeer het later opnieuw.
 feed.empty=Geen nieuwe berichten.

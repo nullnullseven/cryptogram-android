@@ -139,7 +139,6 @@ feed.choose=Kanalları seç
 feed.all=tümü
 feed.removed=çıkarılan: {0}
 feed.note=Kanallarınızın seçilen süredeki gönderileri. Bir gönderiyi kanalında açmak için dokunun. Uzun basınca gönderiyi kaydedebilir veya kanalı akıştan çıkarabilirsiniz.
-feed.why=Bu akışı, Telegram kendi akışını yalnızca Premium abonelerine değil tüm kullanıcılara açmadan önce ekledik.
 feed.found=Bulunan kanal: {0}, yeni gönderisi olan: {1}.
 feed.failed=Yanıt vermeyenler: {0} ({1}). Biraz sonra yenilemeyi deneyin.
 feed.empty=Yeni gönderi yok.
