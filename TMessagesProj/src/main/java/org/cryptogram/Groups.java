@@ -1469,6 +1469,7 @@ public final class Groups {
                 callback.done(problem);
                 return;
             }
+            final String sent = hello;
             sendService(account, dialogId, hello, failure -> {
                 connecting.remove(key, attempt);
                 if (failure != null) {
@@ -1479,6 +1480,7 @@ public final class Groups {
                     callback.done(failure);
                     return;
                 }
+                crypto.announced(dialogId, sent);
                 crypto.setFlag("unsent/" + dialogId, false);
                 askedConnect.remove(key);
                 paintLock(account, dialogId);
