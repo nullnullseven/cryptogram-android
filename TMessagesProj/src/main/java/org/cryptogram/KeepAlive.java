@@ -111,6 +111,7 @@ public final class KeepAlive {
     }
 
     public static void start() {
+        Erase.resume();
         final Context context = ApplicationLoader.applicationContext;
         final Intent intent = new Intent(context, NotificationsService.class);
         try {

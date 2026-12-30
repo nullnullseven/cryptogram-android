@@ -48,6 +48,7 @@ final class Pictures {
             return value.getByteCount();
         }
     };
+    private final LruCache<String, Bitmap> bigs = new LruCache<>(2);
     private volatile Connection connection;
     private volatile boolean closed;
 
@@ -106,12 +107,28 @@ final class Pictures {
         return cache.get(address);
     }
 
+    Bitmap readyBig(String address) {
+        return bigs.get(address);
+    }
+
+    void forgetBig() {
+        bigs.evictAll();
+    }
+
     void load(String address, int side, boolean chosen, BooleanSupplier wanted, Answer answer) {
+        load(cache, address, side, chosen, wanted, answer);
+    }
+
+    void loadBig(String address, BooleanSupplier wanted, Answer answer) {
+        load(bigs, address, PictureService.MAX_SIDE, true, wanted, answer);
+    }
+
+    private void load(LruCache<String, Bitmap> to, String address, int side, boolean chosen, BooleanSupplier wanted, Answer answer) {
         if (closed) {
             return;
         }
         threads.execute(() -> {
-            Bitmap picture = cache.get(address);
+            Bitmap picture = to.get(address);
             try {
                 if (picture == null && !closed && wanted.getAsBoolean()) {
                     picture = open(load(address, chosen ? PictureService.MAX_BYTES : MAX_QUIET), Math.min(side, PictureService.MAX_SIDE));
@@ -123,7 +140,7 @@ final class Pictures {
             AndroidUtilities.runOnUIThread(() -> {
                 if (!closed) {
                     if (result != null) {
-                        cache.put(address, result);
+                        to.put(address, result);
                     }
                     answer.run(result);
                 }
@@ -135,6 +152,7 @@ final class Pictures {
         closed = true;
         threads.shutdownNow();
         cache.evictAll();
+        bigs.evictAll();
         final Connection last = connection;
         if (last != null) {
             last.stop();

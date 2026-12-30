@@ -102,6 +102,7 @@ public final class Duress {
 
     public static void removePasscode() {
         prefs().edit().remove(KEY_HASH).remove(KEY_SALT).commit();
+        Erase.forgetLists();
         setActive(false);
     }
 
@@ -170,6 +171,7 @@ public final class Duress {
             return;
         }
         if (value) {
+            Erase.begin();
             hideOthers();
             prefs().edit().putLong(KEY_SINCE, System.currentTimeMillis()).commit();
         }
@@ -399,6 +401,13 @@ public final class Duress {
         save(userId, set);
     }
 
+    static void hide(int account, Collection<Long> dialogIds) {
+        final Set<Long> set = hiddenSet(account);
+        if (set.addAll(dialogIds)) {
+            save(UserConfig.getInstance(account).getClientUserId(), set);
+        }
+    }
+
     private static void save(long userId, Set<Long> set) {
         HashSet<String> strings = new HashSet<>();
         for (Long id : set) {
@@ -434,6 +443,7 @@ public final class Duress {
         if (chat == null || chat.migrated_to == null || chat.migrated_to.channel_id == 0) {
             return;
         }
+        Erase.onMigrated(account, -chat.id, chat.migrated_to);
         Set<Long> set = hiddenSet(account);
         if (set.contains(-chat.id) && set.add(-chat.migrated_to.channel_id)) {
             save(UserConfig.getInstance(account).getClientUserId(), set);

@@ -2383,6 +2383,25 @@ public final class GroupCrypto {
         return files;
     }
 
+    synchronized List<byte[]> forgetChat(long group) {
+        List<byte[]> files = new ArrayList<>();
+        store.transaction(() -> {
+            for (String dir : new String[]{"text/", "filetext/"}) {
+                for (String key : store.keys(dir)) {
+                    byte[] value = store.get(key);
+                    if (value == null || value.length < 20 || ByteBuffer.wrap(value).getLong() != group) {
+                        continue;
+                    }
+                    if (dir.equals("filetext/") && value.length > 20) {
+                        files.add(Arrays.copyOfRange(value, 20, value.length));
+                    }
+                    store.delete(key);
+                }
+            }
+        });
+        return files;
+    }
+
     interface FileSink {
         void file(long group, byte[] info);
     }
