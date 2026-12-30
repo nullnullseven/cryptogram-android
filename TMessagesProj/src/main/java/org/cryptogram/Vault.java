@@ -43,7 +43,7 @@ public final class Vault {
     static final int FINE = 0, NO_SPACE = 1, FAILED = 2;
 
     private static final String ALIAS = "cryptogram_files";
-    private static final String KEY = "vault_key", ON = "vault_on", MEMORY = "vault_memory", USED = "vault_memory_used_", OFFERED = "vault_offered", FAILS = "vault_fails", SINCE = "vault_fails_since";
+    private static final String KEY = "vault_key", BOXED = "vault_key_box", ON = "vault_on", MEMORY = "vault_memory", USED = "vault_memory_used_", OFFERED = "vault_offered", FAILS = "vault_fails", SINCE = "vault_fails_since";
     private static final byte[] PLAIN = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
     private static final int SESSION_MARKER = 0x40000000;
     private static final int TRIES = 10, PAUSE = 300, MAX_FAILS = 5;
@@ -150,9 +150,13 @@ public final class Vault {
 
     private static synchronized byte[] master() {
         if (!loaded) {
-            final String saved = prefs().getString(KEY, null);
+            if (Box.isClosed()) {
+                android.os.Process.killProcess(android.os.Process.myPid());
+                throw new IllegalStateException("the box is closed");
+            }
+            final byte[] saved = saved();
             if (saved != null) {
-                master = unlock(Base64.decode(saved, Base64.NO_WRAP));
+                master = unlock(saved);
             }
             if (master == null && on()) {
                 try {
@@ -166,6 +170,40 @@ public final class Vault {
             loaded = true;
         }
         return master;
+    }
+
+    private static byte[] saved() {
+        final String boxed = prefs().getString(BOXED, null), plain = prefs().getString(KEY, null);
+        if (boxed == null) {
+            return plain == null ? null : Base64.decode(plain, Base64.NO_WRAP);
+        }
+        try {
+            return Box.open("files", Base64.decode(boxed, Base64.NO_WRAP));
+        } catch (Exception e) {
+            FileLog.e(e);
+            forget();
+            return null;
+        }
+    }
+
+    static boolean hasKey() {
+        return prefs().contains(KEY) || prefs().contains(BOXED);
+    }
+
+    static boolean layer(boolean on) {
+        final String from = on ? KEY : BOXED, to = on ? BOXED : KEY;
+        final String saved = prefs().getString(from, null);
+        if (saved == null) {
+            return true;
+        }
+        try {
+            final byte[] value = Base64.decode(saved, Base64.NO_WRAP);
+            final byte[] result = on ? Box.seal("files", value) : Box.open("files", value);
+            return prefs().edit().putString(to, Base64.encodeToString(result, Base64.NO_WRAP)).remove(from).commit();
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
     }
 
     private static KeyStore keyStore() throws Exception {
@@ -195,6 +233,9 @@ public final class Vault {
         }
         if (!prefs().edit().putString(KEY, Base64.encodeToString(value, Base64.NO_WRAP)).commit()) {
             throw new IOException("the key is not saved");
+        }
+        if (Box.active()) {
+            layer(true);
         }
         return key;
     }
@@ -253,7 +294,7 @@ public final class Vault {
                 }
             }
         }
-        prefs().edit().remove(KEY).remove(FAILS).remove(SINCE).commit();
+        prefs().edit().remove(KEY).remove(BOXED).remove(FAILS).remove(SINCE).commit();
     }
 
     private static File folder(int account) {

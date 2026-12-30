@@ -190,7 +190,7 @@ public class ApplicationLoader extends Application {
     }
 
     public static void postInitApplication() {
-        if (applicationInited || applicationContext == null) {
+        if (applicationInited || applicationContext == null || org.cryptogram.Gate.isClosed()) {
             return;
         }
         applicationInited = true;
@@ -339,7 +339,12 @@ public class ApplicationLoader extends Application {
         if (applicationContext == null) {
             applicationContext = getApplicationContext();
         }
+        if (!org.cryptogram.Gate.holds(this::cryptogramStart)) {
+            cryptogramStart();
+        }
+    }
 
+    private void cryptogramStart() {
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
 
         try {
@@ -403,6 +408,9 @@ public class ApplicationLoader extends Application {
             return;
         }
         try {
+            if (org.cryptogram.Gate.isClosed()) {
+                return;
+            }
             LocaleController.getInstance().onDeviceConfigurationChange(newConfig);
             AndroidUtilities.checkDisplaySize(applicationContext, newConfig);
             VideoCapturerDevice.checkScreenCapturerSize();

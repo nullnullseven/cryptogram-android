@@ -43,6 +43,10 @@ public final class Lang {
     }
 
     private static String[] languages() {
+        if (Gate.isClosed()) {
+            final String chosen = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", android.app.Activity.MODE_PRIVATE).getString("language", null);
+            return new String[]{code(chosen), code(Locale.getDefault().getLanguage()), "en"};
+        }
         try {
             final LocaleController.LocaleInfo info = LocaleController.getInstance().getCurrentLocaleInfo();
             if (info != null) {

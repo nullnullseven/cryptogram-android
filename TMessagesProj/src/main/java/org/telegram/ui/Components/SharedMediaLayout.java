@@ -9194,6 +9194,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 notifyDataSetChanged();
                 return;
             }
+            if (org.cryptogram.Search.isLocal(profileActivity.getCurrentAccount(), did)) {
+                for (int a = 0; a < mediaPages.length && currentType == 3; a++) {
+                    if (mediaPages[a].selectedType == currentType) {
+                        mediaPages[a].emptyView.title.setText(LocaleController.formatString("NoResultFoundFor", R.string.NoResultFoundFor, query));
+                        mediaPages[a].emptyView.button.setVisibility(View.GONE);
+                        mediaPages[a].emptyView.showProgress(false, true);
+                    }
+                }
+                return;
+            }
             TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
             req.limit = 50;
             req.offset_id = max_id;
@@ -9909,6 +9919,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             final int searchId = ++lastSearchId;
             Runnable request = () -> {
                 if (searchId != lastSearchId) return;
+                if (!TextUtils.isEmpty(lastQuery) && org.cryptogram.Search.isLocal(currentAccount, UserConfig.getInstance(currentAccount).getClientUserId())) {
+                    endReached = true;
+                    updateMessages(false);
+                    loading = false;
+                    return;
+                }
                 reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                     if (!(res instanceof TLRPC.messages_Messages) || searchId != lastSearchId) {
                         return;

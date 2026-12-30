@@ -96,6 +96,9 @@ public class NotificationImageProvider extends ContentProvider implements Notifi
 	@Nullable
 	@Override
 	public ParcelFileDescriptor openFile(@NonNull Uri uri, @NonNull String mode) throws FileNotFoundException {
+		if (org.cryptogram.Gate.isClosed()) {
+			throw new FileNotFoundException();
+		}
 		if (!"r".equals(mode)) {
 			throw new SecurityException("Can only open files for read");
 		}

@@ -22,13 +22,17 @@ import javax.crypto.spec.SecretKeySpec;
 
 final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
 
-    private static final String ALIAS = "cryptogram_master", PROBE = "cryptogram_probe";
+    private static final String ALIAS = "cryptogram_master", PROBE = "cryptogram_probe", LAYER = "keys";
+    private static final int PLAIN = 60;
 
     private final SecureRandom random = new SecureRandom();
     private final SecretKey master;
     private byte[] wrapped;
 
     static CryptoDb open(Context context, long userId) throws Exception {
+        if (Box.isClosed()) {
+            throw new IllegalStateException("the box is closed");
+        }
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
         String name = "cryptogram_" + userId + ".db";
@@ -80,14 +84,57 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
             byte[] iv = cipher.getIV();
             byte[] value = Arrays.copyOf(iv, 12 + sealed.length);
             System.arraycopy(sealed, 0, value, 12, sealed.length);
+            if (Box.active()) {
+                value = Box.seal(LAYER, value);
+            }
             write("master", value);
             wrapped = value;
         } else {
+            byte[] value = wrapped.length > PLAIN ? Box.open(LAYER, wrapped) : wrapped;
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, wrap, new GCMParameterSpec(128, wrapped, 0, 12));
-            key = cipher.doFinal(wrapped, 12, wrapped.length - 12);
+            cipher.init(Cipher.DECRYPT_MODE, wrap, new GCMParameterSpec(128, value, 0, 12));
+            key = cipher.doFinal(value, 12, value.length - 12);
         }
         master = new SecretKeySpec(key, "AES");
+    }
+
+    private CryptoDb(Context context, String name) {
+        super(context, name, null, 1);
+        master = null;
+    }
+
+    static boolean layer(Context context, boolean on) {
+        boolean fine = true;
+        for (String file : context.databaseList()) {
+            if (file.startsWith("cryptogram_") && file.endsWith(".db")) {
+                CryptoDb db = new CryptoDb(context, file);
+                try {
+                    db.relayer(on);
+                } catch (Throwable e) {
+                    org.telegram.messenger.FileLog.e(e);
+                    fine = false;
+                } finally {
+                    db.close();
+                }
+            }
+        }
+        return fine;
+    }
+
+    private void relayer(boolean on) throws Exception {
+        byte[] value = raw("master");
+        if (value == null || value.length > PLAIN == on) {
+            return;
+        }
+        byte[] result = on ? Box.seal(LAYER, value) : Box.open(LAYER, value);
+        try (Cursor c = getWritableDatabase().rawQuery("PRAGMA secure_delete = ON", null)) {
+            c.moveToFirst();
+        }
+        write("master", result);
+        if (!Arrays.equals(raw("master"), result)) {
+            throw new IllegalStateException("the key is not saved");
+        }
+        compact();
     }
 
     @Override

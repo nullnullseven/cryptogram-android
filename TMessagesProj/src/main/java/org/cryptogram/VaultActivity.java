@@ -5,15 +5,24 @@ import static org.cryptogram.Lang.t;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Process;
+import android.text.InputType;
+import android.util.TypedValue;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.LinearLayout;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.EditTextBoldCursor;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -22,7 +31,8 @@ import java.util.ArrayList;
 
 public class VaultActivity extends UniversalFragment {
 
-    private static final int SEAL = 1, MEMORY = 2, RESTART = 3, NOW = 4, WHEN = 10;
+    private static final int SEAL = 1, MEMORY = 2, RESTART = 3, NOW = 4, PASSWORD = 5, CHANGE = 6, IDLE = 7, CHIP = 8, WHEN = 10;
+    private static final int[] TIMES = {0, 15, 60, 240, 720, 1440};
 
     @Override
     public boolean onFragmentCreate() {
@@ -48,12 +58,25 @@ public class VaultActivity extends UniversalFragment {
         if (Vault.wanted()) {
             items.add(UItem.asCheck(MEMORY, t("vault.memory")).setChecked(Vault.memoryWanted()));
         }
-        if (Vault.needsRestart()) {
+        final boolean box = Box.exists() || Box.supported() && Vault.on() && Vault.wanted() && Vault.hasKey();
+        final boolean asks = Box.wanted() && Box.hasPassword();
+        if (box) {
+            items.add(UItem.asCheck(PASSWORD, t("box.on")).setChecked(asks));
+            if (asks) {
+                items.add(UItem.asButton(CHANGE, t("box.change")));
+                items.add(UItem.asButton(IDLE, t("box.idle"), time(Box.idle())));
+            }
+            if (Box.hasChip()) {
+                items.add(UItem.asCheck(CHIP, t("box.chip")).setChecked(Box.wanted() && Box.inChip()));
+            }
+        }
+        if (Vault.needsRestart() || Box.needsRestart()) {
             items.add(UItem.asButton(RESTART, t("vault.restart")).accent());
         }
         final int problem = Vault.problem();
         final String note = problem == Vault.NO_SPACE ? t("vault.space") : problem == Vault.FAILED ? t("vault.failed") : null;
-        items.add(UItem.asShadow((note == null ? "" : "⚠️ " + note + "\n\n") + t(Vault.wanted() ? "vault.memoryNote" : "vault.sealNote")));
+        items.add(UItem.asShadow((note == null ? "" : "⚠️ " + note + "\n\n") + (Box.failed() ? "⚠️ " + t("box.failed") + "\n\n" : "")
+                + t(Vault.wanted() ? "vault.memoryNote" : "vault.sealNote") + (box ? "\n\n" + t("box.note") : "")));
         items.add(UItem.asHeader(t("vault.cache")));
         final String[] names = {t("vault.never"), t("vault.spare"), t("vault.lock")};
         for (int i = 0; i < names.length; i++) {
@@ -69,8 +92,18 @@ public class VaultActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == SEAL) {
-            if (Vault.wanted()) {
+        if (item.id == PASSWORD) {
+            onPassword();
+        } else if (item.id == CHANGE) {
+            askPassword(t("box.change"), null, false, old -> askPassword(t("box.change"), t("box.onText"), true, typed -> create(typed, Box.inChip())));
+        } else if (item.id == IDLE) {
+            onIdle();
+        } else if (item.id == CHIP) {
+            onChip();
+        } else if (item.id == SEAL) {
+            if (Vault.wanted() && Box.exists()) {
+                error(t("box.first"));
+            } else if (Vault.wanted()) {
                 Vault.want(false);
                 update();
             } else {
@@ -95,6 +128,153 @@ public class VaultActivity extends UniversalFragment {
             Cache.setWhen(item.id - WHEN);
             update();
         }
+    }
+
+    private static String time(int minutes) {
+        return minutes == 0 ? t("box.never") : minutes < 60 ? LocaleController.formatPluralString("Minutes", minutes) : LocaleController.formatPluralString("Hours", minutes / 60);
+    }
+
+    private void error(String text) {
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, text).show();
+    }
+
+    private void onPassword() {
+        final boolean chip = Box.wanted() && Box.inChip();
+        if (!Box.wanted() || !Box.hasPassword()) {
+            askPassword(t("box.on"), t("box.onText"), true, typed -> create(typed, chip));
+            return;
+        }
+        askPassword(t("box.on"), t("box.offText"), false, typed -> {
+            if (chip) {
+                create(null, true);
+            } else {
+                Box.leave();
+                update();
+            }
+        });
+    }
+
+    private void onChip() {
+        final boolean chip = Box.wanted() && Box.inChip();
+        if (Box.wanted() && Box.hasPassword()) {
+            askPassword(t("box.chip"), chip ? null : t("box.chipText"), false, typed -> create(typed, !chip));
+        } else if (chip) {
+            Box.leave();
+            update();
+        } else {
+            ask(t("box.chip"), t("box.chipText"), () -> create(null, true));
+        }
+    }
+
+    private void onIdle() {
+        final CharSequence[] names = new CharSequence[TIMES.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = time(TIMES[i]);
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(t("box.idle"))
+                .setItems(names, (dialog, which) -> {
+                    Box.setIdle(TIMES[which]);
+                    Gate.watch();
+                    update();
+                })
+                .create());
+    }
+
+    private interface Work {
+        String run();
+    }
+
+    private void work(Work work, Runnable done) {
+        final AlertDialog progress = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
+        progress.setCanCancel(false);
+        progress.show();
+        new Thread(() -> {
+            final String problem = work.run();
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    progress.dismiss();
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                if (isFinishing() || getParentActivity() == null || Duress.isActive()) {
+                    return;
+                }
+                if (problem != null) {
+                    error(problem);
+                } else {
+                    done.run();
+                }
+                update();
+            });
+        }).start();
+    }
+
+    private void create(String password, boolean chip) {
+        work(() -> {
+            try {
+                Box.create(password, chip);
+                return null;
+            } catch (Throwable e) {
+                FileLog.e(e);
+                return t(chip ? "box.noChip" : "box.failed");
+            }
+        }, Gate::watch);
+    }
+
+    private EditTextBoldCursor field(LinearLayout page, String hint) {
+        final EditTextBoldCursor field = new EditTextBoldCursor(page.getContext());
+        field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        field.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHint(hint);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setSaveEnabled(false);
+        field.setBackground(Theme.createEditTextDrawable(page.getContext(), true));
+        page.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 24, 4, 24, 8));
+        return field;
+    }
+
+    private void askPassword(String title, String text, boolean makes, Utilities.Callback<String> done) {
+        final Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        final LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        final EditTextBoldCursor first = field(page, t(makes ? "box.password" : "box.current")), second = makes ? field(page, t("box.repeat")) : null;
+        final AlertDialog.Builder builder = new AlertDialog.Builder(context).setTitle(title).setView(page);
+        if (text != null) {
+            builder.setMessage(text);
+        }
+        final AlertDialog dialog = builder
+                .setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
+                    AndroidUtilities.hideKeyboard(first);
+                    final String typed = first.getText().toString(), again = makes ? second.getText().toString() : typed;
+                    d.dismiss();
+                    if (makes) {
+                        final String weak = Backup.weakness(typed);
+                        if (weak != null) {
+                            error(t(weak));
+                        } else if (!Backup.cleanPassword(typed).equals(Backup.cleanPassword(again))) {
+                            error(t("box.differ"));
+                        } else if (SharedConfig.checkPasscode(typed) || Duress.matches(typed)) {
+                            error(t("box.same"));
+                        } else {
+                            done.run(typed);
+                        }
+                    } else {
+                        work(() -> Box.check(typed) ? null : t("box.wrong"), () -> done.run(typed));
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> AndroidUtilities.hideKeyboard(first))
+                .create();
+        showDialog(dialog);
+        first.requestFocus();
+        AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(first), 300);
     }
 
     private void ask(String title, String text, Runnable yes) {
