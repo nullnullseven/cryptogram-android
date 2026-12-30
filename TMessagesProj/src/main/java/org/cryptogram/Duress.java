@@ -172,6 +172,7 @@ public final class Duress {
         }
         if (value) {
             Erase.begin();
+            Cache.onSpare();
             hideOthers();
             prefs().edit().putLong(KEY_SINCE, System.currentTimeMillis()).commit();
         }

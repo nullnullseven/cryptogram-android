@@ -11958,7 +11958,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     migratingDialogs = false;
                     getNotificationCenter().postNotificationName(NotificationCenter.needReloadRecentDialogsSearch);
                 } else {
-                    if (!added && loadType == DIALOGS_LOAD_TYPE_CACHE && dialogsEndReached.get(folderId)) {
+                    if (loadType == DIALOGS_LOAD_TYPE_CACHE && (org.cryptogram.Vault.refreshes(currentAccount, folderId) || !added && dialogsEndReached.get(folderId))) {
                         loadDialogs(folderId, 0, count, false);
                     }
                 }

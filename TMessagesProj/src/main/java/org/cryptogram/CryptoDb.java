@@ -39,7 +39,7 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
                     old.add(file);
                 }
             }
-            if (!old.isEmpty() && !isGone(keyStore)) {
+            if (!old.isEmpty() && !isGone(keyStore, ALIAS)) {
                 throw new IllegalStateException("Keystore does not answer properly, trying again later");
             }
             for (String file : old) {
@@ -58,10 +58,10 @@ final class CryptoDb extends SQLiteOpenHelper implements GroupCrypto.Store {
         generator.generateKey();
     }
 
-    private static boolean isGone(KeyStore keyStore) throws Exception {
+    static boolean isGone(KeyStore keyStore, String alias) throws Exception {
         generate(PROBE);
         boolean works = keyStore.containsAlias(PROBE);
-        boolean gone = !keyStore.containsAlias(ALIAS);
+        boolean gone = !keyStore.containsAlias(alias);
         works &= keyStore.containsAlias(PROBE);
         keyStore.deleteEntry(PROBE);
         return works && gone;

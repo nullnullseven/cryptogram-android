@@ -328,12 +328,20 @@ public class MessagesStorage extends BaseController {
         if (!cacheFile.exists()) {
             createTable = true;
         }
+        if (org.cryptogram.Vault.mustConvert(cacheFile)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                databaseMigrationInProgress = true;
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, true);
+            });
+            org.cryptogram.Vault.convert(cacheFile);
+        }
         try {
             database = new SQLiteDatabase(cacheFile.getPath());
             database.executeFast("PRAGMA secure_delete = ON").stepThis().dispose();
             database.executeFast("PRAGMA temp_store = MEMORY").stepThis().dispose();
             database.executeFast("PRAGMA journal_mode = WAL").stepThis().dispose();
             database.executeFast("PRAGMA journal_size_limit = 10485760").stepThis().dispose();
+            org.cryptogram.Vault.beforeUpdate(database);
 
             if (createTable) {
                 if (BuildVars.LOGS_ENABLED) {
@@ -391,10 +399,15 @@ public class MessagesStorage extends BaseController {
                     }
                 }
             }
+            if (org.cryptogram.Vault.toMemory(currentAccount, database, DEFERRED_INDEXES)) {
+                clearLoadingDialogsOffsets();
+                getUserConfig().clearPinnedDialogsLoaded();
+                getUserConfig().unreadDialogsLoaded = false;
+            }
             databaseCreated = true;
         } catch (Exception e) {
             FileLog.e(e);
-            if (openTries < 3 && e.getMessage() != null && e.getMessage().contains("malformed")) {
+            if (openTries < 3 && e.getMessage() != null && (e.getMessage().contains("malformed") || e.getMessage().contains("not a database"))) {
                 if (openTries == 2) {
                     cleanupInternal(true);
                     clearLoadingDialogsOffsets();

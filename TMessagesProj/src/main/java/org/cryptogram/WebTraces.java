@@ -32,6 +32,7 @@ public final class WebTraces {
     public static final boolean OWN_VIEW = true;
 
     public static void onLock() {
+        Cache.onLock();
         if (planned || !Extras.wipeWeb() || !Extras.webUsed()) {
             return;
         }

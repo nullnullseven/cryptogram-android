@@ -123,6 +123,9 @@ public class FilePathDatabase {
         if (!cacheFile.exists()) {
             createTable = true;
         }
+        if (org.cryptogram.Vault.mustConvert(cacheFile)) {
+            org.cryptogram.Vault.convert(cacheFile);
+        }
         try {
             database = new SQLiteDatabase(cacheFile.getPath());
             database.executeFast("PRAGMA secure_delete = ON").stepThis().dispose();
