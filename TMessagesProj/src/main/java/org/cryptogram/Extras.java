@@ -56,7 +56,7 @@ public final class Extras {
     }
 
     private static String feedKey(String name, int account) {
-        return "feed_" + name + "_" + org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+        return Feeds.key(name, account, Feeds.GENERAL);
     }
 
     public static java.util.HashSet<String> feedHidden(int account) {
@@ -67,12 +67,12 @@ public final class Extras {
         prefs().edit().putStringSet(feedKey("hidden", account), new java.util.HashSet<>(dialogIds)).apply();
     }
 
-    public static String feedPlace(int account) {
-        return prefs().getString(feedKey("place", account), null);
+    public static String feedPlace(int account, int feed) {
+        return prefs().getString(Feeds.key("place", account, feed), null);
     }
 
-    public static void setFeedPlace(int account, String place) {
-        prefs().edit().putString(feedKey("place", account), place).apply();
+    public static void setFeedPlace(int account, int feed, String place) {
+        prefs().edit().putString(Feeds.key("place", account, feed), place).apply();
     }
 
     static String bookmarks(int account) {
@@ -91,20 +91,20 @@ public final class Extras {
         prefs().edit().putString(feedKey("sites", account), text).apply();
     }
 
-    static String feedStops(int account) {
-        return prefs().getString(feedKey("stops", account), "");
+    static String feedStops(int account, int feed) {
+        return prefs().getString(Feeds.key("stops", account, feed), "");
     }
 
-    static void setFeedStops(int account, String text) {
-        prefs().edit().putString(feedKey("stops", account), text).apply();
+    static void setFeedStops(int account, int feed, String text) {
+        prefs().edit().putString(Feeds.key("stops", account, feed), text).apply();
     }
 
-    static String feedStarts(int account) {
-        return prefs().getString(feedKey("starts", account), "");
+    static String feedStarts(int account, int feed) {
+        return prefs().getString(Feeds.key("starts", account, feed), "");
     }
 
-    static void setFeedStarts(int account, String text) {
-        prefs().edit().putString(feedKey("starts", account), text).apply();
+    static void setFeedStarts(int account, int feed, String text) {
+        prefs().edit().putString(Feeds.key("starts", account, feed), text).apply();
     }
 
     static boolean feedPictures(int account) {
@@ -115,18 +115,20 @@ public final class Extras {
         prefs().edit().putBoolean(feedKey("pictures", account), value).apply();
     }
 
-    static int feedDays(int account) {
-        return prefs().getInt(feedKey("days", account), 2);
+    static int feedDays(int account, int feed) {
+        return prefs().getInt(Feeds.key("days", account, feed), 2);
     }
 
-    static void setFeedDays(int account, int days) {
-        prefs().edit().putInt(feedKey("days", account), days).apply();
+    static void setFeedDays(int account, int feed, int days) {
+        prefs().edit().putInt(Feeds.key("days", account, feed), days).apply();
     }
 
     public static void forgetFeed(long userId) {
         SharedPreferences.Editor editor = prefs().edit();
-        for (String name : new String[]{"hidden", "place", "marks", "sites", "stops", "starts", "days", "pictures"}) {
-            editor.remove("feed_" + name + "_" + userId);
+        for (String key : prefs().getAll().keySet()) {
+            if (key.startsWith("feed_") && key.endsWith("_" + userId)) {
+                editor.remove(key);
+            }
         }
         editor.apply();
         Bookmarks.forget();

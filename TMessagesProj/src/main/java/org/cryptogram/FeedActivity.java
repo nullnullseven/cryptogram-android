@@ -69,7 +69,7 @@ public class FeedActivity extends UniversalFragment {
 
     private static final int REFRESH = 1, CHANNELS = 2, SITES = 3, STOPS = 4, DAYS = 5, STARTS = 6;
     private static final int ALL = 0, FROM_CHANNELS = 1, FROM_SITES = 2, FROM_MARKS = 3, BY_WORDS = 4;
-    private static final int DAY = 24 * 60 * 60, MAX_CHANNELS = 100, MAX_STOPS = 2000, PARALLEL = 3;
+    private static final int DAY = 24 * 60 * 60, MAX_CHANNELS = 100, MAX_STOPS = 2000, PARALLEL = 3, MAX_TRIES = 50;
     private static final int PAGE = 100, MAX_PAGES = 10, MAX_POSTS = 5000;
     private static final int MAX_TEXT = 8000, SHORT_TEXT = 500, SHORT_LINES = 12, WORTH_HIDING = 120;
     private static final int TOP_ITEMS = 9;
@@ -155,8 +155,10 @@ public class FeedActivity extends UniversalFragment {
     private boolean toPlace = true;
     private int newer;
     private long seen;
-    private HashSet<String> hidden;
+    private int feed;
+    private HashSet<String> hidden, chosen;
     private java.util.Set<Long> marks;
+    private final HashMap<Integer, ArrayList<Post>> kept = new HashMap<>();
     private ArrayList<Rss.Site> sites;
     private int silent;
     private final HashSet<Long> removed = new HashSet<>();
@@ -170,15 +172,148 @@ public class FeedActivity extends UniversalFragment {
         if (Duress.isActive()) {
             return false;
         }
-        hidden = Extras.feedHidden(currentAccount);
-        marks = Bookmarks.inFeed(currentAccount);
-        sites = Rss.inFeed(currentAccount);
-        stops = stops(Extras.feedStops(currentAccount));
-        starts = stops(Extras.feedStarts(currentAccount));
-        days = Extras.feedDays(currentAccount);
+        feed = Feeds.last(currentAccount);
+        read();
         always = Extras.feedPictures(currentAccount);
         reload();
         return super.onFragmentCreate();
+    }
+
+    private void read() {
+        hidden = Extras.feedHidden(currentAccount);
+        chosen = Feeds.chosen(currentAccount, feed);
+        marks = Feeds.marks(currentAccount, feed);
+        sites = Feeds.sites(currentAccount, feed);
+        stops = stops(Extras.feedStops(currentAccount, feed));
+        starts = stops(Extras.feedStarts(currentAccount, feed));
+        days = Extras.feedDays(currentAccount, feed);
+    }
+
+    private boolean shows(long dialogId) {
+        final String id = String.valueOf(dialogId);
+        return feed == Feeds.GENERAL ? !hidden.contains(id) : chosen.contains(id);
+    }
+
+    private void showTitle() {
+        if (actionBar == null || actionBar.isSearchFieldVisible()) {
+            return;
+        }
+        final android.graphics.drawable.Drawable arrow = getContext().getResources().getDrawable(R.drawable.ic_arrow_drop_down).mutate();
+        arrow.setColorFilter(new android.graphics.PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultTitle), android.graphics.PorterDuff.Mode.SRC_IN));
+        actionBar.setTitle(getTitle(), arrow);
+        actionBar.getTitleTextView().setOnClickListener(this::chooseFeed);
+    }
+
+    private void chooseFeed(View view) {
+        final java.util.Map<Integer, String> own = Feeds.own(currentAccount);
+        final ItemOptions options = ItemOptions.makeOptions(this, view);
+        options.addChecked(feed == Feeds.GENERAL, t("feed.general"), () -> switchTo(Feeds.GENERAL));
+        for (java.util.Map.Entry<Integer, String> name : own.entrySet()) {
+            options.addChecked(feed == name.getKey(), name.getValue(), () -> switchTo(name.getKey()));
+        }
+        options.addGap();
+        options.add(R.drawable.msg_add, t("feed.add"), () -> {
+            if (own.size() >= Feeds.MAX - 1) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("feed.full", Feeds.MAX)).show();
+            } else {
+                askName(Feeds.GENERAL, "");
+            }
+        });
+        if (own.containsKey(feed)) {
+            options.add(R.drawable.msg_edit, t("feed.rename"), () -> askName(feed, own.get(feed)));
+            options.add(R.drawable.msg_delete, t("feed.delete"), true, this::askDelete);
+        }
+        options.show();
+    }
+
+    private void askName(int renamed, String typed) {
+        final Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        final EditTextBoldCursor field = new EditTextBoldCursor(context);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        field.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(getThemedColor(Theme.key_dialogTextGray3));
+        field.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
+        field.setHint(t("feed.nameHint"));
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Feeds.MAX_NAME)});
+        field.setSingleLine(true);
+        field.setBackground(Theme.createEditTextDrawable(context, true));
+        field.setText(typed);
+        field.setSelection(field.length());
+        final FrameLayout frame = new FrameLayout(context);
+        frame.addView(field, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 24, 0, 24, 0));
+        final boolean fresh = renamed == Feeds.GENERAL;
+        showDialog(new AlertDialog.Builder(context, getResourceProvider()).setTitle(t(fresh ? "feed.add" : "feed.rename")).setMessage(t("feed.nameAsk")).setView(frame)
+                .setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+                    AndroidUtilities.hideKeyboard(field);
+                    final String name = Feeds.clean(field.getText().toString());
+                    if (name.isEmpty() || Feeds.isTaken(currentAccount, name, fresh ? -1 : renamed)) {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t(name.isEmpty() ? "feed.noName" : "feed.sameName")).show();
+                        return;
+                    }
+                    if (!fresh) {
+                        Feeds.rename(currentAccount, renamed, name);
+                        showTitle();
+                        return;
+                    }
+                    final int added = Feeds.add(currentAccount, name);
+                    if (added != Feeds.GENERAL) {
+                        switchTo(added);
+                        presentFragment(new Channels(added));
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> AndroidUtilities.hideKeyboard(field)).create());
+    }
+
+    private void askDelete() {
+        final int removed = feed;
+        final AlertDialog dialog = new AlertDialog.Builder(getParentActivity(), getResourceProvider()).setTitle(t("feed.delete"))
+                .setMessage(t("feed.deleteAsk", Feeds.name(currentAccount, removed)))
+                .setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> {
+                    switchTo(Feeds.GENERAL);
+                    kept.remove(removed);
+                    Feeds.remove(currentAccount, removed);
+                    showTitle();
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create();
+        showDialog(dialog);
+        dialog.redPositive();
+    }
+
+    private void switchTo(int number) {
+        if (number == feed || listView == null || !Feeds.exists(currentAccount, number)) {
+            return;
+        }
+        listView.stopScroll();
+        if (Feeds.exists(currentAccount, feed)) {
+            savePlace();
+            kept.put(feed, everything);
+        }
+        feed = number;
+        Feeds.setLast(currentAccount, number);
+        read();
+        final ArrayList<Post> known = kept.remove(number);
+        everything = known == null ? new ArrayList<>() : known;
+        everything.removeIf(post -> post.date() <= since());
+        section = ALL;
+        newer = 0;
+        loading = false;
+        filter();
+        updateTabs();
+        showTitle();
+        update();
+        listView.layoutManager.scrollToPositionWithOffset(0, 0);
+        toPlace = true;
+        if (!posts.isEmpty()) {
+            goToPlace();
+        }
+        reload();
+        update();
+        listView.post(this::checkTopButton);
     }
 
     @Override
@@ -194,6 +329,8 @@ public class FeedActivity extends UniversalFragment {
     @Override
     public View createView(Context context) {
         View view = super.createView(context);
+        actionBar.setAllowOverlayTitle(false);
+        showTitle();
         listView.setSections();
         addSearch();
         if (flagSecure != null) {
@@ -456,12 +593,17 @@ public class FeedActivity extends UniversalFragment {
                 listView.adapter.notifyDataSetChanged();
             }
         }
-        final HashSet<String> now = Extras.feedHidden(currentAccount);
-        final java.util.Set<Long> nowMarks = Bookmarks.inFeed(currentAccount);
-        final ArrayList<Rss.Site> nowSites = Rss.inFeed(currentAccount);
-        if (!now.equals(hidden) || !nowMarks.equals(marks) || !Rss.writeSites(nowSites).equals(Rss.writeSites(sites))) {
+        if (!Feeds.exists(currentAccount, feed)) {
+            switchTo(Feeds.GENERAL);
+        }
+        showTitle();
+        final HashSet<String> now = Extras.feedHidden(currentAccount), nowChosen = Feeds.chosen(currentAccount, feed);
+        final java.util.Set<Long> nowMarks = Feeds.marks(currentAccount, feed);
+        final ArrayList<Rss.Site> nowSites = Feeds.sites(currentAccount, feed);
+        if (!(feed == Feeds.GENERAL ? now.equals(hidden) : nowChosen.equals(chosen)) || !nowMarks.equals(marks) || !Rss.writeSites(nowSites).equals(Rss.writeSites(sites))) {
             sites = nowSites;
             hidden = now;
+            chosen = nowChosen;
             marks = nowMarks;
             leaveEmptySection();
             updateTabs();
@@ -485,7 +627,7 @@ public class FeedActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return t("feed.title");
+        return feed == Feeds.GENERAL && Feeds.own(currentAccount).isEmpty() ? t("feed.title") : Feeds.name(currentAccount, feed);
     }
 
     private int positionOf(Post post) {
@@ -510,11 +652,11 @@ public class FeedActivity extends UniversalFragment {
     }
 
     private void savePlace() {
-        if (section != ALL || searching || loading || toPlace || posts.isEmpty() || listView == null) {
+        if (section != ALL || searching || loading || toPlace || posts.isEmpty() || listView == null || Duress.isActive()) {
             return;
         }
         final Post post = listView.layoutManager.findFirstVisibleItemPosition() < TOP_ITEMS ? null : visiblePost(0);
-        Extras.setFeedPlace(currentAccount, post == null ? null : post.dialogId() + ":" + post.id() + ":" + post.date()
+        Extras.setFeedPlace(currentAccount, feed, post == null ? null : post.dialogId() + ":" + post.id() + ":" + post.date()
                 + ":" + (newer > 0 ? seen : posts.get(0).date()));
     }
 
@@ -524,7 +666,7 @@ public class FeedActivity extends UniversalFragment {
         }
         toPlace = false;
         newer = 0;
-        final long[] place = parsePlace(Extras.feedPlace(currentAccount));
+        final long[] place = parsePlace(Extras.feedPlace(currentAccount, feed));
         final int index = place == null ? -1 : findPlace(posts, place);
         final int position = index <= 0 ? -1 : positionOf(posts.get(index));
         if (position < 0) {
@@ -631,16 +773,19 @@ public class FeedActivity extends UniversalFragment {
         }
         final MessagesController controller = getMessagesController();
         final int since = since();
-        if (tries > 0 && (loadMore(controller, 0, since) | loadMore(controller, 1, since))) {
+        if (tries > 0 && (feed == Feeds.GENERAL || !chosen.isEmpty()) && (loadMore(controller, 0, since) | loadMore(controller, 1, since))) {
             AndroidUtilities.runOnUIThread(() -> waitForDialogs(current, tries - 1), 400);
             return;
         }
         subscribed = fresh = 0;
         final HashSet<Long> own = new HashSet<>();
         for (TLRPC.Dialog dialog : channels(controller)) {
-            subscribed++;
             own.add(dialog.id);
-            if (hidden.contains(String.valueOf(dialog.id))) {
+            final boolean shown = shows(dialog.id);
+            if (shown || feed == Feeds.GENERAL) {
+                subscribed++;
+            }
+            if (!shown) {
                 continue;
             }
             if (dialog.last_message_date > since) {
@@ -812,7 +957,7 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         keepOld(everything, loaded, waiting, since());
-        loaded.removeIf(post -> hidden.contains(String.valueOf(post.dialogId())) || removed.contains(post.dialogId()));
+        loaded.removeIf(post -> post.item == null && !shows(post.dialogId()) || removed.contains(post.dialogId()));
         loaded.sort((a, b) -> {
             final int byDate = Integer.compare(b.date(), a.date());
             return byDate != 0 ? byDate : Integer.compare(b.id(), a.id());
@@ -963,19 +1108,19 @@ public class FeedActivity extends UniversalFragment {
             return;
         }
         items.add(UItem.asButton(REFRESH, loading ? t("feed.loading") : t("feed.refresh")));
-        items.add(UItem.asButton(CHANNELS, t("feed.choose"), hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
+        items.add(UItem.asButton(CHANNELS, t("feed.choose"), feed != Feeds.GENERAL ? loading ? "" : String.valueOf(subscribed) : hidden.isEmpty() ? t("feed.all") : t("feed.removed", hidden.size())));
         items.add(UItem.asButton(SITES, t("rss.title"), sites.isEmpty() ? "" : String.valueOf(sites.size())));
         items.add(UItem.asButton(STOPS, t("feed.stops"), stops.isEmpty() ? "" : loading ? String.valueOf(stops.size()) : t("feed.stopped", stopped)));
         items.add(UItem.asButton(STARTS, t("feed.starts"), starts.isEmpty() ? "" : String.valueOf(starts.size())));
         items.add(UItem.asButton(DAYS, t("feed.days"), daysText(days)));
-        String note = t("feed.note") + "\n\n" + t("feed.why");
+        String note = t("feed.note") + (feed == Feeds.GENERAL ? "\n\n" + t("feed.why") : "");
         if (!loading) {
             note += "\n\n" + t("feed.found", subscribed, fresh);
         }
         if (!loading && failed > 0) {
             note = t("feed.failed", failed, reason) + "\n\n" + note;
         } else if (!loading && posts.isEmpty()) {
-            note = t("feed.empty") + "\n\n" + note;
+            note = t(feed != Feeds.GENERAL && chosen.isEmpty() ? "feed.pickFirst" : "feed.empty") + "\n\n" + note;
         }
         items.add(UItem.asShadow(note));
         addPosts(items);
@@ -993,9 +1138,9 @@ public class FeedActivity extends UniversalFragment {
         if (item.id == REFRESH) {
             refresh();
         } else if (item.id == CHANNELS) {
-            presentFragment(new Channels());
+            presentFragment(new Channels(feed));
         } else if (item.id == SITES) {
-            presentFragment(new Rss.Screen());
+            presentFragment(new Rss.Screen(feed));
         } else if (item.id == STOPS) {
             askWords(false);
         } else if (item.id == STARTS) {
@@ -1072,7 +1217,7 @@ public class FeedActivity extends UniversalFragment {
         }
         savePlace();
         days = number;
-        Extras.setFeedDays(currentAccount, number);
+        Extras.setFeedDays(currentAccount, feed, number);
         newer = 0;
         reload();
         update();
@@ -1094,7 +1239,7 @@ public class FeedActivity extends UniversalFragment {
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_STOPS)});
         field.setMaxLines(5);
         field.setBackground(Theme.createEditTextDrawable(context, true));
-        field.setText(start ? Extras.feedStarts(currentAccount) : Extras.feedStops(currentAccount));
+        field.setText(start ? Extras.feedStarts(currentAccount, feed) : Extras.feedStops(currentAccount, feed));
         field.setSelection(field.length());
         final FrameLayout frame = new FrameLayout(context);
         frame.addView(field, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 0, 24, 0));
@@ -1103,12 +1248,12 @@ public class FeedActivity extends UniversalFragment {
                     AndroidUtilities.hideKeyboard(field);
                     final String typed = field.getText().toString().trim();
                     if (start) {
-                        Extras.setFeedStarts(currentAccount, typed);
+                        Extras.setFeedStarts(currentAccount, feed, typed);
                         starts = stops(typed);
                         leaveEmptySection();
                         updateTabs();
                     } else {
-                        Extras.setFeedStops(currentAccount, typed);
+                        Extras.setFeedStops(currentAccount, feed, typed);
                         stops = stops(typed);
                     }
                     filter();
@@ -1231,8 +1376,12 @@ public class FeedActivity extends UniversalFragment {
         final Post next = visiblePost(dialogId);
         final boolean site = dialogId > 0;
         if (site) {
-            Rss.setInFeed(currentAccount, dialogId, false);
-            sites = Rss.inFeed(currentAccount);
+            Feeds.setSite(currentAccount, feed, dialogId, false);
+            sites = Feeds.sites(currentAccount, feed);
+            removed.add(dialogId);
+        } else if (feed != Feeds.GENERAL) {
+            Feeds.setChannel(currentAccount, feed, dialogId, false);
+            marks = Feeds.marks(currentAccount, feed);
             removed.add(dialogId);
         } else if (Bookmarks.isSecret(currentAccount, dialogId)) {
             Bookmarks.setInFeed(currentAccount, dialogId, false);
@@ -1242,6 +1391,7 @@ public class FeedActivity extends UniversalFragment {
             hidden.add(String.valueOf(dialogId));
             Extras.setFeedHidden(currentAccount, hidden);
         }
+        chosen = Feeds.chosen(currentAccount, feed);
         everything.removeIf(post -> post.dialogId() == dialogId);
         filter();
         leaveEmptySection();
@@ -1257,7 +1407,12 @@ public class FeedActivity extends UniversalFragment {
         private static final int ALL = 1, FIRST = 100, FIRST_MARK = 1_000_000;
         private final ArrayList<TLRPC.Dialog> channels = new ArrayList<>();
         private final ArrayList<Long> marks = new ArrayList<>();
+        private final int feed;
         private HashSet<String> hidden;
+
+        Channels(int feed) {
+            this.feed = feed;
+        }
 
         @Override
         public boolean onFragmentCreate() {
@@ -1265,12 +1420,45 @@ public class FeedActivity extends UniversalFragment {
                 return false;
             }
             hidden = Extras.feedHidden(currentAccount);
-            channels.addAll(channels(getMessagesController()));
             marks.addAll(Bookmarks.all(currentAccount).keySet());
-            for (TLRPC.Dialog dialog : channels) {
-                marks.remove((Long) dialog.id);
+            addKnown();
+            if (feed != Feeds.GENERAL) {
+                final HashSet<String> chosen = Feeds.chosen(currentAccount, feed);
+                channels.sort((a, b) -> Boolean.compare(chosen.contains(String.valueOf(b.id)), chosen.contains(String.valueOf(a.id))));
             }
+            loadAll(MAX_TRIES);
             return super.onFragmentCreate();
+        }
+
+        private boolean addKnown() {
+            final HashSet<Long> known = new HashSet<>();
+            for (TLRPC.Dialog dialog : channels) {
+                known.add(dialog.id);
+            }
+            boolean added = false;
+            for (TLRPC.Dialog dialog : channels(getMessagesController())) {
+                if (known.add(dialog.id)) {
+                    channels.add(dialog);
+                    marks.remove((Long) dialog.id);
+                    added = true;
+                }
+            }
+            return added;
+        }
+
+        private void loadAll(int tries) {
+            if (tries == 0 || !(loadMore(getMessagesController(), 0, 0) | loadMore(getMessagesController(), 1, 0))) {
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isFinished || Duress.covered()) {
+                    return;
+                }
+                if (addKnown() && listView != null) {
+                    listView.adapter.update(true);
+                }
+                loadAll(tries - 1);
+            }, 400);
         }
 
         @Override
@@ -1282,15 +1470,16 @@ public class FeedActivity extends UniversalFragment {
 
         @Override
         protected CharSequence getTitle() {
-            return t("feed.channels");
+            return feed == Feeds.GENERAL ? t("feed.channels") : t("feed.channels") + ": " + Feeds.name(currentAccount, feed);
         }
 
         @Override
         protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-            if (!hidden.isEmpty()) {
+            final HashSet<String> chosen = Feeds.chosen(currentAccount, feed);
+            if (feed == Feeds.GENERAL && !hidden.isEmpty()) {
                 items.add(UItem.asButton(ALL, t("feed.showAll")).accent());
             }
-            items.add(UItem.asShadow(t("feed.channelsNote")));
+            items.add(UItem.asShadow(t(feed == Feeds.GENERAL ? "feed.channelsNote" : "feed.pick")));
             for (int i = 0; i < marks.size(); i++) {
                 final Bookmarks.Mark mark = Bookmarks.all(currentAccount).get(marks.get(i));
                 if (mark == null) {
@@ -1299,14 +1488,15 @@ public class FeedActivity extends UniversalFragment {
                 if (i == 0) {
                     items.add(UItem.asHeader(t("mark.title")));
                 }
-                items.add(UItem.asCheck(FIRST_MARK + i, Bookmarks.title(currentAccount, mark)).setChecked(mark.inFeed));
+                items.add(UItem.asCheck(FIRST_MARK + i, Bookmarks.title(currentAccount, mark)).setChecked(feed == Feeds.GENERAL ? mark.inFeed : chosen.contains(String.valueOf(marks.get(i)))));
             }
             if (!marks.isEmpty()) {
                 items.add(UItem.asShadow(null));
             }
             for (int i = 0; i < channels.size(); i++) {
                 final TLRPC.Chat chat = getMessagesController().getChat(-channels.get(i).id);
-                items.add(UItem.asCheck(FIRST + i, chat == null ? "" : chat.title).setChecked(!hidden.contains(String.valueOf(channels.get(i).id))));
+                final String id = String.valueOf(channels.get(i).id);
+                items.add(UItem.asCheck(FIRST + i, chat == null ? "" : chat.title).setChecked(feed == Feeds.GENERAL ? !hidden.contains(id) : chosen.contains(id)));
             }
         }
 
@@ -1315,7 +1505,11 @@ public class FeedActivity extends UniversalFragment {
             if (item.id == ALL) {
                 hidden.clear();
             } else if (item.id >= FIRST_MARK) {
-                Bookmarks.setInFeed(currentAccount, marks.get(item.id - FIRST_MARK), !item.checked);
+                Feeds.setMark(currentAccount, feed, marks.get(item.id - FIRST_MARK), !item.checked);
+                listView.adapter.update(true);
+                return;
+            } else if (feed != Feeds.GENERAL && item.id >= FIRST && item.id - FIRST < channels.size()) {
+                Feeds.setChannel(currentAccount, feed, channels.get(item.id - FIRST).id, !item.checked);
                 listView.adapter.update(true);
                 return;
             } else if (item.id >= FIRST && item.id - FIRST < channels.size()) {

@@ -558,8 +558,13 @@ final class Rss {
     public static class Screen extends UniversalFragment {
 
         private static final int ADD = 1, PICTURES = 2, FIRST = 100;
+        private final int feed;
         private ArrayList<Site> sites = new ArrayList<>();
         private boolean busy;
+
+        Screen(int feed) {
+            this.feed = feed;
+        }
 
         @Override
         public boolean onFragmentCreate() {
@@ -575,7 +580,7 @@ final class Rss {
 
         @Override
         protected CharSequence getTitle() {
-            return t("rss.title");
+            return t("rss.title") + (feed == Feeds.GENERAL ? "" : ": " + Feeds.name(currentAccount, feed));
         }
 
         @Override
@@ -585,8 +590,10 @@ final class Rss {
             items.add(UItem.asShadow(t("rss.kinds")));
             items.add(UItem.asCheck(PICTURES, t("pic.always")).setChecked(Extras.feedPictures(currentAccount)));
             items.add(UItem.asShadow(t("pic.note") + "\n\n" + t("rss.note") + "\n\n" + t("rss.nostr")));
+            final java.util.HashSet<String> chosen = Feeds.chosen(currentAccount, feed);
             for (int i = 0; i < sites.size(); i++) {
-                items.add(UItem.asCheck(FIRST + i, sites.get(i).title).setChecked(sites.get(i).inFeed));
+                final Site site = sites.get(i);
+                items.add(UItem.asCheck(FIRST + i, site.title).setChecked(feed == Feeds.GENERAL ? site.inFeed : chosen.contains(site.url)));
             }
             if (!sites.isEmpty()) {
                 items.add(UItem.asShadow(t("rss.use")));
@@ -620,7 +627,7 @@ final class Rss {
                             .setNegativeButton(LocaleController.getString(R.string.Cancel), null).create());
                 }
             } else if (item.id >= FIRST && item.id - FIRST < sites.size()) {
-                setInFeed(currentAccount, sites.get(item.id - FIRST).id(), !item.checked);
+                Feeds.setSite(currentAccount, feed, sites.get(item.id - FIRST).id(), !item.checked);
                 update();
             }
         }
@@ -635,6 +642,7 @@ final class Rss {
                     .add(R.drawable.msg_copy, LocaleController.getString(R.string.CopyLink), () -> AndroidUtilities.addToClipboard(site.url))
                     .add(R.drawable.msg_delete, LocaleController.getString(R.string.Delete), true, () -> {
                         put(currentAccount, site.url, null);
+                        Feeds.forgetSite(currentAccount, site.url);
                         update();
                     })
                     .show();
@@ -691,7 +699,16 @@ final class Rss {
                     return;
                 }
                 if (error == null) {
-                    put(account, site.url, site);
+                    boolean inFeed = site.inFeed;
+                    for (Site old : sites(account)) {
+                        if (feed != Feeds.GENERAL && old.url.equals(site.url)) {
+                            inFeed = old.inFeed;
+                        }
+                    }
+                    put(account, site.url, new Site(site.url, inFeed, site.title));
+                    if (feed != Feeds.GENERAL) {
+                        Feeds.setSite(account, feed, site.id(), true);
+                    }
                 }
                 update();
                 if (error != null) {

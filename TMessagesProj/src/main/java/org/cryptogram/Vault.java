@@ -43,7 +43,7 @@ public final class Vault {
     static final int FINE = 0, NO_SPACE = 1, FAILED = 2;
 
     private static final String ALIAS = "cryptogram_files";
-    private static final String KEY = "vault_key", ON = "vault_on", MEMORY = "vault_memory", USED = "vault_memory_used_", FAILS = "vault_fails", SINCE = "vault_fails_since";
+    private static final String KEY = "vault_key", ON = "vault_on", MEMORY = "vault_memory", USED = "vault_memory_used_", OFFERED = "vault_offered", FAILS = "vault_fails", SINCE = "vault_fails_since";
     private static final byte[] PLAIN = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
     private static final int SESSION_MARKER = 0x40000000;
     private static final int TRIES = 10, PAUSE = 300, MAX_FAILS = 5;
@@ -87,6 +87,9 @@ public final class Vault {
 
     static synchronized boolean on() {
         if (on == null) {
+            if (!prefs().contains(ON)) {
+                prefs().edit().putBoolean(ON, isFresh()).commit();
+            }
             on = prefs().getBoolean(ON, false);
         }
         return on;
@@ -99,12 +102,32 @@ public final class Vault {
         return memory && on();
     }
 
+    private static boolean isFresh() {
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            for (String name : new String[]{"cache4.db", "tgnet.dat"}) {
+                if (new File(folder(account), name).length() > 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     static boolean wanted() {
+        on();
         return prefs().getBoolean(ON, false);
     }
 
     static boolean memoryWanted() {
         return wanted() && prefs().getBoolean(MEMORY, false);
+    }
+
+    static boolean mustOffer() {
+        return !wanted() && !prefs().getBoolean(OFFERED, false);
+    }
+
+    static void setOffered() {
+        prefs().edit().putBoolean(OFFERED, true).apply();
     }
 
     static void want(boolean value) {

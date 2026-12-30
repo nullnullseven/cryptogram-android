@@ -130,6 +130,10 @@ final class BackupHints {
                 break;
             case START_MONTH:
                 startMonth(account);
+                offerVault(screen, chat);
+                break;
+            case NOTHING:
+                offerVault(screen, chat);
                 break;
             case SAVE_OUTSIDE:
                 if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
@@ -142,6 +146,23 @@ final class BackupHints {
                     startMonth(account);
                 }
                 break;
+        }
+    }
+
+    private static void offerVault(BaseFragment screen, boolean chat) {
+        if (!chat || !Vault.mustOffer()) {
+            return;
+        }
+        if (screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
+                .setTitle(t("vault.seal"))
+                .setMessage(t("vault.sealText"))
+                .setPositiveButton(t("lock.on"), (d, w) -> {
+                    Vault.want(true);
+                    screen.presentFragment(new VaultActivity());
+                })
+                .setNegativeButton(t("hint.later"), null)
+                .create()) != null) {
+            Vault.setOffered();
         }
     }
 }

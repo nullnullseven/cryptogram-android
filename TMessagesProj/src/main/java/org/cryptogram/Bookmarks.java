@@ -134,6 +134,9 @@ public final class Bookmarks {
     }
 
     static void remove(int account, long dialogId) {
+        if (isSecret(account, dialogId)) {
+            Feeds.forgetChannel(account, dialogId);
+        }
         final Map<Long, Mark> marks = new LinkedHashMap<>(all(account));
         marks.remove(dialogId);
         save(account, marks);
@@ -262,7 +265,7 @@ public final class Bookmarks {
             Collections.reverse(ids);
             for (int i = 0; i < ids.size(); i++) {
                 final Mark mark = marks.get(ids.get(i));
-                items.add(UItem.asButton(FIRST + i, title(currentAccount, mark), mark.inFeed ? t("mark.inFeed") : ""));
+                items.add(UItem.asButton(FIRST + i, title(currentAccount, mark), Feeds.hasMark(currentAccount, ids.get(i)) ? t("mark.inFeed") : ""));
             }
             items.add(UItem.asShadow((ids.isEmpty() ? t("mark.empty") : t("mark.use")) + "\n\n" + t("mark.note")));
             items.add(UItem.asButton(FEED, R.drawable.msg_channel, t("feed.title")));
@@ -309,12 +312,26 @@ public final class Bookmarks {
             if (mark == null) {
                 return false;
             }
-            ItemOptions.makeOptions(this, view)
-                    .add(R.drawable.msg_channel, mark.inFeed ? t("feed.remove") : t("mark.toFeed"), () -> {
-                        setInFeed(currentAccount, dialogId, !mark.inFeed);
+            final ItemOptions options = ItemOptions.makeOptions(this, view);
+            final ArrayList<Integer> feeds = new ArrayList<>(Feeds.own(currentAccount).keySet());
+            if (feeds.isEmpty()) {
+                options.add(R.drawable.msg_channel, mark.inFeed ? t("feed.remove") : t("mark.toFeed"), () -> {
+                    setInFeed(currentAccount, dialogId, !mark.inFeed);
+                    update();
+                });
+            } else {
+                feeds.add(0, Feeds.GENERAL);
+                options.addText(t("mark.toFeed"), 13);
+                for (int feed : feeds) {
+                    final boolean shown = Feeds.marks(currentAccount, feed).contains(dialogId);
+                    options.addChecked(shown, Feeds.name(currentAccount, feed), () -> {
+                        Feeds.setMark(currentAccount, feed, dialogId, !shown);
                         update();
-                    })
-                    .add(R.drawable.msg_delete, LocaleController.getString(R.string.Delete), true, () -> {
+                    });
+                }
+                options.addGap();
+            }
+            options.add(R.drawable.msg_delete, LocaleController.getString(R.string.Delete), true, () -> {
                         remove(currentAccount, dialogId);
                         update();
                     })
