@@ -461,6 +461,14 @@ void setSystemLangCode(JNIEnv *env, jclass c, jint instanceNum, jstring langCode
     }
 }
 
+void setConfigKey(JNIEnv *env, jclass c, jint instanceNum, jbyteArray key, jboolean seal) {
+    jbyte *bytes = key != nullptr ? env->GetByteArrayElements(key, nullptr) : nullptr;
+    ConnectionsManager::getInstance(instanceNum).setConfigKey((const uint8_t *) bytes, bytes != nullptr ? env->GetArrayLength(key) : 0, seal);
+    if (bytes != nullptr) {
+        env->ReleaseByteArrayElements(key, bytes, JNI_ABORT);
+    }
+}
+
 void init(JNIEnv *env, jclass c, jint instanceNum, jint version, jint layer, jint apiId, jstring deviceModel, jstring systemVersion, jstring appVersion, jstring langCode, jstring systemLangCode, jstring configPath, jstring logPath, jstring regId, jstring cFingerprint, jstring installerId, jstring packageId, jint timezoneOffset, jlong userId, jboolean userPremium, jboolean enablePushConnection, jboolean hasNetwork, jint networkType, jint performanceClass) {
     const char *deviceModelStr = env->GetStringUTFChars(deviceModel, 0);
     const char *systemVersionStr = env->GetStringUTFChars(systemVersion, 0);
@@ -543,6 +551,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_init", "(IIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJZZZII)V", (void *) init},
         {"native_setLangCode", "(ILjava/lang/String;)V", (void *) setLangCode},
         {"native_setRegId", "(ILjava/lang/String;)V", (void *) setRegId},
+        {"native_setConfigKey", "(I[BZ)V", (void *) setConfigKey},
         {"native_setSystemLangCode", "(ILjava/lang/String;)V", (void *) setSystemLangCode},
         {"native_switchBackend", "(IZ)V", (void *) switchBackend},
         {"native_pauseNetwork", "(I)V", (void *) pauseNetwork},

@@ -11,6 +11,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.FilePathDatabase;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.MediaController;
@@ -26,6 +27,7 @@ import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.security.GeneralSecurityException;
@@ -40,6 +42,7 @@ public final class Media {
 
     private static final String OUT_NAME = "file.bin";
     private static final byte TINY = 0x43;
+    private static final String SEALED = ".sealed";
     private static final String TGS = "application/x-tgsticker";
     private static final int PHOTO_ID = 77, THUMB_ID = 78;
     private static final long KEEP_BYTES = 2L * 1024 * 1024 * 1024;
@@ -358,18 +361,70 @@ public final class Media {
         File file = new File(dir("in"), FileCrypto.diskName(info));
         file.delete();
         thumb(file).delete();
+        kept(file).delete();
         new File(file.getPath() + ".preview").delete();
+    }
+
+    private static File kept(File file) {
+        return new File(file.getPath() + SEALED);
+    }
+
+    static void wipe() {
+        wipe(dir("in"), System.currentTimeMillis());
+    }
+
+    static void wipe(File folder, long now) {
+        final File[] files = folder.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (!file.getName().endsWith(SEALED) && !(file.getName().endsWith(".part") && Math.abs(now - file.lastModified()) < 3600_000L)) {
+                    file.delete();
+                    FilePathDatabase.invalidateDirCache(file.getPath());
+                }
+            }
+        }
+    }
+
+    private static void keep(File downloaded, File file) {
+        final File part = new File(file.getPath() + ".keep.part");
+        try {
+            if ((downloaded.renameTo(part) || AndroidUtilities.copyFile(downloaded, part)) && !part.renameTo(kept(file))) {
+                throw new IOException("the sealed copy is not in place");
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            part.delete();
+        }
+    }
+
+    public static boolean reopen(Doc doc) {
+        if (doc == null || doc.file.exists()) {
+            return false;
+        }
+        final File kept = kept(doc.file);
+        if (!kept.exists()) {
+            return false;
+        }
+        if (unseal(doc, kept)) {
+            kept.setLastModified(System.currentTimeMillis());
+            return true;
+        }
+        kept.delete();
+        broken.remove(doc.id);
+        return false;
     }
 
     private static File thumb(File file) {
         return new File(file.getPath() + ".thumb");
     }
 
-    private static void clean() {
+    private static synchronized void clean() {
         if (cleaned) {
             return;
         }
         cleaned = true;
+        wipe();
         queue.postRunnable(() -> {
             long now = System.currentTimeMillis(), sum = 0;
             File[] in = dir("in").listFiles(), out = dir("out").listFiles();
@@ -431,6 +486,14 @@ public final class Media {
     }
 
     public static boolean open(Doc doc, File downloaded) {
+        if (!unseal(doc, downloaded)) {
+            return false;
+        }
+        keep(downloaded, doc.file);
+        return true;
+    }
+
+    private static boolean unseal(Doc doc, File downloaded) {
         File part = new File(doc.file.getPath() + "." + Utilities.random.nextInt(1 << 30) + ".part");
         try {
             FileCrypto.open(downloaded, part, doc.info.key, doc.info.size);

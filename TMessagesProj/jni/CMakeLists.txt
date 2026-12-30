@@ -125,6 +125,7 @@ add_library(tgnet STATIC
         tgnet/Connection.cpp
         tgnet/ConnectionSession.cpp
         tgnet/ConnectionsManager.cpp
+        tgnet/ConfigEncryption.cpp
         tgnet/TLSHello.cpp
         tgnet/ConnectionSocket.cpp
         tgnet/Datacenter.cpp
@@ -191,7 +192,8 @@ set_target_properties(sqlite PROPERTIES
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_OPTIONS
         -fno-strict-aliasing -Oz)
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_DEFINITIONS
-        NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
+        NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT SQLITE_HAS_CODEC)
+target_link_libraries(sqlite INTERFACE crypto)
 
 #voip
 include(${CMAKE_HOME_DIRECTORY}/voip/CMakeLists.txt)

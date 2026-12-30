@@ -133,6 +133,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int cryptogramRow;
     private int memoRow;
     private int safetyRow;
+    private int vaultRow;
     private int askFirstRow;
     private int htmlRow;
     private int anonymousStarsRow;
@@ -600,6 +601,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 presentFragment(new org.cryptogram.Memo());
             } else if (position == safetyRow) {
                 presentFragment(new org.cryptogram.Safety());
+            } else if (position == vaultRow) {
+                presentFragment(new org.cryptogram.VaultActivity());
             } else if (position == passcodeRow) {
                 presentFragment(PasscodeActivity.determineOpenFragment());
             } else if (position == secretWebpageRow) {
@@ -864,6 +867,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         musicRow = rowCount++;
         memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         safetyRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        vaultRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousGiftsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1149,7 +1153,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == simpleLookRow || position == cyberLookRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1216,6 +1220,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell.setText(org.cryptogram.Lang.t("memo.title"), true);
                     } else if (position == safetyRow) {
                         textCell.setText(org.cryptogram.Lang.t("safety.title"), true);
+                    } else if (position == vaultRow) {
+                        textCell.setText(org.cryptogram.Lang.t("vault.title"), true);
                     } else if (position == webSessionsRow) {
                         textCell.setText(getString("WebSessionsTitle", R.string.WebSessionsTitle), false);
                     } else if (position == phoneNumberRow) {

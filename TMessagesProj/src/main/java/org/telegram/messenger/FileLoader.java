@@ -1922,6 +1922,12 @@ public class FileLoader extends BaseController {
         getDownloadController().clearRecentDownloadedFiles();
     }
 
+    public java.util.Set<String> cryptogramUploads() {
+        final java.util.Set<String> paths = new java.util.HashSet<>(uploadOperationPaths.keySet());
+        paths.addAll(uploadOperationPathsEnc.keySet());
+        return paths;
+    }
+
     public void clearFilePaths() {
         filePathDatabase.clear();
     }

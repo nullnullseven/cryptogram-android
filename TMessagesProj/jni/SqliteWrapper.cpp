@@ -216,7 +216,7 @@ JNIEXPORT void Java_org_telegram_SQLite_SQLiteDatabase_setInterruptOnBusy(JNIEnv
     }
 }
 
-JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteDatabase_opendb(JNIEnv *env, jobject object, jstring fileName, jstring tempDir) {
+JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteDatabase_opendb(JNIEnv *env, jobject object, jstring fileName, jstring tempDir, jbyteArray key) {
     char const *fileNameStr = env->GetStringUTFChars(fileName, 0);
     char const *tempDirStr = env->GetStringUTFChars(tempDir, 0);
 
@@ -235,6 +235,14 @@ JNIEXPORT jlong Java_org_telegram_SQLite_SQLiteDatabase_opendb(JNIEnv *env, jobj
         // Since 3.53 a REAL turns into text with 17 significant digits; keep the 15 of
         // earlier versions so values stored or compared as text do not change.
         sqlite3_db_config(handle, SQLITE_DBCONFIG_FP_DIGITS, 15, (int *) 0);
+        if (key != nullptr) {
+            jbyte *bytes = env->GetByteArrayElements(key, nullptr);
+            err = sqlite3_key(handle, bytes, env->GetArrayLength(key));
+            env->ReleaseByteArrayElements(key, bytes, JNI_ABORT);
+            if (SQLITE_OK != err) {
+                throw_sqlite3_exception(env, handle, err);
+            }
+        }
     }
     if (fileNameStr != 0) {
         env->ReleaseStringUTFChars(fileName, fileNameStr);

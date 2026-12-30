@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build static SQLite for Android.
+# Build static SQLite with SQLCipher for Android.
 #
 # Expected layout:
 #
 #   jni/
 #     third_party/
-#       sqlite/          (git submodule, github.com/sqlite/sqlite at a release tag)
+#       sqlite/          (git submodule, github.com/sqlcipher/sqlcipher at a release tag)
 #     prebuild/
 #       build_sqlite.sh
 #
@@ -23,9 +23,10 @@
 # suitable tclsh is installed. The generated sqlite3.c is then compiled for every
 # ABI. build_sqlite/ is a temporary workspace, removed after a successful build.
 #
-# No SQLITE_* options are set: the library keeps SQLite's default configuration,
-# as the in-tree build did. Runtime settings that differ between versions are
-# pinned in SqliteWrapper.cpp, not here.
+# Only the options SQLCipher needs are set, otherwise the library keeps SQLite's
+# default configuration, as the in-tree build did. Runtime settings that differ
+# between versions are pinned in SqliteWrapper.cpp, not here. SQLCipher uses the
+# cryptography of BoringSSL; sqlcipher_boringssl.h gives it the OpenSSL 3 names.
 #
 # Optional environment overrides:
 #   SQLITE_SOURCE_DIR=/path/to/sqlite
@@ -46,6 +47,7 @@ SQLITE_SRC="${SQLITE_SOURCE_DIR:-$SCRIPT_DIR/../third_party/sqlite}"
 BUILD_DIR="$SCRIPT_DIR/build/sqlite"
 AMALGAMATION_DIR="$BUILD_DIR/amalgamation"
 GEN_DIR="$BUILD_DIR/cmake"
+BORINGSSL_INCLUDE="$SCRIPT_DIR/../third_party/boringssl/include"
 HEADER_OUT="$INCLUDE_DIR/sqlite"
 
 require_ndk
@@ -123,7 +125,15 @@ target_compile_definitions(sqlite PRIVATE
     ANDROID_ARMV6_IDCT
     ANDROID
     _LARGEFILE_SOURCE=1
+    SQLITE_HAS_CODEC
+    SQLITE_TEMP_STORE=2
+    SQLITE_EXTRA_INIT=sqlcipher_extra_init
+    SQLITE_EXTRA_INIT_MUTEXED=sqlcipher_extra_init
+    SQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown
+    SQLCIPHER_CRYPTO_OPENSSL
 )
+
+target_include_directories(sqlite PRIVATE ${BORINGSSL_INCLUDE})
 
 target_compile_options(sqlite PRIVATE
     -std=c11
@@ -133,6 +143,7 @@ target_compile_options(sqlite PRIVATE
     -fvisibility=hidden
     -fno-strict-aliasing
     -Oz
+    -include ${SQLCIPHER_BORINGSSL}
 )
 CMAKE
 
@@ -161,7 +172,9 @@ for abi in $ABIS; do
         -DCMAKE_C_FLAGS="$CMAKE_REPRO_C_FLAGS" \
         -DANDROID_ABI="$abi" \
         -DANDROID_PLATFORM="android-$API" \
-        -DSQLITE_AMALGAMATION="$AMALGAMATION_DIR"
+        -DSQLITE_AMALGAMATION="$AMALGAMATION_DIR" \
+        -DBORINGSSL_INCLUDE="$BORINGSSL_INCLUDE" \
+        -DSQLCIPHER_BORINGSSL="$SCRIPT_DIR/sqlcipher_boringssl.h"
 
     "$CMAKE_BIN" --build "$ABI_BUILD" --parallel "$JOBS"
 

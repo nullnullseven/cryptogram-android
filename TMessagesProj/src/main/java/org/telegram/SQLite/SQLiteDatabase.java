@@ -24,7 +24,7 @@ public class SQLiteDatabase {
 	}
 
 	public SQLiteDatabase(String fileName) throws SQLiteException {
-		sqliteHandle = opendb(fileName, ApplicationLoader.getFilesDirFixed().getPath());
+		sqliteHandle = opendb(fileName, ApplicationLoader.getFilesDirFixed().getPath(), org.cryptogram.Vault.databaseKey(fileName));
 		isOpen = true;
 	}
 
@@ -143,7 +143,7 @@ public class SQLiteDatabase {
         return isOpen ? tryTransactionState(sqliteHandle) : 0;
     }
 
-	native long opendb(String fileName, String tempDir) throws SQLiteException;
+	native long opendb(String fileName, String tempDir, byte[] key) throws SQLiteException;
 	native void closedb(long sqliteHandle) throws SQLiteException;
     native void beginTransaction(long sqliteHandle);
     native void commitTransaction(long sqliteHandle);
