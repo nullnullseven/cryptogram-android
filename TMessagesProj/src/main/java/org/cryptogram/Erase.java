@@ -271,6 +271,7 @@ public final class Erase {
         if (Bookmarks.contains(account, id)) {
             Bookmarks.remove(account, id);
         }
+        Feeds.forgetChat(account, id);
         if (peer.kind != Peer.USER) {
             return;
         }

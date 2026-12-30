@@ -1389,13 +1389,14 @@ public final class Groups {
             setLocked(account, dialogId, true);
             Reveal.prepare(dialogId);
             reopen(chat);
+            BackupHints.onLocked();
             return;
         }
         chat.showDialog(new AlertDialog.Builder(chat.getParentActivity())
                 .setTitle(t("lock.onTitle"))
                 .setMessage((personal ? t("lock.personalText") + "\n\n"
                         : t("lock.groupText") + "\n\n⚠️ " + t("lock.limit", MAX_MEMBERS) + "\n\n")
-                        + t("lock.onText"))
+                        + t("lock.onText") + "\n\n" + t("lock.vault", t("vault.title")))
                 .setPositiveButton(t("lock.on"), (d, w) -> {
                     Runnable go = () -> connect(account, dialogId, problem -> {
                         if (problem != null) {
@@ -1569,6 +1570,7 @@ public final class Groups {
             Backups.onSafeKey(account);
             Reveal.prepare(dialogId);
             reopen(chat);
+            BackupHints.onLocked();
         };
         boolean copied = Backups.secret(account) != null;
         if (crypto.hasSafe() && copied) {
