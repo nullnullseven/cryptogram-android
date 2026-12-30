@@ -139,7 +139,6 @@ feed.choose=Elegir canales
 feed.all=todos
 feed.removed=quitados: {0}
 feed.note=Publicaciones de tus canales del periodo elegido. Pulsa una para abrirla en su canal. Mantén pulsado para guardarla o quitar el canal de esta lista.
-feed.why=Añadimos esta lista antes de que Telegram abriera la suya a todos los usuarios y no solo a los suscriptores de Premium.
 feed.found=Canales encontrados: {0}, con publicaciones nuevas: {1}.
 feed.failed=No respondieron: {0} ({1}). Prueba a actualizar un poco más tarde.
 feed.empty=No hay publicaciones nuevas.
