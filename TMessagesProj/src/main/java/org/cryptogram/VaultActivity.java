@@ -53,30 +53,46 @@ public class VaultActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        items.add(UItem.asHeader(t("vault.disk")));
-        items.add(UItem.asCheck(SEAL, t("vault.seal")).setChecked(Vault.wanted()));
-        if (Vault.wanted()) {
-            items.add(UItem.asCheck(MEMORY, t("vault.memory")).setChecked(Vault.memoryWanted()));
-        }
-        final boolean box = Box.exists() || Box.supported() && Vault.on() && Vault.wanted() && Vault.hasKey();
         final boolean asks = Box.wanted() && Box.hasPassword();
-        if (box) {
+        final int problem = Vault.problem();
+        final boolean sealed = Vault.on() && Vault.hasKey() && problem == Vault.FINE, restart = Vault.needsRestart() || Box.needsRestart();
+        final StringBuilder now = new StringBuilder(t(sealed ? "guide.sealed" : "guide.open"));
+        if (sealed && Box.supported()) {
+            now.append('\n').append(t(Box.active() && Box.hasPassword() && !Box.failed() ? "guide.locked" : "guide.noPassword"));
+        }
+        if (problem != Vault.FINE) {
+            now.append("\n⚠️ ").append(t(problem == Vault.NO_SPACE ? "vault.space" : "vault.failed"));
+        }
+        if (Box.failed()) {
+            now.append("\n⚠️ ").append(t("box.failed"));
+        }
+        if (restart) {
+            now.append("\n").append(t("guide.pending"));
+        }
+        items.add(UItem.asHeader(t("guide.now")));
+        items.add(UItem.asShadow(now.toString()));
+        if (restart) {
+            items.add(UItem.asButton(RESTART, t("vault.restart")).accent());
+            items.add(UItem.asShadow(null));
+        }
+        items.add(UItem.asHeader(t("guide.one")));
+        items.add(UItem.asCheck(SEAL, t("vault.seal")).setChecked(Vault.wanted()));
+        items.add(UItem.asShadow(t("guide.oneNote")));
+        if (Box.supported()) {
+            items.add(UItem.asHeader(t("guide.two")));
             items.add(UItem.asCheck(PASSWORD, t("box.on")).setChecked(asks));
             if (asks) {
                 items.add(UItem.asButton(CHANGE, t("box.change")));
                 items.add(UItem.asButton(IDLE, t("box.idle"), time(Box.idle())));
             }
-            if (Box.hasChip()) {
-                items.add(UItem.asCheck(CHIP, t("box.chip")).setChecked(Box.wanted() && Box.inChip()));
-            }
+            items.add(UItem.asShadow(t("guide.twoNote")));
         }
-        if (Vault.needsRestart() || Box.needsRestart()) {
-            items.add(UItem.asButton(RESTART, t("vault.restart")).accent());
+        items.add(UItem.asHeader(t("guide.three")));
+        items.add(UItem.asCheck(MEMORY, t("vault.memory")).setChecked(Vault.memoryWanted()));
+        if (Box.hasChip()) {
+            items.add(UItem.asCheck(CHIP, t("box.chip")).setChecked(Box.wanted() && Box.inChip()));
         }
-        final int problem = Vault.problem();
-        final String note = problem == Vault.NO_SPACE ? t("vault.space") : problem == Vault.FAILED ? t("vault.failed") : null;
-        items.add(UItem.asShadow((note == null ? "" : "⚠️ " + note + "\n\n") + (Box.failed() ? "⚠️ " + t("box.failed") + "\n\n" : "")
-                + t(Vault.wanted() ? "vault.memoryNote" : "vault.sealNote") + (box ? "\n\n" + t("box.note") : "")));
+        items.add(UItem.asShadow(t("guide.threeNote")));
         items.add(UItem.asHeader(t("vault.cache")));
         final String[] names = {t("vault.never"), t("vault.spare"), t("vault.lock")};
         for (int i = 0; i < names.length; i++) {
@@ -92,7 +108,11 @@ public class VaultActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == PASSWORD) {
+        if ((item.id == PASSWORD || item.id == CHIP || item.id == MEMORY) && !Vault.wanted()) {
+            explain(t("guide.sealFirst", t("vault.seal")));
+        } else if ((item.id == PASSWORD || item.id == CHIP) && !Box.exists() && (!Vault.on() || !Vault.hasKey())) {
+            explain(Vault.on() ? t("vault.failed") : t("guide.restartFirst", t("vault.restart")));
+        } else if (item.id == PASSWORD) {
             onPassword();
         } else if (item.id == CHANGE) {
             askPassword(t("box.change"), null, false, old -> askPassword(t("box.change"), t("box.onText"), true, typed -> create(typed, Box.inChip())));
@@ -132,6 +152,14 @@ public class VaultActivity extends UniversalFragment {
 
     private static String time(int minutes) {
         return minutes == 0 ? t("box.never") : minutes < 60 ? LocaleController.formatPluralString("Minutes", minutes) : LocaleController.formatPluralString("Hours", minutes / 60);
+    }
+
+    private void explain(String text) {
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(t("vault.title"))
+                .setMessage(text)
+                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                .create());
     }
 
     private void error(String text) {
