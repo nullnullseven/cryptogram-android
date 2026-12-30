@@ -15,6 +15,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 final class Traces {
@@ -27,6 +28,8 @@ final class Traces {
     private static final Set<String> BOXES = set("ftyp styp moov mdat moof mfra sidx ssix free skip wide meta pdin prft emsg");
     private static final Set<String> INSIDE = set("moov trak mdia minf moof traf");
     private static final Set<String> ERASED = set("udta meta uuid XMP_");
+    private static final Set<String> SEEN = set("vide soun pict auxv clcp tmcd hint"), WRITTEN = set("text sbtl subt");
+    private static final String[] PLACES = {"gps", "latitude", "longitude", "home("};
     private static final byte[] NO_EXIF = {0, 0, 0, 6, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0};
     private static final int MAX_META = 16 * 1024 * 1024, MAX_DEPTH = 8;
 
@@ -412,7 +415,8 @@ final class Traces {
         final byte[] kind = new byte[4];
         file.seek(handler[0] + 8);
         file.readFully(kind);
-        if (!name(kind, 0).equals("meta")) {
+        final boolean written = WRITTEN.contains(name(kind, 0));
+        if (SEEN.contains(name(kind, 0))) {
             return false;
         }
         final long[] inner = find(file, media[0], media[1], "minf");
@@ -423,6 +427,14 @@ final class Traces {
         final long[] wide = find(file, table[0], table[1], "co64");
         final ByteBuffer places = load(file, wide != null ? wide : find(file, table[0], table[1], "stco"));
         final ByteBuffer groups = load(file, find(file, table[0], table[1], "stsc")), sizes = load(file, find(file, table[0], table[1], "stsz"));
+        if (written && !samples(file, places, groups, sizes, wide != null, true)) {
+            return false;
+        }
+        samples(file, places, groups, sizes, wide != null, false);
+        return true;
+    }
+
+    private static boolean samples(RandomAccessFile file, ByteBuffer places, ByteBuffer groups, ByteBuffer sizes, boolean wide, boolean look) throws IOException {
         try {
             final int same = sizes.getInt(4), samples = sizes.getInt(8), chunks = places.getInt(4), rows = groups.getInt(4);
             int sample = 0, row = 0;
@@ -434,11 +446,15 @@ final class Traces {
                 for (int left = groups.getInt(12 + row * 12); left > 0 && sample < samples; left--, sample++) {
                     length += (same != 0 ? same : sizes.getInt(12 + sample * 4)) & 0xffffffffL;
                 }
-                final long start = wide != null ? places.getLong(8 + i * 8) : places.getInt(8 + i * 4) & 0xffffffffL;
+                final long start = wide ? places.getLong(8 + i * 8) : places.getInt(8 + i * 4) & 0xffffffffL;
                 if (start < 0 || length > file.length() - start) {
                     throw new IOException("place");
                 }
-                erase(file, start, start + length);
+                if (!look) {
+                    erase(file, start, start + length);
+                } else if (tellsPlace(file, start, length)) {
+                    return true;
+                }
             }
             if (sample < samples) {
                 throw new IOException("samples");
@@ -446,7 +462,23 @@ final class Traces {
         } catch (IndexOutOfBoundsException e) {
             throw new IOException(e);
         }
-        return true;
+        return false;
+    }
+
+    private static boolean tellsPlace(RandomAccessFile file, long start, long length) throws IOException {
+        if (length > MAX_META) {
+            throw new IOException("text");
+        }
+        final byte[] data = new byte[(int) length];
+        file.seek(start);
+        file.readFully(data);
+        final String text = new String(data, StandardCharsets.ISO_8859_1).replace("\0", "").toLowerCase(Locale.US);
+        for (String word : PLACES) {
+            if (text.contains(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean blank(RandomAccessFile file, long at, long end, boolean exif) throws IOException {

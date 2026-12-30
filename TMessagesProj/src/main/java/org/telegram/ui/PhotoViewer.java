@@ -23711,6 +23711,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
 
         @Override
+        public boolean isSecure() {
+            return currentMessageObject != null && org.cryptogram.Groups.hidesScreen(currentAccount, currentMessageObject.getDialogId());
+        }
+
+        @Override
         public boolean isOverlayAllowed() {
             return !isEmbed() || !photoViewerWebView.isInAppOnly();
         }

@@ -84,6 +84,9 @@ public class ForegroundDetector implements Application.ActivityLifecycleCallback
 
     @Override
     public void onActivityStarted(Activity activity) {
+        if (activity instanceof org.cryptogram.Entry) {
+            return;
+        }
         if (++refs == 1) {
             if (SystemClock.elapsedRealtime() - enterBackgroundTime < 200) {
                 wasInBackground = false;
@@ -114,6 +117,9 @@ public class ForegroundDetector implements Application.ActivityLifecycleCallback
 
     @Override
     public void onActivityStopped(Activity activity) {
+        if (activity instanceof org.cryptogram.Entry) {
+            return;
+        }
         if (--refs == 0) {
             enterBackgroundTime = SystemClock.elapsedRealtime();
             wasInBackground = true;

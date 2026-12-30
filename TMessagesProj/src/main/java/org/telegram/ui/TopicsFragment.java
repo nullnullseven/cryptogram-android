@@ -3698,6 +3698,14 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             if (messagesIsLoading) {
                 return;
             }
+            if (org.cryptogram.Search.isLocal(currentAccount, -chatId)) {
+                isLoading = false;
+                canLoadMore = false;
+                if (rowCount == 0) {
+                    emptyView.showProgress(false, true);
+                }
+                return;
+            }
             TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
             req.peer = getMessagesController().getInputPeer(-chatId);
             req.filter = new TLRPC.TL_inputMessagesFilterEmpty();

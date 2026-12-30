@@ -77,6 +77,15 @@ import java.util.List;
 
 public class EditTextBoldCursor extends EditTextEffects {
 
+    @Override
+    public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info) {
+        final android.view.inputmethod.InputConnection connection = super.onCreateInputConnection(info);
+        if (org.cryptogram.Groups.encryptedChatOpen()) {
+            info.imeOptions |= android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        }
+        return connection;
+    }
+
     private static Field mEditor;
     private static Field mShowCursorField;
     private static Field mScrollYField;

@@ -128,6 +128,27 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         return super.onFragmentCreate();
     }
 
+    private org.telegram.messenger.FlagSecureReason flagSecure;
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (flagSecure == null && getParentActivity() != null) {
+            flagSecure = new org.telegram.messenger.FlagSecureReason(getParentActivity().getWindow(), () -> org.cryptogram.Groups.hidesScreen(currentAccount, dialogId));
+        }
+        if (flagSecure != null) {
+            flagSecure.attach();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (flagSecure != null) {
+            flagSecure.detach();
+        }
+    }
+
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();

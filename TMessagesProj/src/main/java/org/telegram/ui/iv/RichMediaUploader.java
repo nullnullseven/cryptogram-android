@@ -149,6 +149,21 @@ public class RichMediaUploader implements NotificationCenter.NotificationCenterD
             if (listener != null) listener.onError();
             return;
         }
+        Utilities.globalQueue.postRunnable(() -> {
+            final String clean = org.cryptogram.CleanFiles.clean(filePath);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (cancelled || finished) return;
+                if (clean == null || org.cryptogram.Groups.encryptedChatOpen()) {
+                    finished = true;
+                    if (listener != null) listener.onError();
+                    return;
+                }
+                uploadClean(clean);
+            });
+        });
+    }
+
+    private void uploadClean(String filePath) {
         uploadPath = filePath;
         NotificationCenter nc = NotificationCenter.getInstance(currentAccount);
         nc.addObserver(this, NotificationCenter.fileUploaded);
