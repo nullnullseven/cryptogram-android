@@ -292,6 +292,22 @@ public final class Extras {
         prefs().edit().putBoolean("clean_links", value).apply();
     }
 
+    public static boolean cleanFiles() {
+        return prefs().getBoolean("clean_files", true);
+    }
+
+    public static void setCleanFiles(boolean value) {
+        prefs().edit().putBoolean("clean_files", value).apply();
+    }
+
+    public static boolean lockedShots() {
+        return prefs().getBoolean("locked_shots", false);
+    }
+
+    public static void setLockedShots(boolean value) {
+        prefs().edit().putBoolean("locked_shots", value).apply();
+    }
+
     public static boolean wipeWeb() {
         return prefs().getBoolean("wipe_web", true);
     }

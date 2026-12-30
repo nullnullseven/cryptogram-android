@@ -1695,6 +1695,12 @@ public class ChatActivity extends BaseFragment implements
         if (item != null && org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
             item.setFixedIconColor(getThemedColor(org.cryptogram.Groups.lockColor(currentAccount, dialog_id)));
         }
+        if (flagSecure != null) {
+            flagSecure.invalidate();
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.updateFieldHint(false);
+        }
     }
 
     private final static int cryptogram_backup = 9003;
@@ -8948,6 +8954,7 @@ public class ChatActivity extends BaseFragment implements
 
         flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () ->
             currentEncryptedChat != null ||
+            org.cryptogram.Groups.hidesScreen(currentAccount, dialog_id) ||
             isPeerNoForwards()
         );
 
@@ -35788,6 +35795,7 @@ public class ChatActivity extends BaseFragment implements
                         try {
                             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
                             ClipData clip = ClipData.newPlainText("label", exportedMessageLink.link);
+                            org.cryptogram.Clipboard.onCopy(clip);
                             clipboard.setPrimaryClip(clip);
                             if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
                                 BulletinFactory.of(ChatActivity.this).createCopyLinkBulletin(!isThreadChat() && exportedMessageLink.link.contains("/c/")).show();
@@ -36966,6 +36974,10 @@ public class ChatActivity extends BaseFragment implements
 
     public void openHashtagSearch(String hashtag, boolean forcePublic) {
         if (hashtag.isEmpty() || (!hashtag.startsWith("#") && !hashtag.startsWith("$"))) {
+            return;
+        }
+        if (!forcePublic && org.cryptogram.Search.isLocal(currentAccount, dialog_id) && (chatMode == MODE_DEFAULT || chatMode == MODE_SAVED)) {
+            openSearchWithText(hashtag);
             return;
         }
 

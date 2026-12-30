@@ -2149,7 +2149,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else if (lastMessageDate != 0) {
                 timeString = LocaleController.stringForMessageListDate(lastMessageDate);
             } else if (message != null) {
-                timeString = LocaleController.stringForMessageListDate(message.messageOwner.date);
+                timeString = message.messageOwner.date == 0 ? "" : LocaleController.stringForMessageListDate(message.messageOwner.date);
             }
 
             if (message == null || isSavedDialog) {

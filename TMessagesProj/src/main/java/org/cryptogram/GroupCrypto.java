@@ -1592,8 +1592,11 @@ public final class GroupCrypto {
             long savedGroup = in.getLong(), savedFrom = in.getLong();
             int savedId = in.getInt();
             if (!forwarded && (savedGroup != group || savedFrom != from
-                    || savedId != 0 && messageId > 0 && savedId != messageId)) {
+                    || savedId > 0 && messageId > 0 && savedId != messageId)) {
                 return new Result(Kind.REJECTED, null);
+            }
+            if (!forwarded && savedId == 0 && messageId > 0 && from == me) {
+                store.put((savedType == FILE ? "file" : "") + path, ByteBuffer.wrap(saved.clone()).putInt(16, -messageId).array());
             }
             return Result.opened(savedType, Arrays.copyOfRange(saved, 20, saved.length));
         }
@@ -2256,6 +2259,9 @@ public final class GroupCrypto {
                 if (portable(key)) {
                     byte[] value = store.get(key);
                     if (value != null) {
+                        if (isText(key) && value.length >= 20 && ByteBuffer.wrap(value).getInt(16) < 0) {
+                            ByteBuffer.wrap(value).putInt(16, 0);
+                        }
                         sink.entry(key, value);
                     } else if (store.keys(key).contains(key) && store.get(key) == null) {
                         damaged.add(key);
@@ -2445,6 +2451,29 @@ public final class GroupCrypto {
             }
         });
         return files;
+    }
+
+    interface TextSink {
+        boolean text(String name, long from, int messageId, boolean file, byte[] body);
+    }
+
+    void eachText(long group, TextSink sink) {
+        for (String dir : new String[]{"text/", "filetext/"}) {
+            for (String key : store.keys(dir)) {
+                final byte[] value = store.get(key);
+                if (value == null || value.length < 20 || ByteBuffer.wrap(value).getLong() != group) {
+                    continue;
+                }
+                final ByteBuffer in = ByteBuffer.wrap(value);
+                if (!sink.text(key.substring(dir.length()), in.getLong(8), Math.abs(in.getInt(16)), dir.equals("filetext/"), Arrays.copyOfRange(value, 20, value.length))) {
+                    return;
+                }
+            }
+        }
+    }
+
+    static String textName(String text) {
+        return name(sha(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     interface FileSink {

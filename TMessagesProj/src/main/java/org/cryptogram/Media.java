@@ -721,7 +721,7 @@ public final class Media {
                     sealed.delete();
                 }
             }
-            if (deleteSource && error == null) {
+            if (deleteSource && error == null || CleanFiles.isClean(source)) {
                 source.delete();
             }
             String problem = error;
