@@ -9481,6 +9481,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 extension = null;
             }
         }
+        final String name = new File(path).getName();
+        final String cleanPath = org.cryptogram.CleanFiles.clean(path);
+        if (cleanPath == null) {
+            if (isGroupFinal && groupId != null && groupId[0] != 0) {
+                finishGroup(accountInstance, groupId[0], scheduleDate);
+            }
+            return 0;
+        }
+        if (!cleanPath.equals(path) && originalPath != null) {
+            originalPath += org.cryptogram.CleanFiles.mark();
+        }
+        path = cleanPath;
         final File f = new File(path);
         if (!f.exists() || f.length() == 0) {
             return ERROR_TYPE_UNSUPPORTED;
@@ -9492,7 +9504,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
         boolean isEncrypted = DialogObject.isEncryptedDialog(dialogId);
 
-        String name = f.getName();
         String ext = "";
         if (extension != null) {
             ext = extension;
@@ -11302,6 +11313,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             boolean muted = false;
 
                             originalPath += temp.length() + "_" + temp.lastModified();
+                            final boolean cryptogramClean = videoEditedInfo == null || !videoEditedInfo.needConvert() && info.isVideo;
+                            if (cryptogramClean || info.isLivePhoto) {
+                                originalPath += org.cryptogram.CleanFiles.mark();
+                            }
                             if (videoEditedInfo != null) {
                                 muted = videoEditedInfo.muted;
                                 originalPath += videoEditedInfo.estimatedDuration + "_" + videoEditedInfo.startTime + "_" + videoEditedInfo.endTime + (videoEditedInfo.muted ? "_m" : "");
@@ -11461,6 +11476,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 }
                             }
                             if (cover == null) {
+                                info.coverPath = org.cryptogram.CleanFiles.clean(info.coverPath);
                                 cover = ImageLoader.fileToSize(info.coverPath, false);
                             }
                             if (cover == null && info.coverPhoto != null) {
@@ -11484,6 +11500,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
                                 SharedConfig.saveConfig();
                                 path = cacheFile.getAbsolutePath();
+                            }
+                            if (cryptogramClean && document.id == 0) {
+                                path = org.cryptogram.CleanFiles.clean(path);
+                                if (path == null) {
+                                    continue;
+                                }
                             }
                             final TLRPC.TL_document videoFinal = document;
                             final String parentFinal = parentObject;
@@ -12143,6 +12165,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 long startTime = 0;
 
                 originalPath += temp.length() + "_" + temp.lastModified();
+                final boolean cryptogramClean = !isRound && (videoEditedInfo == null || !videoEditedInfo.needConvert() && !videoEditedInfo.notReadyYet);
+                if (cryptogramClean) {
+                    originalPath += org.cryptogram.CleanFiles.mark();
+                }
                 if (videoEditedInfo != null) {
                     if (!isRound) {
                         originalPath += videoEditedInfo.estimatedDuration + "_" + videoEditedInfo.startTime + "_" + videoEditedInfo.endTime + (videoEditedInfo.muted ? "_m" : "");
@@ -12285,7 +12311,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 TLRPC.PhotoSize cover = null;
                 if (cover == null) {
-                    cover = ImageLoader.fileToSize(coverPath, false);
+                    cover = ImageLoader.fileToSize(org.cryptogram.CleanFiles.clean(coverPath), false);
                 }
                 if (cover == null && coverPhoto != null) {
                     cover = new ImageLoader.PhotoSizeFromPhoto(coverPhoto);
@@ -12295,6 +12321,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
                     SharedConfig.saveConfig();
                     path = cacheFile.getAbsolutePath();
+                }
+                if (cryptogramClean && document.id == 0) {
+                    path = org.cryptogram.CleanFiles.clean(path);
+                    if (path == null) {
+                        return;
+                    }
                 }
 
                 final TLRPC.TL_document videoFinal = document;

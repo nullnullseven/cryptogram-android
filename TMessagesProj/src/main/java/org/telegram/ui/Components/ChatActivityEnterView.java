@@ -8258,6 +8258,19 @@ public class ChatActivityEnterView extends FrameLayout implements
         return keyboardName == null || !keyboardName.startsWith("com.samsung");
     }
 
+    private void cryptogramKeyboard() {
+        final int now = messageEditText.getImeOptions(), quiet = EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        final boolean secret = parentFragment != null && (parentFragment.getCurrentEncryptedChat() != null || org.cryptogram.Groups.isLocked(currentAccount, parentFragment.getDialogId()));
+        final int wanted = secret && isKeyboardSupportIncognitoMode() ? now | quiet : now & ~quiet;
+        if (wanted != now) {
+            messageEditText.setImeOptions(wanted);
+            final android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (keyboard != null) {
+                keyboard.restartInput(messageEditText);
+            }
+        }
+    }
+
     private View mCustomWindowView;
 
     public void setCustomWindowView(View v) {
@@ -11248,6 +11261,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (messageEditText == null) {
             return;
         }
+        cryptogramKeyboard();
         if (overrideHint != null) {
             messageEditText.setHintText(overrideHint, animated);
             messageEditText.setHintText2(overrideHint2, animated);

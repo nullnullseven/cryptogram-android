@@ -3717,6 +3717,7 @@ public class AndroidUtilities {
         try {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
             android.content.ClipData clip = android.content.ClipData.newHtmlText("label", plain, html);
+            org.cryptogram.Clipboard.onCopy(clip);
             clipboard.setPrimaryClip(clip);
             return true;
         } catch (Exception e) {
@@ -3731,10 +3732,12 @@ public class AndroidUtilities {
 
             if (str instanceof Spanned) {
                 android.content.ClipData clip = android.content.ClipData.newHtmlText("label", str, CustomHtml.toHtml((Spanned) str));
+                org.cryptogram.Clipboard.onCopy(clip);
                 clipboard.setPrimaryClip(clip);
                 return true;
             } else {
                 android.content.ClipData clip = android.content.ClipData.newPlainText("label", str);
+                org.cryptogram.Clipboard.onCopy(clip);
                 clipboard.setPrimaryClip(clip);
                 return true;
             }

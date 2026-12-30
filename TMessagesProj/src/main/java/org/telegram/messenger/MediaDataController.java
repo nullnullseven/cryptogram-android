@@ -3668,7 +3668,7 @@ public class MediaDataController extends BaseController {
     private long lastReplyMessageId;
     private long lastDialogId;
     private ReactionsLayoutInBubble.VisibleReaction lastReaction;
-    private int lastReqId;
+    private volatile int lastReqId;
     private int lastGuid;
     private TLRPC.User lastSearchUser;
     private TLRPC.Chat lastSearchChat;
@@ -3845,7 +3845,49 @@ public class MediaDataController extends BaseController {
     }
 
     public boolean isSearchLoading() {
-        return reqId != 0;
+        return reqId != 0 || cryptogramSearching;
+    }
+
+    private boolean cryptogramSearching;
+
+    private void cryptogramSearch(String query, long dialogId, int guid, long replyMessageId, TLRPC.User user, TLRPC.Chat chat, boolean jumpToMessage, ReactionsLayoutInBubble.VisibleReaction reaction) {
+        final int currentReqId = ++lastReqId;
+        cryptogramSearching = true;
+        loadingMoreSearchMessages = loadingSearchLocal = loadedPredirectedSearchLocal = false;
+        lastSearchQuery = query;
+        lastDialogId = dialogId;
+        lastMergeDialogId = 0;
+        lastGuid = guid;
+        lastSearchUser = user;
+        lastSearchChat = chat;
+        lastReplyMessageId = replyMessageId;
+        lastReaction = reaction;
+        lastReturnedNum = 0;
+        messagesSearchEndReached[0] = messagesSearchEndReached[1] = true;
+        messagesSearchCount[0] = messagesSearchCount[1] = messagesLocalSearchCount = 0;
+        clearFoundMessageObjects();
+        searchServerResultMessagesMap[0].clear();
+        searchServerResultMessagesMap[1].clear();
+        getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsLoading, guid);
+        org.cryptogram.Search.run(currentAccount, dialogId, query, replyMessageId, user != null ? user.id : chat != null ? -chat.id : 0, reaction, new org.cryptogram.Search.Callback() {
+            @Override
+            public boolean wanted() {
+                return currentReqId == lastReqId;
+            }
+
+            @Override
+            public void done(ArrayList<MessageObject> messages) {
+                cryptogramSearching = false;
+                for (MessageObject messageObject : messages) {
+                    searchServerResultMessages.add(messageObject);
+                    searchServerResultMessagesMap[0].put(messageObject.getId(), messageObject);
+                }
+                messagesSearchCount[0] = messages.size();
+                updateSearchResults();
+                final int first = searchResultMessages.isEmpty() ? 0 : searchResultMessages.get(0).getId();
+                getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, first, getMask(), dialogId, 0, getSearchCount(), jumpToMessage);
+            }
+        });
     }
 
     public void searchMessagesInChat(String query, long dialogId, long mergeDialogId, int guid, int direction, long replyMessageId, boolean internal, TLRPC.User user, TLRPC.Chat chat, boolean jumpToMessage, ReactionsLayoutInBubble.VisibleReaction reaction) {
@@ -3860,6 +3902,13 @@ public class MediaDataController extends BaseController {
         if (mergeReqId != 0) {
             getConnectionsManager().cancelRequest(mergeReqId, true);
             mergeReqId = 0;
+        }
+        if (query != null && (reaction == null || !TextUtils.isEmpty(query)) && org.cryptogram.Search.isLocal(currentAccount, dialogId)) {
+            cryptogramSearch(query, dialogId, guid, replyMessageId, user, chat, jumpToMessage, reaction);
+            return;
+        }
+        if (query != null) {
+            cryptogramSearching = false;
         }
         if (query == null) {
             if (searchResultMessages.isEmpty()) {

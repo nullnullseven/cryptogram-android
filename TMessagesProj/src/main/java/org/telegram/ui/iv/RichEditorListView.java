@@ -7176,6 +7176,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             ClipData clip = html != null
                 ? ClipData.newHtmlText("label", plain, html)
                 : ClipData.newPlainText("label", plain);
+            org.cryptogram.Clipboard.onCopy(clip);
             cm.setPrimaryClip(clip);
         } catch (Exception e) {
             FileLog.e(e);

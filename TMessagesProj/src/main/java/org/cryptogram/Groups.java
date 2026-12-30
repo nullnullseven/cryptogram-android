@@ -195,6 +195,10 @@ public final class Groups {
         }
     }
 
+    public static boolean hidesScreen(int account, long dialogId) {
+        return !Extras.lockedShots() && opens(account, dialogId);
+    }
+
     static boolean opens(int account, long dialogId) {
         return !Duress.isActive() && isLocked(account, dialogId);
     }
