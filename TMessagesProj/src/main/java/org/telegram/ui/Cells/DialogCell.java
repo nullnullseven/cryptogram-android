@@ -2333,6 +2333,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
+        if (isDialogCell && draftMessage == null && !draftVoice && TextUtils.isEmpty(printingString) && !isForumCell() && org.cryptogram.Blocked.hides(message)) {
+            messageString = org.cryptogram.Lang.t("blocked.preview");
+            messageNameString = null;
+            currentMessagePaint = Theme.dialogs_messagePaint[paintIndex];
+            thumbsCount = 0;
+            drawForwardIcon = false;
+        }
+
         int timeWidth;
         if (drawTime) {
             final TextPaint tp = getTimeTextPaint();
@@ -6351,7 +6359,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     printingType = null;
                 }
             }
-            int sizeHash = getMeasuredWidth() + (getMeasuredHeight() << 16) + (cryptogramLocked() ? 1 << 15 : 0);
+            int sizeHash = getMeasuredWidth() + (getMeasuredHeight() << 16) + (cryptogramLocked() ? 1 << 15 : 0) + (org.cryptogram.Blocked.hides(message) ? 1 << 14 : 0);
             int topicCount = 0;
             if (isForumCell()) {
                 ArrayList<TLRPC.TL_forumTopic> topics = MessagesController.getInstance(currentAccount).getTopicsController().getTopics(-currentDialogId);

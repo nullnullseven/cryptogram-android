@@ -1118,6 +1118,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (delegate == null || parentActivity == null) {
                 return;
             }
+            if (isInVideoMode() && !recordingAudioVideo && org.cryptogram.Ask.camera(parentActivity, () -> {
+                this.run();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (recordingAudioVideo && isInVideoMode() && recordCircle != null && !recordCircle.isSendButtonVisible()) {
+                        sendButtonVisible = true;
+                        startLockTransition();
+                    }
+                }, 400);
+            })) {
+                recordAudioVideoRunnableStarted = false;
+                return;
+            }
             delegate.onPreAudioVideoRecord();
             calledRecordRunnable = true;
             recordAudioVideoRunnableStarted = false;

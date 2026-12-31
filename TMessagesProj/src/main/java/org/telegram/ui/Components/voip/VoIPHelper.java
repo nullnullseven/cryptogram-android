@@ -158,6 +158,9 @@ public class VoIPHelper {
 			return;
 		}
 		VoIPService voIPService = VoIPService.getSharedInstance();
+		if (voIPService == null && user != null && org.cryptogram.Ask.call(activity, user, videoCall, () -> initiateCall(user, chat, hash, videoCall, canVideoCall, createCall, checkJoiner, activity, fragment, accountInstance))) {
+			return;
+		}
 		if (voIPService != null) {
 			long newId = user != null ? user.id : -chat.id;
 			long callerId = voIPService.getCallerId();

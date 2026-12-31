@@ -323,6 +323,10 @@ public final class Groups {
         }
     }
 
+    static void forgetLater(int account, Set<String> texts) {
+        queue.postRunnable(() -> forget(account, texts));
+    }
+
     private static void forget(int account, Set<String> texts) {
         GroupCrypto crypto = crypto(account);
         if (crypto == null) {
