@@ -782,15 +782,15 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                 case VIEW_TYPE_SWITCH: {
                     TextCheckCell cell = (TextCheckCell) holder.itemView;
                     cell.updateRTL();
-                    if (position == manualTranslationPosition) {
+                    if (position == offlinePosition) {
+                        cell.setTextAndValueAndCheck(org.cryptogram.Lang.t("offline.title"), org.cryptogram.Offline.on() ? org.cryptogram.Lang.t("offline.on") : org.cryptogram.Lang.t("offline.off"), org.cryptogram.Offline.on(), true, true);
+                        cell.setCheckBoxIcon(0);
+                    } else if (position == manualTranslationPosition) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.ShowTranslateButton), getContextValue(), true);
                         cell.setCheckBoxIcon(0);
                     } else if (position == autoTranslationPosition) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.ShowTranslateChatButton), getChatValue(), getContextValue() || getChatValue());
                         cell.setCheckBoxIcon(!getUserConfig().isPremium() ? R.drawable.permission_locked : 0);
-                    } else {
-                        cell.setTextAndCheck(org.cryptogram.Lang.t("offline.title"), org.cryptogram.Offline.on(), true);
-                        cell.setCheckBoxIcon(0);
                     }
                     break;
                 }
@@ -798,8 +798,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     TextInfoPrivacyCell infoCell = (TextInfoPrivacyCell) holder.itemView;
                     infoCell.updateRTL();
                     if (position == infoPosition1) {
-                        infoCell.setText(!getChatValue() && !getContextValue() || org.cryptogram.Duress.isActive() ? LocaleController.getString(R.string.TranslateMessagesInfo1)
-                                : org.cryptogram.Offline.on() ? org.cryptogram.Lang.t("offline.on") : org.cryptogram.Lang.t("offline.off"));
+                        infoCell.setText(LocaleController.getString(R.string.TranslateMessagesInfo1));
                         infoCell.setTopPadding(11);
                         infoCell.setBottomPadding(16);
                     } else {
@@ -833,6 +832,14 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     } else {
                         manualTranslationPosition = -1;
                     }
+                    if ((getChatValue() || getContextValue()) && !org.cryptogram.Duress.isActive()) {
+                        if (i-- == 0) {
+                            offlinePosition = position;
+                            return VIEW_TYPE_SWITCH;
+                        }
+                    } else {
+                        offlinePosition = -1;
+                    }
                     if (getMessagesController().isTranslationsAutoEnabled() && !getMessagesController().premiumFeaturesBlocked()) {
                         if (i-- == 0) {
                             autoTranslationPosition = position;
@@ -841,12 +848,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     } else {
                         autoTranslationPosition = -1;
                     }
-                    offlinePosition = -1;
                     if (getChatValue() || getContextValue()) {
-                        if (!org.cryptogram.Duress.isActive() && i-- == 0) {
-                            offlinePosition = position;
-                            return VIEW_TYPE_SWITCH;
-                        }
                         doNotTranslatePosition = position;
                         if (i-- == 0) return VIEW_TYPE_SETTINGS;
                     }
