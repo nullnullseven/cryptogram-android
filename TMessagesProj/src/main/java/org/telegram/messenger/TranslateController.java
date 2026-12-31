@@ -95,7 +95,7 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable(long dialogId) {
-        if (!isChatTranslateEnabled() || org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
+        if (!isChatTranslateEnabled() || org.cryptogram.Groups.isPrivate(currentAccount, dialogId)) {
             return false;
         }
         final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
@@ -2101,7 +2101,7 @@ public class TranslateController extends BaseController {
     private final HashSet<MessageKey> translatingPhotos = new HashSet<>();
 
     public void detectPhotoLanguage(MessageObject messageObject, Utilities.Callback<String> done) {
-        if (messageObject == null || messageObject.messageOwner == null || !LanguageDetector.hasSupport() || TextUtils.isEmpty(messageObject.messageOwner.message) || org.cryptogram.Groups.isOurs(messageObject.messageOwner)) {
+        if (messageObject == null || messageObject.messageOwner == null || !LanguageDetector.hasSupport() || TextUtils.isEmpty(messageObject.messageOwner.message) || org.cryptogram.Groups.isOurs(messageObject.messageOwner) || org.cryptogram.Groups.isPrivate(currentAccount, messageObject.getDialogId())) {
             return;
         }
         if (!TextUtils.isEmpty(messageObject.messageOwner.originalLanguage)) {
@@ -2138,14 +2138,14 @@ public class TranslateController extends BaseController {
         if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.originalLanguage != null) {
             detectedLanguage = messageObject.messageOwner.originalLanguage;
         }
-        return messageObject != null && messageObject.messageOwner != null && !TextUtils.isEmpty(messageObject.messageOwner.message) && (
+        return messageObject != null && messageObject.messageOwner != null && !TextUtils.isEmpty(messageObject.messageOwner.message) && !org.cryptogram.Groups.isPrivate(currentAccount, messageObject.getDialogId()) && (
             detectedLanguage == null && messageObject.messageOwner.translatedText != null && TextUtils.equals(messageObject.messageOwner.translatedToLanguage, TranslateAlert2.getToLanguage()) ||
             detectedLanguage != null && !isLanguageRestricted(messageObject.messageOwner.originalLanguage)
         ) && !messageObject.translated;
     }
 
     public void translatePhoto(MessageObject messageObject, Runnable done) {
-        if (messageObject == null || messageObject.messageOwner == null) {
+        if (messageObject == null || messageObject.messageOwner == null || org.cryptogram.Groups.isPrivate(currentAccount, messageObject.getDialogId())) {
             return;
         }
 

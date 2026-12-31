@@ -37,7 +37,7 @@ public class LanguageDetector {
     }
 
     private static String detect(String text) {
-        if (!hasSupport()) {
+        if (!hasSupport() || org.cryptogram.Groups.privateChatOpen()) {
             return null;
         }
         try {
