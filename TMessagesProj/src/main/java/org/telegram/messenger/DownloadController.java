@@ -179,9 +179,7 @@ public class DownloadController extends BaseController implements NotificationCe
                 } else {
                     mask[a] &=~ AUTODOWNLOAD_TYPE_VIDEO;
                 }
-                if (settings.file_size_max != 0 && !settings.disabled) {
-                    mask[a] |= AUTODOWNLOAD_TYPE_DOCUMENT;
-                } else {
+                if (settings.file_size_max == 0 || settings.disabled) {
                     mask[a] &=~ AUTODOWNLOAD_TYPE_DOCUMENT;
                 }
             }
@@ -258,9 +256,10 @@ public class DownloadController extends BaseController implements NotificationCe
     public DownloadController(int instance) {
         super(instance);
         SharedPreferences preferences = MessagesController.getMainSettings(currentAccount);
+        org.cryptogram.Extras.stopLoadingFiles(preferences);
         String defaultLow = "1_1_1_1_1048576_512000_512000_524288_0_0_1_1_50_0";
-        String defaultMedium = "13_13_13_13_1048576_10485760_1048576_524288_1_1_1_0_100_1";
-        String defaultHigh = "13_13_13_13_1048576_15728640_3145728_524288_1_1_1_0_100_1";
+        String defaultMedium = "5_5_5_5_1048576_10485760_1048576_524288_1_1_1_0_100_1";
+        String defaultHigh = "5_5_5_5_1048576_15728640_3145728_524288_1_1_1_0_100_1";
         lowPreset = new Preset(preferences.getString("preset0", defaultLow), defaultLow);
         lowPreset.preloadStories = false;
         mediumPreset = new Preset(preferences.getString("preset1", defaultMedium), defaultMedium);
@@ -287,8 +286,8 @@ public class DownloadController extends BaseController implements NotificationCe
             for (int a = 0; a < 4; a++) {
                 String key = "mobileDataDownloadMask" + (a == 0 ? "" : a);
                 if (a == 0 || preferences.contains(key)) {
-                    mobileDataDownloadMask[a] = preferences.getInt(key, AUTODOWNLOAD_TYPE_PHOTO | AUTODOWNLOAD_TYPE_VIDEO | AUTODOWNLOAD_TYPE_DOCUMENT);
-                    wifiDownloadMask[a] = preferences.getInt("wifiDownloadMask" + (a == 0 ? "" : a), AUTODOWNLOAD_TYPE_PHOTO | AUTODOWNLOAD_TYPE_VIDEO | AUTODOWNLOAD_TYPE_DOCUMENT);
+                    mobileDataDownloadMask[a] = preferences.getInt(key, AUTODOWNLOAD_TYPE_PHOTO | AUTODOWNLOAD_TYPE_VIDEO);
+                    wifiDownloadMask[a] = preferences.getInt("wifiDownloadMask" + (a == 0 ? "" : a), AUTODOWNLOAD_TYPE_PHOTO | AUTODOWNLOAD_TYPE_VIDEO);
                     roamingDownloadMask[a] = preferences.getInt("roamingDownloadMask" + (a == 0 ? "" : a), AUTODOWNLOAD_TYPE_PHOTO);
                 } else {
                     mobileDataDownloadMask[a] = mobileDataDownloadMask[0];

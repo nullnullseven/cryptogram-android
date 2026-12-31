@@ -362,6 +362,24 @@ public final class Extras {
         prefs().edit().putBoolean("web_used", value).commit();
     }
 
+    public static void stopLoadingFiles(SharedPreferences settings) {
+        if (settings.getBoolean("cryptogram_files", false)) {
+            return;
+        }
+        final SharedPreferences.Editor editor = settings.edit().putBoolean("cryptogram_files", true);
+        for (String key : new String[]{"preset1", "preset2", "mobilePreset", "wifiPreset"}) {
+            final String preset = settings.getString(key, null);
+            if (preset != null) {
+                editor.putString(key, withoutFiles(preset));
+            }
+        }
+        editor.apply();
+    }
+
+    static String withoutFiles(String preset) {
+        return preset.startsWith("13_13_13_13_") ? "5_5_5_5_" + preset.substring(12) : preset;
+    }
+
     public static boolean translatesOffline() {
         return prefs().getBoolean("translate_offline", false);
     }
