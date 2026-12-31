@@ -267,6 +267,7 @@ public class ApplicationLoader extends Application {
 
         ApplicationLoader app = (ApplicationLoader) ApplicationLoader.applicationContext;
         app.initPushServices();
+        AndroidUtilities.runOnUIThread(org.cryptogram.Blocked::start);
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("app initied");
         }

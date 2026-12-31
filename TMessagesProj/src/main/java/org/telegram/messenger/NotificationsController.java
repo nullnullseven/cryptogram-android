@@ -1094,6 +1094,7 @@ public class NotificationsController extends BaseController implements Notificat
 
         org.cryptogram.Duress.removeHiddenMessages(currentAccount, messageObjects);
         org.cryptogram.Groups.removeService(messageObjects);
+        org.cryptogram.Blocked.remove(messageObjects);
         org.cryptogram.KeepAlive.removeMine(currentAccount, messageObjects);
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {

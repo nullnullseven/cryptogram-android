@@ -1706,6 +1706,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int cryptogram_backup = 9003;
     private final static int cryptogram_mark = 9004;
     private final static int cryptogram_unmark = 9005;
+    private final static int cryptogram_mine = 9006;
     private final static int share_contact = 17;
     private final static int mute = 18;
     private final static int report = 21;
@@ -3970,6 +3971,8 @@ public class ChatActivity extends BaseFragment implements
                     org.cryptogram.Groups.onLockClick(ChatActivity.this);
                 } else if (id == cryptogram_backup) {
                     presentFragment(new org.cryptogram.BackupActivity());
+                } else if (id == cryptogram_mine) {
+                    org.cryptogram.Mine.open(ChatActivity.this, dialog_id, mergeDialogId);
                 } else if (id == cryptogram_mark || id == cryptogram_unmark) {
                     final boolean marked = org.cryptogram.Bookmarks.toggle(ChatActivity.this, currentChat);
                     headerItem.setSubItemShown(cryptogram_mark, !marked);
@@ -4543,6 +4546,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if (chatMode == 0 && org.cryptogram.Groups.isLocked(currentAccount, dialog_id) && !org.cryptogram.Duress.isActive()) {
                 headerItem.lazilyAddSubItem(cryptogram_backup, R.drawable.msg_secret, org.cryptogram.Lang.t("copy.title"));
+            }
+            if (chatMode == 0 && !isThreadChat() && !isReport() && org.cryptogram.Mine.available(currentAccount, dialog_id, currentUser, currentChat)) {
+                headerItem.lazilyAddSubItem(cryptogram_mine, R.drawable.msg_delete, org.cryptogram.Lang.t("mine.menu"));
             }
             if (chatMode == 0 && org.cryptogram.Bookmarks.available(currentChat)) {
                 final boolean marked = org.cryptogram.Bookmarks.contains(currentAccount, dialog_id);
@@ -16946,6 +16952,15 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            if (view instanceof org.cryptogram.Blocked.Gap) {
+                final MessageObject hidden = ((org.cryptogram.Blocked.Gap) view).message;
+                if (hidden != null && hidden.getId() > 0 && hidden.isUnread() && hidden.getDialogId() == dialog_id) {
+                    maxPositiveUnreadId = Math.max(maxPositiveUnreadId, hidden.getId());
+                    maxUnreadDate = Math.max(maxUnreadDate, hidden.messageOwner.date);
+                }
+                continue;
+            }
+
             if (view instanceof BotAskCell) {
                 view.invalidate();
             }
@@ -24247,6 +24262,9 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.screenshotTook) {
             updateInformationForScreenshotDetector();
         } else if (id == NotificationCenter.blockedUsersDidLoad) {
+            if (currentChat != null && chatAdapter != null && org.cryptogram.Extras.hidesBlocked()) {
+                AndroidUtilities.runOnUIThread(() -> chatAdapter.notifyDataSetChanged(false));
+            }
             if (currentUser != null && !UserObject.isReplyUser(currentUser)) {
                 boolean oldValue = userBlocked;
                 userBlocked = getMessagesController().blockePeers.indexOfKey(currentUser.id) >= 0;
@@ -39309,6 +39327,8 @@ public class ChatActivity extends BaseFragment implements
                         return ChatActivity.this.getSideMenuWidth();
                     }
                 };
+            } else if (viewType == org.cryptogram.Blocked.GAP) {
+                view = new org.cryptogram.Blocked.Gap(mContext);
             } else if (viewType == 10) {
                 ChatMessageUnsupportedCell cell = new ChatMessageUnsupportedCell(mContext, themeDelegate);
                 cell.setDelegate(getChatMessageCellDelegate());
@@ -39320,6 +39340,10 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+            if (holder.itemView instanceof org.cryptogram.Blocked.Gap) {
+                ((org.cryptogram.Blocked.Gap) holder.itemView).message = position >= messagesStartRow && position < messagesEndRow ? getMessages().get(position - messagesStartRow) : null;
+                return;
+            }
             if (position == botInfoRow || position == botInfoEmptyRow) {
                 BotHelpCell helpView = (BotHelpCell) holder.itemView;
                 if (UserObject.isReplyUser(currentUser)) {
@@ -39941,7 +39965,8 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     messages = ChatActivity.this.messages;
                 }
-                return messages.get(position - messagesStartRow).contentType;
+                final MessageObject message = messages.get(position - messagesStartRow);
+                return chatMode == MODE_DEFAULT && org.cryptogram.Blocked.hides(message) ? org.cryptogram.Blocked.GAP : message.contentType;
             } else if (position == botInfoRow) {
                 return 3;
             } else if (position == userInfoRow) {

@@ -222,6 +222,36 @@ public final class Extras {
         prefs().edit().putBoolean("confirm_links", value).apply();
     }
 
+    public static final int CAMERA_LAST = 0, CAMERA_FRONT = 1, CAMERA_REAR = 2, CAMERA_ASK = 3;
+
+    public static int roundCamera() {
+        return Duress.isActive() ? CAMERA_LAST : prefs().getInt("round_camera", CAMERA_LAST);
+    }
+
+    public static CharSequence[] cameraNames() {
+        return new CharSequence[]{Lang.t("cam.last"), Lang.t("cam.front"), Lang.t("cam.rear"), Lang.t("cam.ask")};
+    }
+
+    public static void setRoundCamera(int value) {
+        prefs().edit().putInt("round_camera", value).apply();
+    }
+
+    public static boolean askCalls() {
+        return prefs().getBoolean("ask_calls", true) && !Duress.isActive();
+    }
+
+    public static void setAskCalls(boolean value) {
+        prefs().edit().putBoolean("ask_calls", value).apply();
+    }
+
+    public static boolean hidesBlocked() {
+        return prefs().getBoolean("hide_blocked", false) && !Duress.isActive();
+    }
+
+    public static void setHidesBlocked(boolean value) {
+        prefs().edit().putBoolean("hide_blocked", value).apply();
+    }
+
     public static boolean askFirst() {
         return prefs().getBoolean("ask_first", true) && !Duress.isActive();
     }
