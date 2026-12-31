@@ -312,6 +312,28 @@ public final class Vault {
         }
     }
 
+    private static byte[] crypt(int mode, String purpose, byte[] nonce, byte[] data) throws Exception {
+        final byte[] master = master();
+        if (master == null) {
+            throw new IllegalStateException("no key");
+        }
+        final Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(mode, new SecretKeySpec(key(master, purpose), "AES"), new GCMParameterSpec(128, nonce));
+        return cipher.doFinal(data);
+    }
+
+    static byte[] seal(String purpose, byte[] data) throws Exception {
+        final byte[] nonce = new byte[12];
+        new SecureRandom().nextBytes(nonce);
+        final byte[] sealed = crypt(Cipher.ENCRYPT_MODE, purpose, nonce, data), out = Arrays.copyOf(nonce, nonce.length + sealed.length);
+        System.arraycopy(sealed, 0, out, nonce.length, sealed.length);
+        return out;
+    }
+
+    static byte[] unseal(String purpose, byte[] sealed) throws Exception {
+        return crypt(Cipher.DECRYPT_MODE, purpose, Arrays.copyOf(sealed, 12), Arrays.copyOfRange(sealed, 12, sealed.length));
+    }
+
     static String spec(byte[] master) {
         final StringBuilder text = new StringBuilder("x'");
         for (byte b : key(master, "database")) {

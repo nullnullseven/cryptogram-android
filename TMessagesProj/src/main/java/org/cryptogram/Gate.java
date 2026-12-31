@@ -104,6 +104,7 @@ public final class Gate {
             return;
         }
         closed = false;
+        Hidden.load();
         start.run();
         start = null;
         try {

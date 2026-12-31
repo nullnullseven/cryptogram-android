@@ -36,7 +36,10 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.LaunchActivity;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -72,7 +75,9 @@ public final class Hidden {
         }
     }
 
-    private static final String SHELVES = "hidden_chats", SALT = "hidden_salt", TRIES = "hidden_tries", LAST = "hidden_last";
+    private static final String SHELVES = "hidden_chats", SALT = "hidden_salt", TRIES = "hidden_tries", LAST = "hidden_last", PAGE = "page";
+    private static final char PLAIN = '0', SEALED = '1';
+    private static final int SIZE = 65536;
     private static final String CHANNEL = "cryptogram_messages";
     private static final int ID = 7402, FREE = 5, MIN = 6, MIN_SPARE = 12, MAX = 200;
     static final int CREATE = 0, CHANGE = 1, SPARE = 2;
@@ -85,17 +90,23 @@ public final class Hidden {
     private static volatile Set<Long> quiet = Collections.emptySet(), opened = Collections.emptySet();
     private static volatile List<Shelf> open = Collections.emptyList();
     private static volatile boolean rescued;
-    private static boolean working;
+    private static boolean working, loaded;
+    private static byte[] salt;
+    private static int tries;
+    private static long last;
 
     static {
-        shelves = read(prefs().getString(SHELVES, null));
-        count();
+        load();
     }
 
     private Hidden() {}
 
+    private static SharedPreferences prefs(String name) {
+        return ApplicationLoader.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE);
+    }
+
     private static SharedPreferences prefs() {
-        return ApplicationLoader.applicationContext.getSharedPreferences("cryptogram", Context.MODE_PRIVATE);
+        return prefs("cryptogram_page");
     }
 
     static List<Shelf> read(String text) {
@@ -123,7 +134,7 @@ public final class Hidden {
                 list.add(shelf);
             }
         } catch (Exception e) {
-            FileLog.e(e);
+            FileLog.e("hidden chats: " + e.getClass().getSimpleName());
         }
         return list;
     }
@@ -177,10 +188,88 @@ public final class Hidden {
         opened = ids;
     }
 
-    private static void save() {
+    static void load() {
+        synchronized (lock) {
+            if (loaded || Box.isClosed()) {
+                return;
+            }
+            final SharedPreferences old = prefs("cryptogram");
+            final boolean seals = Vault.sealsSession(), moves = old.contains(SHELVES) || old.contains(SALT) || old.contains(TRIES) || old.contains(LAST);
+            final String saved = prefs().getString(PAGE, null);
+            final boolean read = saved != null && restore(saved);
+            if (!read && moves) {
+                shelves = read(old.getString(SHELVES, null));
+                salt = old.contains(SALT) ? Base64.decode(old.getString(SALT, null), Base64.NO_WRAP) : null;
+                tries = old.getInt(TRIES, 0);
+                last = old.getLong(LAST, 0);
+            }
+            if (salt == null) {
+                salt = fresh();
+            }
+            loaded = true;
+            boolean kept = read;
+            if (saved == null || moves && !read || read && saved.charAt(0) != (seals ? SEALED : PLAIN)) {
+                kept = store();
+            }
+            if (moves && kept) {
+                old.edit().remove(SHELVES).remove(SALT).remove(TRIES).remove(LAST).commit();
+            }
+            count();
+        }
+    }
+
+    private static byte[] fresh() {
+        final byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        return salt;
+    }
+
+    private static boolean restore(String saved) {
+        try {
+            final byte[] value = Base64.decode(saved.substring(1), Base64.NO_WRAP);
+            final ByteBuffer page = ByteBuffer.wrap(saved.charAt(0) == SEALED ? Vault.unseal(PAGE, value) : value);
+            final byte[] text = new byte[page.getInt()];
+            page.get(text);
+            final JSONObject object = new JSONObject(new String(text, StandardCharsets.UTF_8));
+            final byte[] was = Base64.decode(object.getString("salt"), Base64.NO_WRAP);
+            tries = object.getInt("tries");
+            last = object.getLong("last");
+            shelves = read(object.getString("chats"));
+            salt = was;
+            return true;
+        } catch (Exception e) {
+            FileLog.e("hidden chats: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private static boolean store() {
+        if (!loaded) {
+            return false;
+        }
+        try {
+            final byte[] text = new JSONObject().put("salt", Base64.encodeToString(salt, Base64.NO_WRAP)).put("tries", tries).put("last", last)
+                    .put("chats", write(shelves)).toString().getBytes(StandardCharsets.UTF_8);
+            final byte[] page = ByteBuffer.allocate((text.length + 4 + SIZE - 1) / SIZE * SIZE).putInt(text.length).put(text).array();
+            final boolean seals = Vault.sealsSession();
+            return prefs().edit().putString(PAGE, (seals ? SEALED : PLAIN) + Base64.encodeToString(seals ? Vault.seal(PAGE, page) : page, Base64.NO_WRAP)).commit();
+        } catch (Exception e) {
+            FileLog.e("hidden chats: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    private static void renew() {
+        synchronized (lock) {
+            store();
+        }
+    }
+
+    private static boolean save() {
         shelves.removeIf(shelf -> shelf.isEmpty() && !open.contains(shelf));
-        prefs().edit().putString(SHELVES, write(shelves)).commit();
+        final boolean stored = store();
         count();
+        return stored;
     }
 
     static void clear() {
@@ -188,6 +277,12 @@ public final class Hidden {
             open = Collections.emptyList();
             rescued = false;
             shelves = new ArrayList<>();
+            salt = fresh();
+            tries = 0;
+            last = 0;
+            if (!loaded || !store()) {
+                prefs().edit().clear().commit();
+            }
             count();
         }
     }
@@ -286,26 +381,30 @@ public final class Hidden {
     }
 
     private static long left() {
-        return left(prefs().getInt(TRIES, 0), passed(prefs().getLong(LAST, 0), SystemClock.elapsedRealtime()));
+        synchronized (lock) {
+            return left(tries, passed(last, SystemClock.elapsedRealtime()));
+        }
     }
 
     private static Runnable spend() {
-        final SharedPreferences prefs = prefs();
-        final long last = prefs.getLong(LAST, 0), now = SystemClock.elapsedRealtime();
-        final int tries = passed(last, now) > FORGET ? 0 : prefs.getInt(TRIES, 0);
-        prefs.edit().putInt(TRIES, tries + 1).putLong(LAST, now).commit();
-        return () -> prefs.edit().putInt(TRIES, tries).putLong(LAST, last).commit();
+        synchronized (lock) {
+            final long before = last, now = SystemClock.elapsedRealtime();
+            final int count = passed(before, now) > FORGET ? 0 : tries;
+            tries = count + 1;
+            last = now;
+            store();
+            return () -> {
+                synchronized (lock) {
+                    tries = count;
+                    last = before;
+                    store();
+                }
+            };
+        }
     }
 
     private static byte[] salt() {
         synchronized (lock) {
-            final String saved = prefs().getString(SALT, null);
-            if (saved != null) {
-                return Base64.decode(saved, Base64.NO_WRAP);
-            }
-            final byte[] salt = new byte[16];
-            Utilities.random.nextBytes(salt);
-            prefs().edit().putString(SALT, Base64.encodeToString(salt, Base64.NO_WRAP)).commit();
             return salt;
         }
     }
@@ -521,8 +620,7 @@ public final class Hidden {
                 return false;
             }
             shelf.spare = spare;
-            save();
-            return true;
+            return save();
         }
     }
 
@@ -603,8 +701,7 @@ public final class Hidden {
                 return false;
             }
             shelf.key = key;
-            save();
-            return true;
+            return save();
         }
     }
 
@@ -638,6 +735,7 @@ public final class Hidden {
                 }
             }
         }
+        new Thread(Hidden::renew).start();
         if (was) {
             final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
             if (playing != null && hides(playing.currentAccount, playing.getDialogId())) {
