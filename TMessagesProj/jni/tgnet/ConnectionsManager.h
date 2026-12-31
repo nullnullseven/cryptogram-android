@@ -80,6 +80,7 @@ public:
     void setRegId(std::string regId);
     void setSystemLangCode(std::string langCode);
     void setConfigKey(const uint8_t *key, int32_t length, bool encryptOnWrite);
+    void getPushState(int64_t *state);
     void updateDcSettings(uint32_t datacenterId, bool workaround, bool ifLoadingTryAgain);
     void setPushConnectionEnabled(bool value);
     void applyDnsConfig(NativeByteBuffer *buffer, std::string phone, int32_t date);
@@ -210,6 +211,18 @@ private:
     int32_t nextPingTimeOffset = 60000 * 3;
     int64_t sendingPushPingTime = 0;
     bool sendingPushPing = false;
+    int32_t pushPingPeriod = 60000 * 3;
+    int32_t pushShortLives = 0;
+    bool pushMissedSomething = false;
+    int64_t lastPushCatchUpTime = 0;
+    std::atomic<int64_t> pushConnectedTime{0};
+    std::atomic<int64_t> pushAnsweredTime{0};
+    std::atomic<int64_t> pushRegisteredTime{0};
+    std::atomic<int64_t> pushSignalTime{0};
+    std::atomic<int64_t> pushBreaks{0};
+    void onPushConnectionLost(int32_t reason);
+    void onPushConnectionAnswered();
+    int32_t pushPingInterval();
     bool sendingPing = false;
     bool updatingDcSettings = false;
     bool updatingDcSettingsAgain = false;

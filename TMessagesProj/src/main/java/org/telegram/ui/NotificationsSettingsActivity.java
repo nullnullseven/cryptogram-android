@@ -105,6 +105,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
 
     private int notificationsServiceRow;
     private int keepAliveInfoRow = -1;
+    private int keepAliveCheckRow = -1;
     private int notificationsServiceConnectionRow;
 
     private int notificationsSectionRow;
@@ -172,6 +173,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         final boolean serviceOnTop = !org.cryptogram.Duress.isActive();
         if (serviceOnTop) {
             notificationsServiceRow = rowCount++;
+            keepAliveCheckRow = rowCount++;
             keepAliveInfoRow = rowCount++;
         }
 
@@ -762,6 +764,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         }
                     }
                 }
+            } else if (position == keepAliveCheckRow) {
+                presentFragment(new org.cryptogram.Notices());
             } else if (position == notificationsServiceRow) {
                 enabled = org.cryptogram.KeepAlive.serviceOn();
                 org.cryptogram.KeepAlive.setService(!enabled);
@@ -1028,7 +1032,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     } else if (position == androidAutoAlertRow) {
                         checkCell.setTextAndCheck("Android Auto", preferences.getBoolean("EnableAutoNotifications", false), true);
                     } else if (position == notificationsServiceRow && keepAliveInfoRow >= 0) {
-                        checkCell.setTextAndCheck(org.cryptogram.Lang.t("keep.title"), org.cryptogram.KeepAlive.serviceOn(), false);
+                        checkCell.setTextAndCheck(org.cryptogram.Lang.t("keep.title"), org.cryptogram.KeepAlive.serviceOn(), true);
                     } else if (position == notificationsServiceRow) {
                         checkCell.setTextAndValueAndCheck(getString("NotificationsService", R.string.NotificationsService), getString("NotificationsServiceInfo", R.string.NotificationsServiceInfo), org.cryptogram.KeepAlive.serviceOn(), true, true);
                     } else if (position == notificationsServiceConnectionRow) {
@@ -1180,6 +1184,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                             textCell.setTextAndValue(getString("Vibrate", R.string.Vibrate), getString("OnlyIfSilent", R.string.OnlyIfSilent), updateVibrate, true);
                         }
                         updateVibrate = false;
+                    } else if (position == keepAliveCheckRow) {
+                        textCell.setText(org.cryptogram.Lang.t("keep.check"), false);
                     } else if (position == repeatRow) {
                         int minutes = preferences.getInt("repeat_messages", 60);
                         String value;

@@ -239,7 +239,10 @@ void ConnectionsManager::select() {
             lastPushPingTime = now;
             uint8_t offset;
             RAND_bytes(&offset, 1);
-            nextPingTimeOffset = 60000 * 3 + (offset % 40) - 20;
+            nextPingTimeOffset = pushPingInterval() + (offset % 40) - 20;
+            if (pushConnectedTime != 0 && pushPingInterval() == 60000 * 3) {
+                pushShortLives = 0;
+            }
             if (datacenter != nullptr) {
                 sendPing(datacenter, true);
             }
@@ -818,6 +821,7 @@ void ConnectionsManager::onConnectionClosed(Connection *connection, int reason) 
         if (LOGS_ENABLED) DEBUG_D("connection(%p) push connection closed", connection);
         sendingPushPing = false;
         lastPushPingTime = getCurrentTimeMonotonicMillis() - nextPingTimeOffset + 4000;
+        onPushConnectionLost(reason);
     } else if (connection->getConnectionType() == ConnectionTypeProxy) {
         scheduleTask([&, connection] {
             for (auto iter = proxyActiveChecks.begin(); iter != proxyActiveChecks.end(); iter++) {
@@ -862,6 +866,7 @@ void ConnectionsManager::onConnectionConnected(Connection *connection) {
         if (connectionType == ConnectionTypePush) {
             sendingPushPing = false;
             lastPushPingTime = getCurrentTimeMonotonicMillis();
+            nextPingTimeOffset = pushPingInterval();
             sendPing(datacenter, true);
         } else {
             if (connectionType == ConnectionTypeGeneric && datacenter->getDatacenterId() == currentDatacenterId) {
@@ -1533,9 +1538,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
         }
     } else if (typeInfo == typeid(TL_pong)) {
         if (connection->getConnectionType() == ConnectionTypePush) {
-            if (!registeredForInternalPush) {
-                registerForInternalPushUpdates();
-            }
+            onPushConnectionAnswered();
             int32_t diff = getCurrentTimeMonotonicMillis() - sendingPushPingTime;
             currentPingTimeLive = (diff + currentPingTimeLive) / 2;
             if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) received push ping", connection, instanceNum, datacenter->getDatacenterId(), connection->getConnectionType());
@@ -1825,6 +1828,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
         data->reuse();
     } else if (typeInfo == typeid(TL_updatesTooLong)) {
         if (connection->connectionType == ConnectionTypePush) {
+            pushSignalTime = getCurrentTimeMonotonicMillis();
             if (networkPaused) {
                 lastPauseTime = getCurrentTimeMonotonicMillis();
                 if (LOGS_ENABLED) DEBUG_D("received internal push: wakeup network in background");
@@ -2533,6 +2537,65 @@ void ConnectionsManager::clearRequestsForDatacenter(Datacenter *datacenter, Hand
     }
 }
 
+void ConnectionsManager::onPushConnectionLost(int32_t reason) {
+    if (pushConnectedTime == 0) {
+        return;
+    }
+    int64_t now = getCurrentTimeMonotonicMillis();
+    int64_t quiet = now - std::max(pushConnectedTime.load(), pushAnsweredTime.load());
+    pushConnectedTime = 0;
+    pushMissedSomething = true;
+    if (reason != 1) {
+        return;
+    }
+    pushBreaks++;
+    if (quiet >= 40000 && quiet < 60000 * 3) {
+        lastPushPingTime = now - nextPingTimeOffset + 300;
+        if (++pushShortLives >= 2) {
+            pushPingPeriod = std::max(45000, std::min(pushPingPeriod, (int32_t) (quiet * 2 / 3)));
+        }
+        if (LOGS_ENABLED) DEBUG_D("push connection closed after %d ms of silence, ping period %d", (int32_t) quiet, pushPingPeriod);
+    }
+}
+
+int32_t ConnectionsManager::pushPingInterval() {
+    return pushSignalTime == 0 ? std::min(pushPingPeriod, 60000) : pushPingPeriod;
+}
+
+void ConnectionsManager::onPushConnectionAnswered() {
+    int64_t now = getCurrentTimeMonotonicMillis();
+    if (pushConnectedTime == 0) {
+        pushConnectedTime = now;
+    }
+    pushAnsweredTime = now;
+    bool stale = pushRegisteredTime == 0 || (pushMissedSomething && now - pushRegisteredTime >= 60000 * 30);
+    bool catchUp = (pushMissedSomething || pushSignalTime == 0) && lastPauseTime != 0 && (lastPushCatchUpTime == 0 || now - lastPushCatchUpTime >= 40000);
+    if (lastPauseTime == 0) {
+        pushMissedSomething = false;
+    }
+    if (catchUp) {
+        pushMissedSomething = false;
+        lastPushCatchUpTime = now;
+        lastPauseTime = now;
+        networkPaused = false;
+        if (delegate != nullptr) {
+            delegate->onSessionCreated(instanceNum);
+        }
+    }
+    if (!registeredForInternalPush || stale) {
+        registerForInternalPushUpdates();
+    }
+}
+
+void ConnectionsManager::getPushState(int64_t *state) {
+    state[0] = pushConnectedTime;
+    state[1] = pushAnsweredTime;
+    state[2] = pushRegisteredTime;
+    state[3] = pushSignalTime;
+    state[4] = pushBreaks;
+    state[5] = engineMode ? 1 : 0;
+}
+
 void ConnectionsManager::registerForInternalPushUpdates() {
     // No push connection in engine mode yet: the session would never be kept alive.
     if (registeringForPush || !currentUserId || engineMode) {
@@ -2547,6 +2610,7 @@ void ConnectionsManager::registerForInternalPushUpdates() {
     sendRequest(request, [&](TLObject *response, TL_error *error, int32_t networkType, int64_t responseTime, int64_t msgId, int32_t dcId) {
         if (error == nullptr) {
             registeredForInternalPush = true;
+            pushRegisteredTime = getCurrentTimeMonotonicMillis();
             if (LOGS_ENABLED) DEBUG_D("registered for internal push");
         } else {
             registeredForInternalPush = false;
