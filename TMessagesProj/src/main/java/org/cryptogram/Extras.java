@@ -327,6 +327,14 @@ public final class Extras {
                 && org.telegram.messenger.MessagesController.getInstance(account).richEditorAvailable() && !Duress.isActive();
     }
 
+    public static boolean sheetFirst() {
+        return prefs().getBoolean("sheet_first", false) && !Duress.isActive();
+    }
+
+    public static void setSheetFirst(boolean value) {
+        prefs().edit().putBoolean("sheet_first", value).apply();
+    }
+
     public static boolean cleanLinks() {
         return prefs().getBoolean("clean_links", true) && !Duress.isActive();
     }
