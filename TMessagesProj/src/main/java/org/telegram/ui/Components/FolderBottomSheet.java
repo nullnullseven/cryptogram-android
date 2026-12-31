@@ -224,7 +224,7 @@ public class FolderBottomSheet extends BottomSheetWithRecyclerListView {
 
             for (int i = 0; i < filter.alwaysShow.size(); ++i) {
                 long did = filter.alwaysShow.get(i);
-                if (selectedPeers.contains(did)) {
+                if (selectedPeers.contains(did) || org.cryptogram.Duress.hides(currentAccount, did)) {
                     continue;
                 }
                 TLRPC.Peer peer = fragment.getMessagesController().getPeer(did);

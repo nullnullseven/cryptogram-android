@@ -705,7 +705,7 @@ public class Phones extends UniversalFragment {
         });
     }
 
-    private static void loaded(int account, long dialogId, Runnable then) {
+    static void loaded(int account, long dialogId, Runnable then) {
         MessagesController controller = MessagesController.getInstance(account);
         MessagesStorage storage = MessagesStorage.getInstance(account);
         storage.getStorageQueue().postRunnable(() -> {

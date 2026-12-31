@@ -889,6 +889,11 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             return;
         }
         long id = item.dialogId;
+        if (item.subtext != null) {
+            final MessagesController controller = MessagesController.getInstance(currentAccount);
+            setData(id > 0 ? controller.getUser(id) : controller.getChat(-id), null, item.subtext, 0, divider);
+            return;
+        }
         if (id > 0) {
             final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(id);
             final String username = UserObject.getPublicUsername(user);

@@ -1092,6 +1092,7 @@ public class NotificationsController extends BaseController implements Notificat
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
 
+        org.cryptogram.Hidden.onNew(currentAccount, messageObjects);
         org.cryptogram.Duress.removeHiddenMessages(currentAccount, messageObjects);
         org.cryptogram.Groups.removeService(messageObjects);
         org.cryptogram.Blocked.remove(messageObjects);

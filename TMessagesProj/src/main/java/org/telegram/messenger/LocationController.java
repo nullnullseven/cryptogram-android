@@ -977,7 +977,7 @@ public class LocationController extends BaseController implements NotificationCe
 
     public static ArrayList<SharingLocationInfo> getShownLocations(int account) {
         final ArrayList<SharingLocationInfo> all = LocationController.getInstance(account).sharingLocationsUI;
-        if (!org.cryptogram.Duress.isActive()) {
+        if (!org.cryptogram.Duress.hidesSome(account)) {
             return all;
         }
         final ArrayList<SharingLocationInfo> shown = new ArrayList<>();

@@ -735,7 +735,7 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
 
     private void addSearchResults(ArrayList<TLRPC.Peer> peers, HashSet<Long> added) {
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
-        for (final TLRPC.Peer peer : peers) {
+        for (final TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, peers)) {
             final long dialogId = DialogObject.getPeerDialogId(peer);
             if (dialogId == 0 || !added.add(dialogId)) {
                 continue;

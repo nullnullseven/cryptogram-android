@@ -145,6 +145,8 @@ public class BirthdayController {
             return null;
         if (hiddenDays.contains(state.todayKey))
             return null;
+        for (ArrayList<TLRPC.User> users : java.util.Arrays.asList(state.yesterday, state.today, state.tomorrow))
+            org.cryptogram.Duress.removeHidden(currentAccount, users, user -> user.id);
         return state;
     }
 

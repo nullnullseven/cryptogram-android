@@ -251,9 +251,11 @@ frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT
             for (int i = 0; i < invite.peers.size(); ++i) {
                 TLRPC.Peer peer = invite.peers.get(i);
                 long did = DialogObject.getPeerDialogId(peer);
-                peers.add(did);
                 selectedPeers.add(did);
                 allowedPeers.add(did);
+                if (!org.cryptogram.Duress.hides(currentAccount, did)) {
+                    peers.add(did);
+                }
             }
         }
         for (int i = 0; i < filter.dialogs.size(); ++i) {

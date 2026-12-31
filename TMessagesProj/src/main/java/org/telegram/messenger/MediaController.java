@@ -2851,7 +2851,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     int addedCount = 0;
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = new MessageObject(currentAccount, res.messages.get(i), false, true);
-                        if (messageObject.isVoiceOnce()) continue;
+                        if (messageObject.isVoiceOnce() || org.cryptogram.Duress.hides(currentAccount, messageObject.getDialogId())) continue;
                         if (playlistMap.containsKey(messageObject.getId())) {
                             continue;
                         }

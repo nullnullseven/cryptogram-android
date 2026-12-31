@@ -1421,6 +1421,7 @@ public class FeedActivity extends UniversalFragment {
             }
             hidden = Extras.feedHidden(currentAccount);
             marks.addAll(Bookmarks.all(currentAccount).keySet());
+            marks.removeIf(id -> Hidden.hides(currentAccount, id));
             addKnown();
             if (feed != Feeds.GENERAL) {
                 final HashSet<String> chosen = Feeds.chosen(currentAccount, feed);

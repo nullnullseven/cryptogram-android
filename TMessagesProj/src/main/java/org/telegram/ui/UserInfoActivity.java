@@ -816,6 +816,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 if (res instanceof TLRPC.messages_Chats) {
                     chats.clear();
                     chats.addAll(((TLRPC.messages_Chats) res).chats);
+                    org.cryptogram.Duress.removeHidden(currentAccount, chats, chat -> -chat.id);
                 }
                 MessagesController.getInstance(currentAccount).putChats(chats, false);
                 loading = false;

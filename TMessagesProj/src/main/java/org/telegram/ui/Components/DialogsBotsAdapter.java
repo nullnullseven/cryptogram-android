@@ -133,7 +133,7 @@ public class DialogsBotsAdapter extends UniversalAdapter {
                 }
             }
         } else {
-            ArrayList<TLRPC.TL_topPeer> top_peers = MediaDataController.getInstance(currentAccount).webapps;
+            ArrayList<TLRPC.TL_topPeer> top_peers = org.cryptogram.Duress.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).webapps);
             ArrayList<TLRPC.User> top_peers_bots = new ArrayList<>();
             if (top_peers != null) {
                 for (int i = 0; i < top_peers.size(); ++i) {
@@ -264,7 +264,7 @@ public class DialogsBotsAdapter extends UniversalAdapter {
                     MessagesController.getInstance(currentAccount).putUsers(response.users, false);
                     MessagesController.getInstance(currentAccount).putChats(response.chats, false);
 
-                    for (TLRPC.Message message : response.messages) {
+                    for (TLRPC.Message message : org.cryptogram.Duress.visibleFound(currentAccount, response.messages)) {
                         MessageObject messageObject = new MessageObject(currentAccount, message, false, true);
                         messageObject.setQuery(query);
                         searchMessages.add(messageObject);
@@ -300,7 +300,7 @@ public class DialogsBotsAdapter extends UniversalAdapter {
 
                 searchMine.clear();
                 if (response != null) {
-                    for (TLRPC.Peer peer : response.my_results) {
+                    for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, response.my_results)) {
                         if (!(peer instanceof TLRPC.TL_peerUser)) continue;
                         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peer.user_id);
                         if (user == null || !user.bot) continue;
@@ -338,7 +338,7 @@ public class DialogsBotsAdapter extends UniversalAdapter {
 
                 searchGlobal.clear();
                 if (response != null) {
-                    for (TLRPC.Peer peer : response.results) {
+                    for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, response.results)) {
                         if (!(peer instanceof TLRPC.TL_peerUser)) continue;
                         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peer.user_id);
                         if (user == null || !user.bot) continue;

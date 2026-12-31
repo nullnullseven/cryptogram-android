@@ -233,7 +233,7 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
                     MessagesController.getInstance(currentAccount).putUsers(response.users, false);
                     MessagesController.getInstance(currentAccount).putChats(response.chats, false);
 
-                    for (TLRPC.Message message : response.messages) {
+                    for (TLRPC.Message message : org.cryptogram.Duress.visibleFound(currentAccount, response.messages)) {
                         MessageObject messageObject = new MessageObject(currentAccount, message, false, true);
                         messageObject.setQuery(query);
                         messages.add(messageObject);
@@ -269,7 +269,7 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
 
                 searchMyChannels.clear();
                 if (response != null) {
-                    for (TLRPC.Peer peer : response.my_results) {
+                    for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, response.my_results)) {
                         if (!(peer instanceof TLRPC.TL_peerChannel)) continue;
                         TLRPC.Chat channel = MessagesController.getInstance(currentAccount).getChat(peer.channel_id);
                         if (channel == null) continue;
@@ -310,7 +310,7 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
 
                 searchChannels.clear();
                 if (response != null) {
-                    for (TLRPC.Peer peer : response.results) {
+                    for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, response.results)) {
                         if (!(peer instanceof TLRPC.TL_peerChannel)) continue;
                         TLRPC.Chat channel = MessagesController.getInstance(currentAccount).getChat(peer.channel_id);
                         if (channel == null) continue;

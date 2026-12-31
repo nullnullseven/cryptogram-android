@@ -463,6 +463,8 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
     }
 
     private void updateRows(ArrayList<MessageObject> currentLoadingFilesTmp, ArrayList<MessageObject> recentLoadingFilesTmp) {
+        org.cryptogram.Duress.removeHiddenMessages(currentAccount, currentLoadingFilesTmp);
+        org.cryptogram.Duress.removeHiddenMessages(currentAccount, recentLoadingFilesTmp);
         currentLoadingFiles.clear();
         for (MessageObject object : currentLoadingFilesTmp) {
             if (!object.isRoundVideo() && !object.isVoice()) {

@@ -523,7 +523,7 @@ public class PrivacyUsersActivity extends BaseFragment implements NotificationCe
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == usersHeaderRow) {
                         if (currentType == TYPE_BLOCKED) {
-                            headerCell.setText(LocaleController.formatPluralString("BlockedUsersCount", getMessagesController().totalBlockedCount));
+                            headerCell.setText(LocaleController.formatPluralString("BlockedUsersCount", org.cryptogram.Duress.visibleBlockedCount(currentAccount)));
                         } else {
                             headerCell.setText(LocaleController.getString(R.string.PrivacyExceptions));
                         }

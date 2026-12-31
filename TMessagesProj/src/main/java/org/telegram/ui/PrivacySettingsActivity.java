@@ -134,6 +134,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int memoRow;
     private int safetyRow;
     private int vaultRow;
+    private int hiddenRow;
     private int askFirstRow;
     private int openLinksRow;
     private int askCallsRow;
@@ -626,6 +627,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 presentFragment(new org.cryptogram.Safety());
             } else if (position == vaultRow) {
                 presentFragment(new org.cryptogram.VaultActivity());
+            } else if (position == hiddenRow) {
+                presentFragment(new org.cryptogram.HiddenGuide());
             } else if (position == passcodeRow) {
                 presentFragment(PasscodeActivity.determineOpenFragment());
             } else if (position == secretWebpageRow) {
@@ -900,6 +903,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         memoRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         safetyRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         vaultRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        hiddenRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousGiftsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         notificationTextRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1052,7 +1056,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 TLRPC.TL_privacyValueAllowChatParticipants participants = (TLRPC.TL_privacyValueAllowChatParticipants) rule;
                 for (int b = 0, N = participants.chats.size(); b < N; b++) {
                     TLRPC.Chat chat = accountInstance.getMessagesController().getChat(participants.chats.get(b));
-                    if (chat == null) {
+                    if (chat == null || org.cryptogram.Duress.hides(accountInstance.getCurrentAccount(), -chat.id)) {
                         continue;
                     }
                     plus += chat.participants_count;
@@ -1061,17 +1065,17 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 TLRPC.TL_privacyValueDisallowChatParticipants participants = (TLRPC.TL_privacyValueDisallowChatParticipants) rule;
                 for (int b = 0, N = participants.chats.size(); b < N; b++) {
                     TLRPC.Chat chat = accountInstance.getMessagesController().getChat(participants.chats.get(b));
-                    if (chat == null) {
+                    if (chat == null || org.cryptogram.Duress.hides(accountInstance.getCurrentAccount(), -chat.id)) {
                         continue;
                     }
                     minus += chat.participants_count;
                 }
             } else if (rule instanceof TLRPC.TL_privacyValueAllowUsers) {
                 TLRPC.TL_privacyValueAllowUsers privacyValueAllowUsers = (TLRPC.TL_privacyValueAllowUsers) rule;
-                plus += privacyValueAllowUsers.users.size();
+                plus += org.cryptogram.Duress.visibleIds(accountInstance.getCurrentAccount(), privacyValueAllowUsers.users).size();
             } else if (rule instanceof TLRPC.TL_privacyValueDisallowUsers) {
                 TLRPC.TL_privacyValueDisallowUsers privacyValueDisallowUsers = (TLRPC.TL_privacyValueDisallowUsers) rule;
-                minus += privacyValueDisallowUsers.users.size();
+                minus += org.cryptogram.Duress.visibleIds(accountInstance.getCurrentAccount(), privacyValueDisallowUsers.users).size();
             } else if (rule instanceof TLRPC.TL_privacyValueAllowPremium) {
                 premium = true;
             } else if (rule instanceof TLRPC.TL_privacyValueAllowBots) {
@@ -1190,7 +1194,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == quietTypingRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == hiddenRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == quietTypingRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1259,6 +1263,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell.setText(org.cryptogram.Lang.t("safety.title"), true);
                     } else if (position == vaultRow) {
                         textCell.setText(org.cryptogram.Lang.t("vault.title"), true);
+                    } else if (position == hiddenRow) {
+                        textCell.setText(org.cryptogram.Lang.t("hide.title"), true);
                     } else if (position == openLinksRow) {
                         textCell.setTextAndValue(org.cryptogram.Lang.t("open.title"), org.cryptogram.Extras.linksInside() ? org.cryptogram.Lang.t("open.shortInside") : org.cryptogram.Lang.t("open.shortPhone"), true);
                     } else if (position == roundCameraRow) {
@@ -1589,7 +1595,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         }
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passcode), value, true, icon, true);
                     } else if (position == blockedRow) {
-                        int totalCount = getMessagesController().totalBlockedCount;
+                        int totalCount = org.cryptogram.Duress.visibleBlockedCount(currentAccount);
                         if (totalCount == 0) {
                             value = getString("BlockedEmpty", R.string.BlockedEmpty);
                         } else if (totalCount > 0) {

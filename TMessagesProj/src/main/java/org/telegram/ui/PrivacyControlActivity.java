@@ -1898,6 +1898,9 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
             int count = 0;
             for (int a = 0; a < arrayList.size(); a++) {
                 long id = arrayList.get(a);
+                if (org.cryptogram.Duress.hides(currentAccount, id)) {
+                    continue;
+                }
                 if (id > 0) {
                     count++;
                 } else {

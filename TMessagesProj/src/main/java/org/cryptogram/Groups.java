@@ -196,7 +196,7 @@ public final class Groups {
     }
 
     public static boolean hidesScreen(int account, long dialogId) {
-        return !Extras.lockedShots() && opens(account, dialogId);
+        return Hidden.hides(account, dialogId) || !Extras.lockedShots() && opens(account, dialogId);
     }
 
     public static boolean marks(int account, long dialogId) {
@@ -854,7 +854,7 @@ public final class Groups {
             }
             Media.prepare(account, p, (ready, error) -> {
                 if (error != null) {
-                    notSent(error, TextUtils.isEmpty(p.caption) ? "" : p.caption);
+                    notSent(account, p.peer, error, TextUtils.isEmpty(p.caption) ? "" : p.caption);
                 } else {
                     encryptAndSend(account, new Outgoing(p, ready));
                 }
@@ -1021,8 +1021,8 @@ public final class Groups {
         SendMessagesHelper.SendMessageParams p = item.p;
         shareKeys(account, dialogId, error -> {
             if (error != null) {
-                if (!error.equals(t("key.notJoined")) || !askConnect(BackupHints.screen(true), account, dialogId, true, () -> sendNext(account, dialogId), problem -> dropOutbox(key, problem == null ? error : problem))) {
-                    dropOutbox(key, error);
+                if (!error.equals(t("key.notJoined")) || !askConnect(BackupHints.screen(true), account, dialogId, true, () -> sendNext(account, dialogId), problem -> dropOutbox(account, dialogId, problem == null ? error : problem))) {
+                    dropOutbox(account, dialogId, error);
                 }
                 return;
             }
@@ -1059,7 +1059,7 @@ public final class Groups {
                     }
                     list.remove(0);
                     if (parts.isEmpty()) {
-                        notSent(t("send.notEncrypted"), item.text());
+                        notSent(account, dialogId, t("send.notEncrypted"), item.text());
                     }
                     for (int i = 0; i < parts.size(); i++) {
                         if (i == 0 && item.file != null) {
@@ -1088,8 +1088,8 @@ public final class Groups {
         });
     }
 
-    private static void dropOutbox(String key, String error) {
-        ArrayList<Outgoing> list = outbox.remove(key);
+    private static void dropOutbox(int account, long dialogId, String error) {
+        ArrayList<Outgoing> list = outbox.remove(account + "/" + dialogId);
         if (list == null) {
             return;
         }
@@ -1100,12 +1100,12 @@ public final class Groups {
                 q.file.sealed.delete();
             }
         }
-        notSent(error, unsent.toString());
+        notSent(account, dialogId, error, unsent.toString());
     }
 
-    private static void notSent(String error, String text) {
-        if (Duress.covered()) {
-            AndroidUtilities.runOnUIThread(() -> notSent(error, text), 3000);
+    private static void notSent(int account, long dialogId, String error, String text) {
+        if (Duress.covered() || Duress.refuses(account, dialogId)) {
+            AndroidUtilities.runOnUIThread(() -> notSent(account, dialogId, error, text), 3000);
             return;
         }
         org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getLastFragment();
@@ -1120,7 +1120,7 @@ public final class Groups {
                 .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Close), null)
                 .setOnDismissListener(d -> {
                     if (Duress.isActive()) {
-                        notSent(error, text);
+                        notSent(account, dialogId, error, text);
                     }
                 })
                 .show();

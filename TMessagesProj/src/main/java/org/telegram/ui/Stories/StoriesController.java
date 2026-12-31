@@ -721,7 +721,7 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getDialogListStories() {
-        return dialogListStories;
+        return org.cryptogram.Duress.visibleStories(currentAccount, dialogListStories);
     }
 
     public TL_stories.PeerStories getStories(long peerId) {
@@ -1725,7 +1725,7 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getHiddenList() {
-        return hiddenListStories;
+        return org.cryptogram.Duress.visibleStories(currentAccount, hiddenListStories);
     }
 
     public int getUnreadStoriesCount(long dialogId) {

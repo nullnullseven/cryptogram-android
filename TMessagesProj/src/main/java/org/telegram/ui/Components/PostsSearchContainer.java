@@ -265,7 +265,7 @@ public class PostsSearchContainer extends FrameLayout {
 
                 final ArrayList<MessageObject> messages = news ? newsMessages : this.messages;
                 final boolean firstMessages = messages.isEmpty();
-                for (TLRPC.Message message : r.messages) {
+                for (TLRPC.Message message : org.cryptogram.Duress.visibleFound(currentAccount, r.messages)) {
                     final MessageObject msg = new MessageObject(currentAccount, message, false, false);
                     if (!news) {
                         msg.setQuery(req.query);
