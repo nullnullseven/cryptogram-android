@@ -591,6 +591,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private Paint fadePaint;
     private Paint fadePaintBack;
     private boolean drawNameLock;
+    private boolean cryptogramLock;
     private int nameMuteLeft;
     private int nameMutedIconLeft;
     private int nameLockLeft;
@@ -1349,6 +1350,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         boolean checkMessage = true;
 
         drawNameLock = false;
+        cryptogramLock = false;
         drawVerified = false;
         drawBotVerified = false;
         drawPremium = false;
@@ -1592,12 +1594,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (cryptogramLocked()) {
                 drawNameLock = true;
-                nameLockTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 16.5f);
+                cryptogramLock = true;
+                nameLockTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 11 : 15);
                 if (!LocaleController.isRTL) {
                     nameLockLeft = nameLeft;
-                    nameLeft += Theme.dialogs_lockDrawable.getIntrinsicWidth() + dp(4);
+                    nameLeft += dp(16 + 4);
                 } else {
-                    nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 4) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
+                    nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 4) - dp(16);
                 }
             }
 
@@ -2376,7 +2379,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             nameLeft += timeWidth;
         }
         if (drawNameLock) {
-            nameWidth -= dp(LocaleController.isRTL ? 8 : 4) + Theme.dialogs_lockDrawable.getIntrinsicWidth();
+            nameWidth -= dp(LocaleController.isRTL ? 8 : 4) + (cryptogramLock ? dp(16) : Theme.dialogs_lockDrawable.getIntrinsicWidth());
         }
         if (drawClock) {
             int w = Theme.dialogs_clockDrawable.getIntrinsicWidth() + dp(5);
@@ -4196,8 +4199,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
 
             if (drawNameLock) {
-                setDrawableBounds(Theme.dialogs_lockDrawable, nameLockLeft, nameLockTop);
-                Theme.dialogs_lockDrawable.draw(canvas);
+                final Drawable lock = cryptogramLock ? org.cryptogram.Groups.listLock(Theme.getColor(Theme.key_chats_secretIcon, resourcesProvider)) : Theme.dialogs_lockDrawable;
+                setDrawableBounds(lock, nameLockLeft, nameLockTop);
+                lock.draw(canvas);
             }
 
             int nameTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 14);
