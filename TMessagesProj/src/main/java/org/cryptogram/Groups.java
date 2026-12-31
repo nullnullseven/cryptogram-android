@@ -816,12 +816,24 @@ public final class Groups {
         if (!isLocked(account, p.peer)) {
             return false;
         }
+        final TLRPC.MessageMedia place = p.location != null || p.retryMessageObject == null || p.retryMessageObject.type != MessageObject.TYPE_GEO ? p.location : p.retryMessageObject.messageOwner.media;
+        if (place != null) {
+            if (Ask.placeAllowed()) {
+                return false;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!Ask.place(place instanceof TLRPC.TL_messageMediaGeoLive, () -> SendMessagesHelper.getInstance(account).sendMessage(p))) {
+                    refuse();
+                }
+            });
+            return true;
+        }
         String old = p.retryMessageObject == null ? null : p.retryMessageObject.messageOwner.message;
         boolean media = p.photo != null || p.document != null;
         if (media ? GroupCrypto.isMessage(p.caption) && Media.isOutgoing(p.path) : GroupCrypto.isMessage(p.message) || GroupCrypto.isMessage(old)) {
             return false;
         }
-        boolean ordinary = p.retryMessageObject == null && p.location == null && p.user == null && p.game == null && p.poll == null
+        boolean ordinary = p.retryMessageObject == null && p.user == null && p.game == null && p.poll == null
                 && p.todo == null && p.invoice == null && p.richMessage == null && p.sendingStory == null && p.ttl == 0
                 && p.replyToStoryItem == null && p.suggestionParams == null && p.scheduleDate == 0
                 && p.quick_reply_shortcut == null && p.quick_reply_shortcut_id == 0;

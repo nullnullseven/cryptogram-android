@@ -59,12 +59,16 @@ public class FlagSecureReason {
         updateWindowSecure(window);
     }
 
+    public static void refresh(Window window) {
+        updateWindowSecure(window);
+    }
+
     private static void updateWindowSecure(Window window) {
         if (window == null) {
             return;
         }
 
-        if (isSecuredNow(window)) {
+        if (isSecuredNow(window) && !org.cryptogram.Shown.allows(window)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             AndroidUtilities.logFlagSecure();
         } else {

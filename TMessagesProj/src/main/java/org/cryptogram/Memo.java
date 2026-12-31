@@ -13,11 +13,10 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class Memo extends UniversalFragment {
+public class Memo extends Shown {
 
     private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
@@ -73,6 +72,8 @@ public class Memo extends UniversalFragment {
                 t("memo.lockText"));
         section(items, t("memo.not"),
                 t("memo.notText"));
+        section(items, t("memo.place"),
+                t("memo.placeText"));
         section(items, t("memo.deleted"),
                 t("memo.deletedText"));
         section(items, t("memo.protocol"),

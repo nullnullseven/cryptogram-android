@@ -16,11 +16,10 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class LinksActivity extends UniversalFragment {
+public class LinksActivity extends Shown {
 
     private static final int PHONE = 1, INSIDE = 2, BROWSER = 10, AVOIDED = 30;
     static final String[][] BROWSERS = {
