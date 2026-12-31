@@ -416,6 +416,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        if (org.cryptogram.Offline.takes(object, onComplete)) {
+            return;
+        }
         if (org.cryptogram.Extras.refusesRequest(object)) {
             final TLRPC.TL_error refused = new TLRPC.TL_error();
             refused.code = 400;

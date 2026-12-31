@@ -13896,7 +13896,7 @@ public class MessageObject {
     }
 
     public CharSequence getMessageTextToTranslate(GroupedMessages groupedMessages, int[] messageIdToTranslate) {
-        if (translated || isRestrictedMessage || org.cryptogram.Groups.isOurs(messageOwner)) {
+        if (translated || isRestrictedMessage || org.cryptogram.Groups.isOurs(messageOwner) || DialogObject.isEncryptedDialog(getDialogId()) || org.cryptogram.Groups.isLocked(currentAccount, getDialogId())) {
             return null;
         }
         if (summarized) {
