@@ -419,7 +419,7 @@ public class ConnectionsManager extends BaseController {
         if (org.cryptogram.Offline.takes(currentAccount, object, onComplete)) {
             return;
         }
-        if (org.cryptogram.Extras.refusesRequest(object)) {
+        if (org.cryptogram.Extras.refusesRequest(object) || org.cryptogram.Groups.leaks(currentAccount, object)) {
             final TLRPC.TL_error refused = new TLRPC.TL_error();
             refused.code = 400;
             refused.text = "REFUSED_ON_PHONE";

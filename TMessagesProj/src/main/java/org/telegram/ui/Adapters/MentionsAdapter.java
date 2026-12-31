@@ -357,6 +357,10 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         return false;
     }
 
+    private boolean typesPrivately() {
+        return org.cryptogram.Groups.isLocked(currentAccount, dialog_id) || org.cryptogram.Groups.encryptedChatOpen();
+    }
+
     private void searchServerStickers(final String emoji, final String originalEmoji) {
         if (org.cryptogram.Groups.encryptedChatOpen()) {
             return;
@@ -1131,7 +1135,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 delegate.needChangePanelVisibility(false);
                 visibleByStickersSearch = false;
             }
-        } else if (!usernameOnly && needBotContext && text.charAt(0) == '@') {
+        } else if (!usernameOnly && needBotContext && !typesPrivately() && text.charAt(0) == '@') {
             int index = text.indexOf(' ');
             int len = text.length();
             String username = null;
@@ -1463,7 +1467,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             searchResultCommandsHelp = null;
             searchResultCommandsUsers = null;
             searchResultSuggestions = null;
-            if ((chat != null && chat.megagroup || searchInDialogs) && usernameString.length() > 0) {
+            if ((chat != null && chat.megagroup || searchInDialogs) && usernameString.length() > 0 && !typesPrivately()) {
                 if (newResult.size() < 5) {
                     AndroidUtilities.runOnUIThread(cancelDelayRunnable = () -> {
                         cancelDelayRunnable = null;

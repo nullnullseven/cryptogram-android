@@ -144,7 +144,7 @@ public class RichMediaUploader implements NotificationCenter.NotificationCenterD
 
     private void beginUpload(String filePath) {
         if (cancelled || finished) return;
-        if (org.cryptogram.Groups.encryptedChatOpen()) {
+        if (org.cryptogram.Groups.privateChatOpen()) {
             finished = true;
             if (listener != null) listener.onError();
             return;
@@ -153,7 +153,7 @@ public class RichMediaUploader implements NotificationCenter.NotificationCenterD
             final String clean = org.cryptogram.CleanFiles.clean(filePath);
             AndroidUtilities.runOnUIThread(() -> {
                 if (cancelled || finished) return;
-                if (clean == null || org.cryptogram.Groups.encryptedChatOpen()) {
+                if (clean == null || org.cryptogram.Groups.privateChatOpen()) {
                     finished = true;
                     if (listener != null) listener.onError();
                     return;

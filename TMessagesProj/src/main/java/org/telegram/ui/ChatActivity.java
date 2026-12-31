@@ -33306,7 +33306,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 boolean showRateTranscription = selectedObject != null && selectedObject.isVoice() && selectedObject.messageOwner != null && getUserConfig().isPremium() && !TextUtils.isEmpty(selectedObject.messageOwner.voiceTranscription) && selectedObject.messageOwner != null && !selectedObject.messageOwner.voiceTranscriptionRated && selectedObject.messageOwner.voiceTranscriptionId != 0 && selectedObject.messageOwner.voiceTranscriptionOpen;
 
-                if (!showRateTranscription && message.probablyRingtone() && currentEncryptedChat == null) {
+                if (!showRateTranscription && message.probablyRingtone() && currentEncryptedChat == null && !org.cryptogram.Groups.isOurs(message.messageOwner)) {
                     ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getParentActivity(), !showPrivateMessageSeen && !showPrivateMessageEdit && !showPrivateMessageFwdOriginal, false, themeDelegate);
                     cell.setMinimumWidth(AndroidUtilities.dp(200));
                     cell.setTextAndIcon(getString(R.string.SaveForNotifications), R.drawable.msg_tone_add);
@@ -34882,6 +34882,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null) {
+            if (org.cryptogram.Groups.refuseIfLocked(currentAccount, dialog_id)) return;
             presentFragment(
                 new RichEditor(messageObject.messageOwner.rich_message)
                     .setChatActivity(this)
@@ -36998,6 +36999,7 @@ public class ChatActivity extends BaseFragment implements
             openSearchWithText(hashtag);
             return;
         }
+        if (!forcePublic && org.cryptogram.Groups.refuseIfLocked(currentAccount, dialog_id)) return;
 
         createSearchHashtagViewsIfNeeded();
         boolean delay = false;
@@ -40870,7 +40872,7 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             final MessageObject messageObject = cell.getMessageObject();
-            if (messageObject == null || messageObject.isSending() && !messageObject.isEditing() || messageObject.messageOwner == null || messageObject.messageOwner.rich_message == null) {
+            if (messageObject == null || messageObject.isSending() && !messageObject.isEditing() || messageObject.messageOwner == null || messageObject.messageOwner.rich_message == null || org.cryptogram.Groups.refuseIfLocked(currentAccount, dialog_id)) {
                 if (revertOnError != null) revertOnError.run();
                 return;
             }
