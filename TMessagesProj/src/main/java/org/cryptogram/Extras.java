@@ -322,6 +322,14 @@ public final class Extras {
         prefs().edit().putBoolean("drafts_here", value).apply();
     }
 
+    public static boolean quietTyping() {
+        return prefs().getBoolean("quiet_typing", false);
+    }
+
+    public static void setQuietTyping(boolean value) {
+        prefs().edit().putBoolean("quiet_typing", value).apply();
+    }
+
     public static boolean cleanLinks() {
         return prefs().getBoolean("clean_links", true) && !Duress.isActive();
     }
