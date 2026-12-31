@@ -214,6 +214,14 @@ public final class Extras {
         return !notificationText() && !(message.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall);
     }
 
+    public static boolean linksInside() {
+        return prefs().getBoolean("links_inside", false);
+    }
+
+    public static void setLinksInside(boolean value) {
+        prefs().edit().putBoolean("links_inside", value).apply();
+    }
+
     public static boolean confirmLinks() {
         return prefs().getBoolean("confirm_links", true);
     }
@@ -364,7 +372,9 @@ public final class Extras {
 
     public static boolean refusesRequest(org.telegram.tgnet.TLObject request) {
         return (request instanceof TLRPC.TL_messages_composeMessageWithAI || request instanceof TLRPC.TL_messages_composeRichMessageWithAI
-                || request instanceof TLRPC.TL_messages_summarizeText) && !ai();
+                || request instanceof TLRPC.TL_messages_summarizeText) && !ai()
+                || request instanceof TLRPC.TL_messages_reportReadMetrics || request instanceof TLRPC.TL_messages_reportFeedEvents
+                || request instanceof TLRPC.TL_messages_reportMusicListen || request instanceof TLRPC.TL_help_saveAppLog;
     }
 
     public static boolean refusesPlay(org.telegram.messenger.MessageObject message) {
