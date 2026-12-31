@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.IDN;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -34,6 +35,7 @@ final class Web {
 
     static SSLSocketFactory factory;
     static boolean local;
+    private static volatile boolean older;
     private static final int TIMEOUT = 10_000, MAX_HEAD = 64 * 1024, MAX_JUMPS = 5, MAX_FILE = 8000;
 
     private Web() {}
@@ -79,6 +81,8 @@ final class Web {
             throw new IOException("redirects");
         } catch (RuntimeException e) {
             throw new IOException(e);
+        } catch (IOException e) {
+            throw System.nanoTime() < end ? e : new SocketTimeoutException();
         } finally {
             timer.cancel();
             close(sockets);
@@ -249,6 +253,23 @@ final class Web {
         }
     }
 
+    static ArrayList<InetAddress> mixed(InetAddress[] all, boolean olderFirst) {
+        final ArrayList<InetAddress> newer = new ArrayList<>(), old = new ArrayList<>(), mixed = new ArrayList<>();
+        for (InetAddress address : all) {
+            (address instanceof Inet4Address ? old : newer).add(address);
+        }
+        final ArrayList<InetAddress> first = olderFirst ? old : newer, second = olderFirst ? newer : old;
+        for (int i = 0; i < Math.max(first.size(), second.size()); i++) {
+            if (i < first.size()) {
+                mixed.add(first.get(i));
+            }
+            if (i < second.size()) {
+                mixed.add(second.get(i));
+            }
+        }
+        return mixed;
+    }
+
     static Socket connect(String host, int port, boolean stranger, ArrayList<Socket> sockets, long end) throws IOException {
         final List<Proxy> proxies = local ? null : ProxySelector.getDefault().select(URI.create("https://" + host + (port == 443 ? "" : ":" + port) + "/"));
         final Proxy proxy = proxies == null || proxies.isEmpty() ? Proxy.NO_PROXY : proxies.get(0);
@@ -268,7 +289,7 @@ final class Web {
             return secure(plain, host, port, sockets);
         }
         IOException problem = null;
-        for (InetAddress address : InetAddress.getAllByName(host)) {
+        for (InetAddress address : mixed(InetAddress.getAllByName(host), older)) {
             if (System.nanoTime() > end) {
                 break;
             }
@@ -281,7 +302,9 @@ final class Web {
                 add(sockets, plain);
                 plain.setSoTimeout(TIMEOUT);
                 plain.connect(new InetSocketAddress(address, port), TIMEOUT / 2);
-                return secure(plain, host, port, sockets);
+                final Socket ready = secure(plain, host, port, sockets);
+                older = address instanceof Inet4Address;
+                return ready;
             } catch (IOException e) {
                 problem = e;
                 plain.close();

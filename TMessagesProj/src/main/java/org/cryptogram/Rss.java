@@ -258,6 +258,8 @@ final class Rss {
                 : e instanceof java.net.SocketTimeoutException ? t("feed.noAnswer")
                 : text != null && text.startsWith("HTTP ") ? text
                 : e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException ? t("rss.noSite")
+                : e instanceof javax.net.ssl.SSLException ? t("rss.unsafe")
+                : e instanceof java.net.SocketException || e instanceof java.io.EOFException ? t("rss.broken")
                 : t("feed.badAnswer");
     }
 
