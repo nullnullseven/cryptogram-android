@@ -62,8 +62,8 @@ public final class KeepAlive {
 
     public static boolean connectionOn() {
         final SharedPreferences prefs = MessagesController.getGlobalNotificationsSettings();
-        return prefs.contains("pushConnection") ? prefs.getBoolean("pushConnection", true)
-                : serviceOn() || MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("backgroundConnection", false);
+        return serviceOn() || (prefs.contains("pushConnection") ? prefs.getBoolean("pushConnection", true)
+                : MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("backgroundConnection", false));
     }
 
     public static void setService(boolean on) {
@@ -80,8 +80,13 @@ public final class KeepAlive {
     }
 
     public static void setConnection(boolean on) {
-        MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushConnection", on).commit();
+        final SharedPreferences.Editor editor = MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushConnection", on);
+        if (!on) {
+            editor.putBoolean("pushService", false);
+        }
+        editor.commit();
         applyConnection();
+        start();
     }
 
     private static void applyConnection() {

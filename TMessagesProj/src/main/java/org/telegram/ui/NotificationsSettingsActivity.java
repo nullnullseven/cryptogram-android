@@ -743,6 +743,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             } else if (position == notificationsServiceConnectionRow) {
                 enabled = org.cryptogram.KeepAlive.connectionOn();
                 org.cryptogram.KeepAlive.setConnection(!enabled);
+                adapter.notifyItemChanged(notificationsServiceRow);
             } else if (position == accountsAllRow) {
                 SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
                 enabled = preferences.getBoolean("AllAccounts", true);
