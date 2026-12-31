@@ -239,8 +239,8 @@ void ConnectionsManager::select() {
             lastPushPingTime = now;
             uint8_t offset;
             RAND_bytes(&offset, 1);
-            nextPingTimeOffset = pushPingInterval() + (offset % 40) - 20;
-            if (pushConnectedTime != 0 && pushPingInterval() == 60000 * 3) {
+            nextPingTimeOffset = pushPingPeriod + (offset % 40) - 20;
+            if (pushConnectedTime != 0 && pushPingPeriod == 60000 * 3) {
                 pushShortLives = 0;
             }
             if (datacenter != nullptr) {
@@ -866,7 +866,7 @@ void ConnectionsManager::onConnectionConnected(Connection *connection) {
         if (connectionType == ConnectionTypePush) {
             sendingPushPing = false;
             lastPushPingTime = getCurrentTimeMonotonicMillis();
-            nextPingTimeOffset = pushPingInterval();
+            nextPingTimeOffset = pushPingPeriod;
             sendPing(datacenter, true);
         } else {
             if (connectionType == ConnectionTypeGeneric && datacenter->getDatacenterId() == currentDatacenterId) {
@@ -2558,10 +2558,6 @@ void ConnectionsManager::onPushConnectionLost(int32_t reason) {
     }
 }
 
-int32_t ConnectionsManager::pushPingInterval() {
-    return pushSignalTime == 0 ? std::min(pushPingPeriod, 60000) : pushPingPeriod;
-}
-
 void ConnectionsManager::onPushConnectionAnswered() {
     int64_t now = getCurrentTimeMonotonicMillis();
     if (pushConnectedTime == 0) {
@@ -2569,7 +2565,7 @@ void ConnectionsManager::onPushConnectionAnswered() {
     }
     pushAnsweredTime = now;
     bool stale = pushRegisteredTime == 0 || (pushMissedSomething && now - pushRegisteredTime >= 60000 * 30);
-    bool catchUp = (pushMissedSomething || pushSignalTime == 0) && lastPauseTime != 0 && (lastPushCatchUpTime == 0 || now - lastPushCatchUpTime >= 40000);
+    bool catchUp = pushMissedSomething && lastPauseTime != 0 && (lastPushCatchUpTime == 0 || now - lastPushCatchUpTime >= 40000);
     if (lastPauseTime == 0) {
         pushMissedSomething = false;
     }

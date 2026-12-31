@@ -222,7 +222,6 @@ private:
     std::atomic<int64_t> pushBreaks{0};
     void onPushConnectionLost(int32_t reason);
     void onPushConnectionAnswered();
-    int32_t pushPingInterval();
     bool sendingPing = false;
     bool updatingDcSettings = false;
     bool updatingDcSettingsAgain = false;

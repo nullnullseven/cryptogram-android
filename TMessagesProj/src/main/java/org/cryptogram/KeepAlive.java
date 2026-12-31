@@ -52,6 +52,7 @@ public final class KeepAlive {
 
     private static volatile boolean running;
     static volatile long lastShown;
+    private static volatile long[] lastMuted;
     private static BroadcastReceiver receiver;
     private static PowerManager.WakeLock wakeLock;
 
@@ -226,6 +227,21 @@ public final class KeepAlive {
                 .setShowWhen(false)
                 .setOngoing(true)
                 .build();
+    }
+
+    public static void onMuted(int account, long dialog) {
+        if (dialog > 0) {
+            lastMuted = new long[]{account, dialog, System.currentTimeMillis()};
+        }
+    }
+
+    static void forgetMuted() {
+        lastMuted = null;
+    }
+
+    static long[] muted(int account) {
+        final long[] last = lastMuted;
+        return last != null && last[0] == account ? last : null;
     }
 
     public static void onShown(boolean silent) {
