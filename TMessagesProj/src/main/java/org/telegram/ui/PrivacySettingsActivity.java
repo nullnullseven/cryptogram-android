@@ -135,6 +135,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int safetyRow;
     private int vaultRow;
     private int askFirstRow;
+    private int openLinksRow;
     private int askCallsRow;
     private int hideBlockedRow;
     private int roundCameraRow;
@@ -561,6 +562,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 org.cryptogram.Extras.setHidesBlocked(!org.cryptogram.Extras.hidesBlocked());
                 org.cryptogram.Blocked.start();
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.hidesBlocked());
+            } else if (position == openLinksRow) {
+                presentFragment(new org.cryptogram.LinksActivity());
             } else if (position == roundCameraRow) {
                 showDialog(new AlertDialog.Builder(getParentActivity())
                         .setTitle(org.cryptogram.Lang.t("cam.title"))
@@ -890,6 +893,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         lockedReactionsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         lockedShotsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         confirmLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        openLinksRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         askFirstRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         askCallsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         hideBlockedRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1172,7 +1176,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1241,6 +1245,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell.setText(org.cryptogram.Lang.t("safety.title"), true);
                     } else if (position == vaultRow) {
                         textCell.setText(org.cryptogram.Lang.t("vault.title"), true);
+                    } else if (position == openLinksRow) {
+                        textCell.setTextAndValue(org.cryptogram.Lang.t("open.title"), org.cryptogram.Extras.linksInside() ? org.cryptogram.Lang.t("open.shortInside") : org.cryptogram.Lang.t("open.shortPhone"), true);
                     } else if (position == roundCameraRow) {
                         textCell.setTextAndValue(org.cryptogram.Lang.t("cam.title"), org.cryptogram.Extras.cameraNames()[org.cryptogram.Extras.roundCamera()], true);
                     } else if (position == webSessionsRow) {

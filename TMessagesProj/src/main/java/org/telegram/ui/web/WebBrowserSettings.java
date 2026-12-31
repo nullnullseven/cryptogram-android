@@ -290,34 +290,7 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
         enableRow = items.size();
         items.add(UItem.asRippleCheck(BUTTON_TOGGLE, getString(R.string.BrowserSettingsEnable)).setChecked(inAppBrowserEnabled));
         items.add(UItem.asShadow(LocaleController.getString(R.string.BrowserSettingsEnableInfo)));
-        if (!inAppBrowserEnabled) {
-            final boolean customTabs = getMessagesController().isWebBrowserUseCustomTabs();
-
-            /*
-            items.add(UItem.asHeader(getString(R.string.BrowserSettingsCustomTabsTitle)));
-            items.add(UItem.asRadio(BUTTON_CUSTOMTABS_ON, getString(R.string.BrowserSettingsCustomTabs)).setChecked(customTabs));
-            items.add(UItem.asRadio(BUTTON_CUSTOMTABS_OFF, getString(R.string.BrowserSettingsNoCustomTabs)).setChecked(!customTabs));
-            items.add(UItem.asShadow(getString(R.string.BrowserSettingsNoCustomTabsInfo)));
-            */
-
-            items.add(UItem.asCheck(BUTTON_BROWSER_CLOSE_BUTTON, getString(R.string.WebBrowserShowCloseButton)).setChecked(getMessagesController().isWebBrowserUseCustomTabs()));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.WebBrowserShowCloseButtonInfo)));
-
-            items.add(UItem.asHeader(LocaleController.getString(R.string.BrowserSettingsAlwaysOpenInTitle2)));
-            neverOpenRow = items.size();
-            items.add(UItem.asButton(BUTTON_ADD_EXTERNAL_EXCEPTION, addIcon, LocaleController.getString(R.string.BrowserSettingsNeverOpenInAdd)).accent());
-            final List<TL_account.WebDomainException> exceptions = getMessagesController().getWebBrowserExceptionsList(false);
-            for (TL_account.WebDomainException exception : exceptions) {
-                items.add(WebsiteView.Factory.as(exception.domain, exception.title, exception.favicon));
-            }
-
-            items.add(UItem.asShadow(LocaleController.getString(R.string.BrowserSettingsAlwaysOpenInInfo2)));
-            if (!exceptions.isEmpty()) {
-                clearListRow = items.size();
-                items.add(UItem.asButton(BUTTON_CLEAR_LIST, LocaleController.getString(R.string.BrowserSettingsNeverOpenInClearList2)).red());
-                items.add(UItem.asShadow(null));
-            }
-        } else {
+        if (inAppBrowserEnabled) {
             clearCookiesRow = items.size();
             items.add(UItem.asButton(BUTTON_CLEAR_COOKIES, R.drawable.menu_clear_cookies, LocaleController.getString(R.string.BrowserSettingsCookiesClear), cookiesSize > 0 ? AndroidUtilities.formatFileSize(cookiesSize) : ""));
             clearCacheRow = items.size();
@@ -328,21 +301,6 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
                 items.add(UItem.asButton(BUTTON_OPEN_HISTORY, R.drawable.menu_clear_recent, getString(R.string.BrowserSettingsHistoryShow)));
                 clearHistoryRow = items.size();
                 items.add(UItem.asButton(BUTTON_CLEAR_HISTORY, R.drawable.menu_clear_cache, getString(R.string.BrowserSettingsHistoryClear), formatPluralStringComma("BrowserSettingsHistoryPages", (int) historySize, ',')));
-                items.add(UItem.asShadow(null));
-            }
-
-            items.add(UItem.asHeader(LocaleController.getString(R.string.BrowserSettingsNeverOpenInTitle2)));
-            neverOpenRow = items.size();
-            items.add(UItem.asButton(BUTTON_ADD_IN_APP_EXCEPTION, addIcon, LocaleController.getString(R.string.BrowserSettingsNeverOpenInAdd)).accent());
-            final List<TL_account.WebDomainException> exceptions = getMessagesController().getWebBrowserExceptionsList(true);
-            for (TL_account.WebDomainException exception : exceptions) {
-                items.add(WebsiteView.Factory.as(exception.domain, exception.title, exception.favicon));
-            }
-
-            items.add(UItem.asShadow(LocaleController.getString(R.string.BrowserSettingsNeverOpenInInfo2)));
-            if (!exceptions.isEmpty()) {
-                clearListRow = items.size();
-                items.add(UItem.asButton(BUTTON_CLEAR_LIST, LocaleController.getString(R.string.BrowserSettingsNeverOpenInClearList2)).red());
                 items.add(UItem.asShadow(null));
             }
 

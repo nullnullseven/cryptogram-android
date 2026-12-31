@@ -217,7 +217,7 @@ public final class FeedReports {
     }
 
     private static void enqueue(String owner, FeedTelemetry.Event event) {
-        if (owner != null) queue.postRunnable(() -> outbox(owner).enqueue(event));
+        if (owner != null && event.isCall()) queue.postRunnable(() -> outbox(owner).enqueue(event));
     }
 
     /** open_media's kind; null for a sticker. */
@@ -248,7 +248,7 @@ public final class FeedReports {
         ivUrl = url;
         String owner = owner(account);
         FeedTelemetry.Event copy = FeedTelemetry.Event.decode(event.encode());
-        if (owner != null) queue.postRunnable(() -> outbox(owner).hold(copy));
+        if (owner != null && event.isCall()) queue.postRunnable(() -> outbox(owner).hold(copy));
     }
 
     /** Browser.openUrl's Instant View answer for `url`: if it fell back to the browser, the open_iv of that link is an external link. */

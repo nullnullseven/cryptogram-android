@@ -93,7 +93,7 @@ public class Browser {
         if (currentActivity != null && currentActivity != activity) {
             unbindCustomTabsService(currentActivity);
         }
-        if (customTabsClient != null) {
+        if (customTabsClient != null || !MessagesController.getInstance(UserConfig.selectedAccount).isWebBrowserUseCustomTabs()) {
             return;
         }
         currentCustomTabsActivity = new WeakReference<>(activity);
@@ -381,6 +381,9 @@ public class Browser {
         boolean[] forceBrowser = new boolean[]{false};
         boolean internalUri = isInternalUri(uri, forceBrowser);
         String browserPackage = getBrowserPackageName(browser);
+        if (org.cryptogram.Groups.encryptedChatOpen()) {
+            tryTelegraph = false;
+        }
         if (browserPackage != null) {
             tryTelegraph = false;
             _allowCustom = false;

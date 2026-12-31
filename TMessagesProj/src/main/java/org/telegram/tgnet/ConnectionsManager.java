@@ -419,7 +419,7 @@ public class ConnectionsManager extends BaseController {
         if (org.cryptogram.Extras.refusesRequest(object)) {
             final TLRPC.TL_error refused = new TLRPC.TL_error();
             refused.code = 400;
-            refused.text = "AI_IS_OFF";
+            refused.text = "REFUSED_ON_PHONE";
             if (onComplete != null) {
                 onComplete.run(null, refused);
             } else if (onCompleteTimestamp != null) {

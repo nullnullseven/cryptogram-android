@@ -68,7 +68,7 @@ final class Box {
     }
 
     static boolean isClosed() {
-        return exists() && root == null;
+        return exists() && root == null && exists() && root == null;
     }
 
     static boolean active() {

@@ -23660,15 +23660,15 @@ public class MessagesController extends BaseController implements NotificationCe
 
 
     public boolean isWebBrowserUseCustomTabs() {
-        return !isWebBrowserInAppEnabled() && (webBrowserSettings == null || webBrowserSettings.display_close_button);
+        return false;
     }
 
     public boolean isWebBrowserInAppEnabled() {
-        return webBrowserSettings != null && !webBrowserSettings.open_external_browser;
+        return org.cryptogram.Extras.linksInside();
     }
 
     public boolean isWebBrowserOpenInApp(String url) {
-        return webBrowserSettings != null && url != null && !isWebBrowserOpenInExternal(webBrowserSettings, url);
+        return url != null && org.cryptogram.Extras.linksInside();
     }
 
 
@@ -23677,10 +23677,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private TL_account.TL_webBrowserSettings webBrowserSettings;
 
     public boolean isWebBrowserExceptionsLimitReached(boolean externalExceptions) {
-        if (webBrowserSettings == null) {
-            return false;
-        }
-        return (externalExceptions ? webBrowserSettings.external_exceptions : webBrowserSettings.inapp_exceptions).size() >= (getConnectionsManager().isTestBackend() ? 5 : 100);
+        return true;
     }
 
     public List<TL_account.WebDomainException> getWebBrowserExceptionsList(boolean externalExceptions) {
@@ -23932,9 +23929,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void toggleWebBrowserInAppEnabled() {
-        if (webBrowserSettings != null) {
-            updateWebBrowserSettings(!webBrowserSettings.open_external_browser, webBrowserSettings.display_close_button);
-        }
+        org.cryptogram.Extras.setLinksInside(!org.cryptogram.Extras.linksInside());
     }
 
     public void toggleWebBrowserUseCustomTabs(boolean useCustomTabs) {
