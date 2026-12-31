@@ -4349,7 +4349,22 @@ public class RichEditorListView extends UniversalRecyclerView {
         });
     }
 
+    private Runnable refusal;
+    private Utilities.Callback0Return<Boolean> privately;
+
+    void setPrivately(Utilities.Callback0Return<Boolean> privately, Runnable refusal) {
+        this.privately = privately;
+        this.refusal = refusal;
+    }
+
+    boolean refusesFiles() {
+        if (privately == null || !privately.run()) return false;
+        refusal.run();
+        return true;
+    }
+
     void attachAudio(MessageObject mo) {
+        if (refusesFiles()) return;
         if (mo == null) return;
         final TLRPC.Document doc = mo.getDocument();
         if (doc == null) return;
@@ -4389,6 +4404,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     void attachDocument(String path) {
+        if (refusesFiles()) return;
         if (TextUtils.isEmpty(path)) return;
         final File file = new File(path);
         if (!file.exists()) return;
@@ -4410,6 +4426,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     private void attachDocument(TLRPC.Document doc, String path) {
+        if (refusesFiles()) return;
         if (doc == null) return;
         if (history != null) history.flush();
         final TL_iv.pageBlockDocument block = new TL_iv.pageBlockDocument();
@@ -4435,6 +4452,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     void attachDocument(Uri uri) {
+        if (refusesFiles()) return;
         if (uri == null) return;
         final Context context = getContext();
         if (context == null) return;
@@ -4648,6 +4666,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     void attachMedia(MediaController.PhotoEntry entry) {
+        if (refusesFiles()) return;
         if (entry == null) return;
         final String path = entry.imagePath != null ? entry.imagePath : entry.path;
         if (TextUtils.isEmpty(path)) return;
@@ -4670,6 +4689,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     void addMediaToRow(BlockRow row, MediaController.PhotoEntry entry) {
+        if (refusesFiles()) return;
         if (row == null || entry == null) return;
         if (!isMedia(row.block)) return;
         final String path = entry.imagePath != null ? entry.imagePath : entry.path;
@@ -4715,6 +4735,7 @@ public class RichEditorListView extends UniversalRecyclerView {
 
     private int lastExternalImageId = -1;
     void attachExternalMedia(Uri uri) {
+        if (refusesFiles()) return;
         if (uri == null) return;
         final BlockRow target = pendingMediaRow;
         pendingMediaRow = null;

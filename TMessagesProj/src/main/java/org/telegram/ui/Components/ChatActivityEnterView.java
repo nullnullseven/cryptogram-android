@@ -5146,7 +5146,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 innerTranslationX = translationX;
                 super.setTranslationX(
                     dp(-DEFAULT_HEIGHT) +
-                    innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX +
+                    innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX + (sheetShown() ? dp(-DEFAULT_HEIGHT) : 0) +
                     dp(giftButton != null && giftButton.getVisibility() == View.VISIBLE ? -DEFAULT_HEIGHT : 0) * (giftButton == null ? 0 : giftButton.getAlpha()) +
                     dp(botButton != null && botButton.getVisibility() == VISIBLE ? -DEFAULT_HEIGHT : 0) * (botButton == null ? 0 : botButton.getAlpha())
                 );
@@ -8873,6 +8873,29 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean shownRichButton;
+    private ImageView sheetButton;
+
+    private void updateSheetButton() {
+        if (attachLayout == null) return;
+        final boolean show = org.cryptogram.Extras.showsSheet(currentAccount, parentFragment) && sendPlainEnabled;
+        if (sheetButton == null) {
+            if (!show) return;
+            sheetButton = new ImageView(getContext());
+            sheetButton.setImageResource(R.drawable.iv_fullscreen);
+            sheetButton.setScaleType(ImageView.ScaleType.CENTER);
+            ThemeBind.colorFilter(sheetButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+            ThemeBind.selectorBackground(sheetButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+            sheetButton.setContentDescription(getString(R.string.ArticleEditor));
+            sheetButton.setOnClickListener(v -> openRichEditor());
+            attachLayout.addView(sheetButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+        }
+        sheetButton.setVisibility(show ? VISIBLE : GONE);
+        updateFieldRight(lastAttachVisible);
+    }
+
+    private boolean sheetShown() {
+        return sheetButton != null && sheetButton.getVisibility() == VISIBLE;
+    }
     private boolean dictRichWasHidden; // [DICTATION] the next re-show after dictation uses the quick fade too
 
     /** [DICTATION] re-evaluates the expand button when dictation starts / ends. */
@@ -11187,6 +11210,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         updateScheduleButton(false);
         updateGiftButton(false);
+        updateSheetButton();
         checkRoundVideo();
         checkChannelRights();
         updateFieldHint(false);
@@ -13335,6 +13359,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = dp(50);
             }
             if (suggestButtonVisible) {
+                layoutParams.rightMargin += dp(48);
+            }
+            if (sheetShown()) {
                 layoutParams.rightMargin += dp(48);
             }
         } else {
