@@ -416,7 +416,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
-        if (org.cryptogram.Offline.takes(object, onComplete)) {
+        if (org.cryptogram.Offline.takes(currentAccount, object, onComplete)) {
             return;
         }
         if (org.cryptogram.Extras.refusesRequest(object)) {

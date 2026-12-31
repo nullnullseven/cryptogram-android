@@ -916,6 +916,29 @@ public final class Groups {
         return under instanceof ChatActivity && isLocked(under.getCurrentAccount(), ((ChatActivity) under).getDialogId());
     }
 
+    public static boolean isPrivate(int account, long dialogId) {
+        return org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId) || isLocked(account, dialogId);
+    }
+
+    public static boolean privateChatOpen() {
+        try {
+            final org.telegram.ui.ActionBar.BaseFragment last = org.telegram.ui.LaunchActivity.getLastFragment();
+            if (last == null) {
+                return false;
+            }
+            final List<org.telegram.ui.ActionBar.BaseFragment> stack = last.getParentLayout() == null ? null : last.getParentLayout().getFragmentStack();
+            for (int i = stack == null ? 0 : stack.size(); i >= 0; i--) {
+                final org.telegram.ui.ActionBar.BaseFragment fragment = stack == null || i == stack.size() ? last : stack.get(i);
+                if (fragment instanceof ChatActivity) {
+                    return isPrivate(fragment.getCurrentAccount(), ((ChatActivity) fragment).getDialogId());
+                }
+            }
+            return false;
+        } catch (IndexOutOfBoundsException e) {
+            return true;
+        }
+    }
+
     public static boolean hidesLink(int account, List<Long> dialogs) {
         for (long dialogId : dialogs) {
             if (org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId) || isLocked(account, dialogId)) {

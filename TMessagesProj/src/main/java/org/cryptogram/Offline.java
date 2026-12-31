@@ -11,9 +11,12 @@ import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.Build;
 import android.os.IBinder;
+import android.view.textclassifier.TextClassificationManager;
+import android.view.textclassifier.TextLanguage;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -42,14 +45,17 @@ public final class Offline {
 
     private static final String APP = "dev.davidv.translator";
     private static final String SIGNER = "2b3806e745d809018a51be58d0635ffc74cc9733439407ab1ed0424a4db3e1fb";
-    private static final int OLDEST = 331;
+    private static final int OLDEST = 342;
     private static final long PATIENCE = 60_000, IDLE = 60_000;
     private static final Pattern KEEP = Pattern.compile("(?:https?://|www\\.|tg://)\\S+|(?<![\\w.])[@#][\\w]+");
+
+    private static final String LANGUAGES = " af ar az be bg bn bs ca cs da de el en es et eu fa fi fr gl gu he hi hr hu id is it ja ka kn"
+            + " ko lt lv ml mr ms nb nl nn no pl pt ro ru sk sl sq sr sv sw ta te th tl tr ug uk ur vi zh zh_hant ";
 
     private static final class Job {
         final String text, from, to;
         final Utilities.Callback<String> done;
-        boolean over, retried;
+        boolean over;
 
         Job(String text, String from, String to, Utilities.Callback<String> done) {
             this.text = text;
@@ -118,7 +124,7 @@ public final class Offline {
     }
 
     public static boolean refuses(Runnable close) {
-        if (Groups.refuseServer()) {
+        if (Groups.refuseServer() || Groups.privateChatOpen()) {
             AndroidUtilities.runOnUIThread(close);
             return true;
         }
@@ -132,9 +138,27 @@ public final class Offline {
         return false;
     }
 
-    public static boolean takes(TLObject request, RequestDelegate done) {
+    public static boolean takes(int account, TLObject request, RequestDelegate done) {
+        if (request instanceof TLRPC.TL_messages_composeMessageWithAI && ((TLRPC.TL_messages_composeMessageWithAI) request).translate_to_lang != null
+                || request instanceof TLRPC.TL_messages_composeRichMessageWithAI && ((TLRPC.TL_messages_composeRichMessageWithAI) request).translate_to_lang != null) {
+            if (!on()) {
+                return false;
+            }
+            Groups.toast(t("offline.ai"));
+            answer(done, null);
+            return true;
+        }
         final boolean text = request instanceof TLRPC.TL_messages_translateText;
-        if (!text && !(request instanceof TLRPC.TL_messages_translateRichMessage) && !(request instanceof TL_feed.TL_feed_translatePosts) || !on()) {
+        if (!text && !(request instanceof TLRPC.TL_messages_translateRichMessage) && !(request instanceof TL_feed.TL_feed_translatePosts)) {
+            return false;
+        }
+        final TLRPC.InputPeer peer = text ? ((TLRPC.TL_messages_translateText) request).peer
+                : request instanceof TLRPC.TL_messages_translateRichMessage ? ((TLRPC.TL_messages_translateRichMessage) request).peer : null;
+        if (Groups.privateChatOpen() || peer != null && Groups.isPrivate(account, DialogObject.getPeerDialogId(peer))) {
+            answer(done, null);
+            return true;
+        }
+        if (!on()) {
             return false;
         }
         if (!text || ((TLRPC.TL_messages_translateText) request).text.isEmpty()) {
@@ -184,20 +208,59 @@ public final class Offline {
                 done.run(text);
                 return;
             }
-            if (!on() || to == null || Groups.encryptedChatOpen() || !ready()) {
+            if (!on() || to == null || !known(code(to)) || Groups.privateChatOpen() || !ready()) {
                 done.run(null);
                 return;
             }
-            final Job job = new Job(text, from == null || from.equals("und") ? "" : code(from), code(to), done);
-            jobs.add(job);
-            AndroidUtilities.cancelRunOnUIThread(rest);
-            AndroidUtilities.runOnUIThread(() -> finish(job, null), PATIENCE);
-            if (service != null) {
-                send(job, "");
-            } else if (connection == null) {
-                bind();
+            if (from != null && known(code(from))) {
+                add(new Job(text, code(from), code(to), done));
+                return;
             }
+            Utilities.globalQueue.postRunnable(() -> {
+                final String guess = guess(text);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (guess == null || !on()) {
+                        done.run(null);
+                    } else {
+                        add(new Job(text, guess, code(to), done));
+                    }
+                });
+            });
         });
+    }
+
+    private static String guess(String text) {
+        if (Build.VERSION.SDK_INT < 29) {
+            return null;
+        }
+        try {
+            final TextLanguage result = ((TextClassificationManager) ApplicationLoader.applicationContext.getSystemService(Context.TEXT_CLASSIFICATION_SERVICE))
+                    .getTextClassifier().detectLanguage(new TextLanguage.Request.Builder(text).build());
+            for (int i = 0; i < result.getLocaleHypothesisCount(); i++) {
+                final String code = code(result.getLocale(i).toLanguageTag());
+                if (known(code)) {
+                    return code;
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e, false);
+        }
+        return null;
+    }
+
+    static boolean known(String code) {
+        return code.matches("[a-z_]+") && LANGUAGES.contains(" " + code + " ");
+    }
+
+    private static void add(Job job) {
+        jobs.add(job);
+        AndroidUtilities.cancelRunOnUIThread(rest);
+        AndroidUtilities.runOnUIThread(() -> finish(job, null), PATIENCE);
+        if (service != null) {
+            send(job);
+        } else if (connection == null) {
+            bind();
+        }
     }
 
     static String code(String language) {
@@ -217,9 +280,13 @@ public final class Offline {
                 if (connection != this) {
                     return;
                 }
+                if (!ready()) {
+                    lost(this);
+                    return;
+                }
                 service = ITranslationService.Stub.asInterface(binder);
                 for (Job job : new ArrayList<>(jobs)) {
-                    send(job, "");
+                    send(job);
                 }
             }
 
@@ -284,11 +351,11 @@ public final class Offline {
         job.done.run(translated);
     }
 
-    private static void send(Job job, String from) {
+    private static void send(Job job) {
         final ITranslationService to = service;
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                to.translateHtml(wrap(job.text), from, job.to, new ITranslationCallback.Stub() {
+                to.translateHtml(wrap(job.text), job.from, job.to, new ITranslationCallback.Stub() {
                     @Override
                     public void onTranslationResult(String translated) {
                         final String text = translated == null ? null : unwrap(translated);
@@ -310,11 +377,6 @@ public final class Offline {
 
     private static void failed(Job job, byte type) {
         if (job.over) {
-            return;
-        }
-        if (type == ErrorType.COULD_NOT_DETECT_LANGUAGE && !job.retried && !job.from.isEmpty() && service != null) {
-            job.retried = true;
-            send(job, job.from);
             return;
         }
         if (type != ErrorType.COULD_NOT_DETECT_LANGUAGE) {

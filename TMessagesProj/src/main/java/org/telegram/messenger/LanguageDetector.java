@@ -17,6 +17,12 @@ public class LanguageDetector {
     }
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail, boolean initializeFirst) {
+        if (org.cryptogram.Groups.privateChatOpen()) {
+            if (onFail != null) {
+                AndroidUtilities.runOnUIThread(() -> onFail.run(new Exception("private chat")));
+            }
+            return;
+        }
         try {
             if (initializeFirst) {
                 com.google.mlkit.common.sdkinternal.MlKitContext.zza(ApplicationLoader.applicationContext);
