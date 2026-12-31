@@ -33,11 +33,13 @@ import java.util.List;
 
 public class Safety extends UniversalFragment {
 
-    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7;
+    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7, CALLS = 8, FIND = 9;
     private static final int WAITING = 0, GOOD = 1, WARNING = 2, UNKNOWN = 3;
 
     private TL_account.Password password;
-    private int cloud, number, devices, others;
+    private static final int NOBODY = 1, CONTACTS = 2, EVERYBODY = 3;
+
+    private int cloud, number, calls, find, devices, others;
 
     @Override
     public boolean onFragmentCreate() {
@@ -58,9 +60,9 @@ public class Safety extends UniversalFragment {
             password = answer instanceof TL_account.Password ? (TL_account.Password) answer : null;
             cloud = password == null ? UNKNOWN : password.has_password ? GOOD : WARNING;
         });
-        final TL_account.getPrivacy phone = new TL_account.getPrivacy();
-        phone.key = new TLRPC.TL_inputPrivacyKeyPhoneNumber();
-        ask(phone, answer -> number = !(answer instanceof TL_account.privacyRules) ? UNKNOWN : seenByAll(((TL_account.privacyRules) answer).rules) ? WARNING : GOOD);
+        askWho(new TLRPC.TL_inputPrivacyKeyPhoneNumber(), who -> number = who);
+        askWho(new TLRPC.TL_inputPrivacyKeyPhoneP2P(), who -> calls = who);
+        askWho(new TLRPC.TL_inputPrivacyKeyAddedByPhone(), who -> find = who);
         ask(new TL_account.getAuthorizations(), answer -> {
             others = 0;
             if (answer instanceof TL_account.authorizations) {
@@ -75,13 +77,28 @@ public class Safety extends UniversalFragment {
         update();
     }
 
-    static boolean seenByAll(List<TLRPC.PrivacyRule> rules) {
+    static int who(List<TLRPC.PrivacyRule> rules) {
+        int who = NOBODY;
         for (TLRPC.PrivacyRule rule : rules) {
             if (rule instanceof TLRPC.TL_privacyValueAllowAll) {
-                return true;
+                return EVERYBODY;
+            }
+            if (rule instanceof TLRPC.TL_privacyValueAllowContacts) {
+                who = CONTACTS;
             }
         }
-        return false;
+        return who;
+    }
+
+    private void askWho(TLRPC.InputPrivacyKey key, Utilities.Callback<Integer> done) {
+        final TL_account.getPrivacy request = new TL_account.getPrivacy();
+        request.key = key;
+        ask(request, answer -> done.run(answer instanceof TL_account.privacyRules ? who(((TL_account.privacyRules) answer).rules) : -1));
+    }
+
+    private static UItem item(int id, String name, int who) {
+        return item(id, name, who == 0 ? WAITING : who < 0 ? UNKNOWN : who == EVERYBODY ? WARNING : GOOD,
+                who == CONTACTS ? t("safety.contacts") : t("safety.nobody"), t("safety.all"));
     }
 
     private void ask(TLObject request, Utilities.Callback<TLObject> done) {
@@ -112,7 +129,11 @@ public class Safety extends UniversalFragment {
         final String yes = t("safety.yes"), no = t("safety.no"), on = t("safety.on"), off = t("safety.off");
         items.add(UItem.asHeader(t("safety.account")));
         items.add(item(CLOUD, t("safety.cloud"), cloud, yes, no));
-        items.add(item(NUMBER, t("safety.number"), number, t("safety.hidden"), t("safety.all")));
+        items.add(item(NUMBER, t("safety.number"), number));
+        if (number == NOBODY) {
+            items.add(item(FIND, t("safety.find"), find));
+        }
+        items.add(item(CALLS, t("safety.calls"), calls));
         items.add(item(DEVICES, t("safety.devices"), devices, no, String.valueOf(others)));
         items.add(UItem.asShadow(t("safety.accountNote")));
         items.add(UItem.asHeader(t("safety.phone")));
@@ -152,7 +173,11 @@ public class Safety extends UniversalFragment {
                 }
                 break;
             case NUMBER:
+            case FIND:
                 presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_PHONE, true));
+                break;
+            case CALLS:
+                presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_P2P, true));
                 break;
             case DEVICES:
                 presentFragment(new SessionsActivity(SessionsActivity.TYPE_DEVICES));

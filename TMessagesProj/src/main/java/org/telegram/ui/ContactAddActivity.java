@@ -517,9 +517,6 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
         });
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        if (addContact && needAddException) {
-            checkShare = true;
-        }
         listView.adapter.update(false);
 
         return fragmentView = frameLayout;
@@ -538,7 +535,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
         if (TextUtils.isEmpty(getPhone())) {
             items.add(UItem.asShadow(AndroidUtilities.replaceCharSequence("%1$s", AndroidUtilities.replaceTags(getString(R.string.MobileHiddenExceptionInfo)), UserObject.getFirstName(user))));
         } else {
-            if (needAddException) {
+            if (needAddException && checkShare) {
                 items.add(UItem.asShadow(AndroidUtilities.replaceTags(formatString("MobileVisibleInfo", R.string.MobileVisibleInfo, UserObject.getFirstName(user)))));
             } else {
                 items.add(UItem.asShadow(null));
@@ -632,6 +629,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
         } else if (item.id == 2) {
             checkShare = !checkShare;
             ((TextCheckCell) view).setChecked(checkShare);
+            listView.adapter.update(true);
         }
     }
 
