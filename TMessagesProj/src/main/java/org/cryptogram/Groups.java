@@ -203,6 +203,16 @@ public final class Groups {
         return Extras.simpleLook() && opens(account, dialogId);
     }
 
+    private static android.graphics.drawable.Drawable listLock;
+
+    public static android.graphics.drawable.Drawable listLock(int color) {
+        if (listLock == null) {
+            listLock = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.cryptogram_list_lock).mutate();
+        }
+        listLock.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+        return listLock;
+    }
+
     static boolean opens(int account, long dialogId) {
         return !Duress.isActive() && isLocked(account, dialogId);
     }
@@ -1321,7 +1331,7 @@ public final class Groups {
     }
 
     public static int lockIcon(int account, long dialogId) {
-        return isLocked(account, dialogId) ? R.drawable.wallet_comment_locked : R.drawable.wallet_comment_unlocked;
+        return isLocked(account, dialogId) ? R.drawable.cryptogram_locked : R.drawable.wallet_comment_unlocked;
     }
 
     public static android.view.View openChatWarning(ChatActivity chat) {
