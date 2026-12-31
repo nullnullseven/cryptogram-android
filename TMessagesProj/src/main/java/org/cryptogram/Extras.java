@@ -322,6 +322,11 @@ public final class Extras {
         prefs().edit().putBoolean("drafts_here", value).apply();
     }
 
+    public static boolean showsSheet(int account, org.telegram.ui.ChatActivity chat) {
+        return chat != null && chat.getChatMode() == 0 && !chat.isSecretChat() && !org.telegram.messenger.UserObject.isBot(chat.getCurrentUser())
+                && org.telegram.messenger.MessagesController.getInstance(account).richEditorAvailable() && !Duress.isActive();
+    }
+
     public static boolean cleanLinks() {
         return prefs().getBoolean("clean_links", true) && !Duress.isActive();
     }

@@ -8617,7 +8617,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 if (plainTextEnabled) {
                     locationButton = buttonsCount++;
                 }
-                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable()) {
+                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable() && !org.cryptogram.Groups.isPrivate(currentAccount, getDialogId())) {
                     richButton = buttonsCount++;
                 }
 

@@ -288,6 +288,20 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private ArrayList<Button> premiumButtons = new ArrayList<>();
 
+    private org.telegram.messenger.FlagSecureReason flagSecure;
+
+    private void updateSecure(boolean on) {
+        if (flagSecure == null) {
+            if (!on || getParentActivity() == null) return;
+            flagSecure = new org.telegram.messenger.FlagSecureReason(getParentActivity().getWindow(), () -> chatActivity != null && org.cryptogram.Groups.hidesScreen(currentAccount, chatActivity.getDialogId()));
+        }
+        if (on) {
+            flagSecure.attach();
+        } else {
+            flagSecure.detach();
+        }
+    }
+
     public RichEditor setChatActivity(ChatActivity chatActivity) {
         this.chatActivity = chatActivity;
         return this;
@@ -529,6 +543,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                 updateBottomPanel(reorderSavedPanelType == BOTTOM_PANEL_TRASH ? BOTTOM_PANEL_TOOLBAR : reorderSavedPanelType, true);
             }
         });
+        listView.setPrivately(this::isPrivateChat, () -> org.cryptogram.Groups.refuseIfLocked(currentAccount, chatActivity.getDialogId()));
         listView.setFileRefParentObject(editingMessageObject);
         container.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         container.addView(listView.getOverlayView(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -629,6 +644,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             aiButton.setVisibility(View.GONE);
         }
         aiButton.setOnClickListener(v -> {
+            if (chatActivity != null && org.cryptogram.Groups.refuseAi(currentAccount, chatActivity.getDialogId())) return;
             if (listView.isInSelectionMode()) {
                 onAiStyleSelection();
             } else {
@@ -1385,6 +1401,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void onAiStyleSelection() {
+        if (chatActivity != null && org.cryptogram.Groups.refuseAi(currentAccount, chatActivity.getDialogId())) return;
         final RichEditorListView.SelectionEdit edit = listView.beginSelectionEdit();
         if (edit == null) return;
         final TL_iv.RichMessage rich = edit.extractRichMessage();
@@ -1791,6 +1808,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         openAttach(DEFAULT_ATTACH_LAYOUTS, 0);
     }
     private void openAttach(int allowedLayouts, int initialLayoutType) {
+        if (listView.refusesFiles()) return;
         listView.pendingInsertRow = listView.findFocusedRow();
         ChatAttachAlert chatAttachAlert = new ChatAttachAlert(getContext(), this, false, false, true, getResourceProvider());
         chatAttachAlert.setDelegate(new ChatAttachAlert.ChatAttachViewDelegate() {
@@ -1918,6 +1936,10 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         sendButton.animate().alpha(enabled ? 1.0f : 0.5f).setDuration(150).start();
     }
 
+    private boolean isPrivateChat() {
+        return chatActivity != null && org.cryptogram.Groups.isPrivate(currentAccount, chatActivity.getDialogId());
+    }
+
     private boolean isSendLocked() {
         return !MessagesController.getInstance(currentAccount).richEditorAllowed()
             && !UserConfig.getInstance(currentAccount).isPremium()
@@ -1938,6 +1960,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void openLocationPicker(BlockRow row) {
+        if (listView.refusesFiles()) return;
         if (row == null || !(row.block instanceof TL_iv.pageBlockMap)) return;
         if (!AndroidUtilities.isMapsInstalled(this)) return;
         final ChatAttachAlert pickerAlert = new ChatAttachAlert(getContext(), this, false, false, false, getResourceProvider());
@@ -1999,9 +2022,14 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         }
         if (chatActivity == null) return;
         if (!listView.hasAnyText()) return;
+        if (isPrivateChat() && listView.isLossy()) {
+            org.cryptogram.Groups.refuseIfLocked(currentAccount, chatActivity.getDialogId());
+            listView.convertToSimple();
+            return;
+        }
         if (listView.hasPendingUploads()) return;
         if (!listView.isWithinLimits()) { updateSendButtonEnabled(); return; }
-        if (!MessagesController.getInstance(currentAccount).richEditorAllowed()) {
+        if (!MessagesController.getInstance(currentAccount).richEditorAllowed() || isPrivateChat()) {
             final ChatActivityEnterView enterView = chatActivity.getChatActivityEnterView();
             if (enterView == null) return;
             sent = true;
@@ -2565,6 +2593,18 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private boolean persistedDraftOnEnd;
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateSecure(true);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        updateSecure(false);
+    }
 
     @Override
     public void onFragmentDestroy() {

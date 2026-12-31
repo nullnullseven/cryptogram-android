@@ -141,6 +141,7 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
             @Override public boolean onReorderMove(float screenX, float screenY) { return toolbar != null && toolbar.onReorderMove(screenX, screenY); }
             @Override public void onReorderEnd() { if (toolbar != null) toolbar.onReorderEnd(); }
         });
+        listView.setPrivately(() -> org.cryptogram.Groups.isPrivate(currentAccount, parentAlert.getDialogId()), () -> org.cryptogram.Groups.refuseIfLocked(currentAccount, parentAlert.getDialogId()));
         listView.setAdaptiveLinkDialogs(false);
         listView.setAllowTapAboveContent(false);
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
