@@ -199,6 +199,10 @@ public final class Groups {
         return !Extras.lockedShots() && opens(account, dialogId);
     }
 
+    public static boolean marks(int account, long dialogId) {
+        return Extras.simpleLook() && opens(account, dialogId);
+    }
+
     static boolean opens(int account, long dialogId) {
         return !Duress.isActive() && isLocked(account, dialogId);
     }
