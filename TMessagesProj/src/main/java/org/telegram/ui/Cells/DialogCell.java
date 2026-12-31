@@ -1590,6 +1590,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
 
+            if (cryptogramLocked()) {
+                drawNameLock = true;
+                nameLockTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 12.5f : 16.5f);
+                if (!LocaleController.isRTL) {
+                    nameLockLeft = nameLeft;
+                    nameLeft += Theme.dialogs_lockDrawable.getIntrinsicWidth() + dp(4);
+                } else {
+                    nameLockLeft = getMeasuredWidth() - dp(messagePaddingStart + 4) - Theme.dialogs_lockDrawable.getIntrinsicWidth();
+                }
+            }
+
             int lastDate = lastMessageDate;
             if (lastMessageDate == 0 && message != null) {
                 lastDate = message.messageOwner.date;
@@ -4201,7 +4212,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 if (currentDialogFolderId != 0) {
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_nameArchived, resourcesProvider));
-                } else if (encryptedChat != null || customDialog != null && customDialog.type == 2) {
+                } else if (encryptedChat != null || customDialog != null && customDialog.type == 2 || drawNameLock) {
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_secretName, resourcesProvider));
                 } else {
                     Theme.dialogs_namePaint[paintIndex].setColor(Theme.dialogs_namePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_name, resourcesProvider));
@@ -4892,7 +4903,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator || isDialogCell && currentDialogId != 0 && org.cryptogram.Extras.simpleLook()) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
@@ -6281,6 +6292,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         void openHiddenStories();
     }
 
+    private boolean cryptogramLocked() {
+        return isDialogCell && encryptedChat == null && currentDialogFolderId == 0 && !isTopic && org.cryptogram.Groups.marks(currentAccount, currentDialogId);
+    }
+
     private class DialogUpdateHelper {
 
         public long lastDrawnDialogId;
@@ -6336,7 +6351,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     printingType = null;
                 }
             }
-            int sizeHash = getMeasuredWidth() + (getMeasuredHeight() << 16);
+            int sizeHash = getMeasuredWidth() + (getMeasuredHeight() << 16) + (cryptogramLocked() ? 1 << 15 : 0);
             int topicCount = 0;
             if (isForumCell()) {
                 ArrayList<TLRPC.TL_forumTopic> topics = MessagesController.getInstance(currentAccount).getTopicsController().getTopics(-currentDialogId);

@@ -1296,6 +1296,7 @@ public class FilterTabsView extends FrameLayout {
         animatingIndicator = false;
     }
 
+    public boolean cryptogramFlat;
     BlurredBackgroundDrawable blurredBackgroundDrawable;
 
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
@@ -1649,6 +1650,11 @@ public class FilterTabsView extends FrameLayout {
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
             selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
             selectorDrawable.setAlpha(31);
+            if (cryptogramFlat) {
+                final int bottom = listView.getBottom();
+                selectorDrawable.setBounds((int) (indicatorX - dp(4) - add), bottom - dp(3), (int) (indicatorX + indicatorWidth + dp(4) + add), bottom);
+                selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
+            }
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1667,7 +1673,13 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        canvas.clipPath(clipPath);
+        if (cryptogramFlat) {
+            final int bottom = getMeasuredHeight() - getPaddingBottom();
+            canvas.clipRect(0, 0, getMeasuredWidth(), bottom);
+            canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        } else {
+            canvas.clipPath(clipPath);
+        }
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
