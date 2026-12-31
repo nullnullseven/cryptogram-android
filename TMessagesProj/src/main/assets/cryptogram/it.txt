@@ -650,3 +650,7 @@ offline.ai=La traduzione sul telefono è attiva, quindi l’IA non traduce: invi
 apk.title=Installare un’app da una chat?
 apk.text=Così si diffondono spesso programmi che rubano denaro, codici SMS e account. Si spacciano per foto, tracciamento pacchi, una banca o un «acceleratore di Telegram». Anche se il file arriva da un conoscente, il suo account può essere stato violato.\n\nÈ più sicuro installare le app da uno store, da un repository o dal sito ufficiale.
 apk.open=Apri comunque
+friends.row=Trova conoscenti
+friends.title=Trovare conoscenti dalla rubrica?
+friends.text=Telegram riceverà nomi e numeri della tua rubrica, anche di persone che non sono su Telegram. Verranno inviati anche i nuovi contatti.\n\nCosì vedrai quali conoscenti sono già su Telegram. Puoi farne a meno: cerca la persona per nome utente o aggiungi solo il suo numero.\n\nPuoi disattivare ed eliminare quanto inviato nelle impostazioni della privacy.
+friends.on=Attiva

@@ -528,6 +528,20 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     return;
                 }
 
+                if (section == 0 && listViewAdapter.cryptogramIsFriendsRow(row)) {
+                    org.cryptogram.Friends.ask(ContactsActivity.this, () -> {
+                        UserConfig.getInstance(currentAccount).syncContacts = true;
+                        UserConfig.getInstance(currentAccount).saveConfig(false);
+                        listViewAdapter.notifyDataSetChanged();
+                        if (ContactsController.hasContactsPermission()) {
+                            ContactsController.getInstance(currentAccount).forceImportContacts();
+                        } else {
+                            askForPermissons(false);
+                        }
+                    });
+                    return;
+                }
+
                 if (!selectedContacts.isEmpty() && view instanceof UserCell) {
                     UserCell userCell = (UserCell) view;
                     showOrUpdateActionMode(userCell);

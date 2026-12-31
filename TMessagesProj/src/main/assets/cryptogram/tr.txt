@@ -650,3 +650,7 @@ offline.ai=Telefonda çeviri açık, bu yüzden yapay zekâ çevirmez: metni Tel
 apk.title=Sohbetten uygulama yüklensin mi?
 apk.text=Para, SMS kodu ve hesap çalan programlar sık sık böyle yayılır. Fotoğraf, kargo takibi, banka veya “Telegram hızlandırıcı” gibi görünürler. Dosyayı bir tanıdık göndermiş olsa bile hesabı ele geçirilmiş olabilir.\n\nUygulamaları mağazadan, depodan (repository) veya resmi siteden yüklemek daha güvenlidir.
 apk.open=Yine de aç
+friends.row=Tanıdıkları bul
+friends.title=Tanıdıklar rehberden bulunsun mu?
+friends.text=Telegram, rehberinizdeki adları ve numaraları, Telegram’da olmayan kişilerinkiler dahil, alır. Yeni kayıtlar da gönderilir.\n\nBöylece hangi tanıdıklarınızın Telegram’da olduğunu görürsünüz. Bunsuz da olur: kişiyi kullanıcı adıyla arayın veya yalnızca onun numarasını ekleyin.\n\nGizlilik ayarlarından kapatabilir ve gönderilenleri silebilirsiniz.
+friends.on=Aç

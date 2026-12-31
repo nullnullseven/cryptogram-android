@@ -650,3 +650,7 @@ offline.ai=Translation on the phone is on, so the AI does not translate: it woul
 apk.title=Install an app from a chat?
 apk.text=This is a common way to spread programs that steal money, SMS codes and accounts. They pose as photos, parcel tracking, a bank or a “Telegram accelerator”. Even if a friend sent the file, their account may have been hacked.\n\nIt is safer to install apps from a store, a repository or the official site.
 apk.open=Open anyway
+friends.row=Find people I know
+friends.title=Find people from your phone book?
+friends.text=Telegram will get the names and numbers from your phone book, even of people who are not on Telegram. New entries will be sent too.\n\nThis shows which people you know are already on Telegram. You can do without it: search for a person by username or add just their number.\n\nYou can turn this off and delete what was sent in the privacy settings.
+friends.on=Turn on

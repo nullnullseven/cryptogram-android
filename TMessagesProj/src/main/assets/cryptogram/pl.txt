@@ -650,3 +650,7 @@ offline.ai=Tłumaczenie na telefonie jest włączone, więc AI nie tłumaczy: wy
 apk.title=Zainstalować aplikację z czatu?
 apk.text=Tak często rozprowadza się programy, które kradną pieniądze, kody SMS i konta. Podszywają się pod zdjęcia, śledzenie paczek, bank lub „przyspieszacz Telegrama”. Nawet jeśli plik przysłał znajomy, jego konto mogło zostać przejęte.\n\nBezpieczniej instalować aplikacje ze sklepu, z repozytorium lub z oficjalnej strony.
 apk.open=Otwórz mimo to
+friends.row=Znajdź znajomych
+friends.title=Znaleźć znajomych z książki telefonicznej?
+friends.text=Telegram otrzyma imiona i numery z twojej książki telefonicznej, także osób, których nie ma w Telegramie. Nowe wpisy też będą wysyłane.\n\nDzięki temu zobaczysz, kto ze znajomych jest już w Telegramie. Można się bez tego obejść: znajdź osobę po nazwie użytkownika lub dodaj tylko jej numer.\n\nWyłączyć i usunąć wysłane dane można w ustawieniach prywatności.
+friends.on=Włącz

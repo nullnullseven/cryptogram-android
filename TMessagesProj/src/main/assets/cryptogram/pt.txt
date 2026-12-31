@@ -650,3 +650,7 @@ offline.ai=A tradução no telefone está ativada, por isso a IA não traduz: el
 apk.title=Instalar um app de uma conversa?
 apk.text=É assim que muitas vezes se espalham programas que roubam dinheiro, códigos SMS e contas. Eles se passam por fotos, rastreio de encomendas, banco ou “acelerador do Telegram”. Mesmo que um conhecido tenha enviado o arquivo, a conta dele pode ter sido invadida.\n\nÉ mais seguro instalar apps de uma loja, de um repositório ou do site oficial.
 apk.open=Abrir mesmo assim
+friends.row=Encontrar conhecidos
+friends.title=Encontrar conhecidos pela agenda?
+friends.text=O Telegram receberá os nomes e números da sua agenda, mesmo de pessoas que não estão no Telegram. Novos contatos também serão enviados.\n\nAssim você verá quais conhecidos já estão no Telegram. Dá para ficar sem isso: procure a pessoa pelo nome de usuário ou adicione apenas o número dela.\n\nVocê pode desativar e apagar o que foi enviado nas configurações de privacidade.
+friends.on=Ativar

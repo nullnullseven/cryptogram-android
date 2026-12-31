@@ -691,6 +691,15 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 archiveChats = !archiveChats;
                 cell.setChecked(archiveChats);
             } else if (position == contactsSyncRow) {
+                if (!newSync && org.cryptogram.Friends.ask(this, () -> {
+                    newSync = true;
+                    if (view instanceof TextCheckCell) {
+                        ((TextCheckCell) view).setChecked(true);
+                    }
+                    org.cryptogram.Friends.permit(getParentActivity());
+                })) {
+                    return;
+                }
                 newSync = !newSync;
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(newSync);
