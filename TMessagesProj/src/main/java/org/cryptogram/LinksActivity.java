@@ -1,12 +1,19 @@
 package org.cryptogram;
 
 import static org.cryptogram.Lang.t;
+import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.TextView;
 
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -31,6 +38,8 @@ public class LinksActivity extends UniversalFragment {
             {"QQ Browser", "open.qq", "https://citizenlab.ca/2016/03/privacy-security-issues-qq-browser/"},
     };
 
+    private TextView good, bad;
+
     @Override
     public boolean onFragmentCreate() {
         return !Duress.isActive() && super.onFragmentCreate();
@@ -38,6 +47,8 @@ public class LinksActivity extends UniversalFragment {
 
     @Override
     public View createView(Context context) {
+        good = title(context, t("open.browsers"), Theme.key_windowBackgroundWhiteGreenText);
+        bad = title(context, t("open.avoid"), Theme.key_text_RedRegular);
         final View view = super.createView(context);
         listView.setSections();
         return view;
@@ -53,18 +64,29 @@ public class LinksActivity extends UniversalFragment {
         items.add(UItem.asRadio(PHONE, t("open.phone")).setChecked(!Extras.linksInside()));
         items.add(UItem.asRadio(INSIDE, t("open.inside")).setChecked(Extras.linksInside()));
         items.add(UItem.asShadow(t(Extras.linksInside() ? "open.insideNote" : "open.phoneNote")));
-        items.add(UItem.asHeader(t("open.browsers")));
+        items.add(UItem.asCustomShadow(good));
         for (int i = 0; i < BROWSERS.length; i++) {
             items.add(UItem.asButton(BROWSER + i, R.drawable.msg2_language, BROWSERS[i][0]));
             items.add(UItem.asShadow(t(BROWSERS[i][1])));
         }
         items.add(UItem.asShadow(t("open.browsersNote")));
-        items.add(UItem.asHeader(t("open.avoid")));
+        items.add(UItem.asCustomShadow(bad));
         for (int i = 0; i < AVOID.length; i++) {
             items.add(UItem.asButton(AVOIDED + i, R.drawable.msg_report, AVOID[i][0]).red());
             items.add(UItem.asShadow(t(AVOID[i][1])));
         }
         items.add(UItem.asShadow(t("open.avoidNote")));
+    }
+
+    private TextView title(Context context, String text, int color) {
+        final TextView view = new TextView(context);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        view.setTypeface(AndroidUtilities.bold());
+        view.setTextColor(getThemedColor(color));
+        view.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+        view.setPadding(dp(21), dp(14), dp(21), dp(10));
+        view.setText(text);
+        return view;
     }
 
     @Override
