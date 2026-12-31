@@ -410,23 +410,11 @@ public class AddressBarList extends FrameLayout {
 
         final boolean hadSuggestions = !suggestions.isEmpty();
 
-        if (TextUtils.isEmpty(input)) {
-            suggestions.clear();
-            listView.adapter.update(true);
-            if (hadSuggestions != !suggestions.isEmpty()) {
-                listView.layoutManager.scrollToPositionWithOffset(0, 0);
-            }
-            return;
+        suggestions.clear();
+        listView.adapter.update(true);
+        if (hadSuggestions) {
+            listView.layoutManager.scrollToPositionWithOffset(0, 0);
         }
-
-        lastTask = new HttpGetTask(result -> AndroidUtilities.runOnUIThread(() -> {
-            suggestions.clear();
-            suggestions.addAll(SearchEngine.getCurrent().extractSuggestions(result));
-            listView.adapter.update(true);
-            if (hadSuggestions != !suggestions.isEmpty()) {
-                listView.layoutManager.scrollToPositionWithOffset(0, 0);
-            }
-        })).execute(SearchEngine.getCurrent().getAutocompleteURL(input));
     }
 
     @Override

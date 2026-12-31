@@ -4199,20 +4199,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         req.phone_number = requestPhone;
                         req.phone_code_hash = phoneHash;
                         req.mnc = "";
-                        String networkOperator = null;
-                        try {
-                            TelephonyManager tm = (TelephonyManager) ApplicationLoader.applicationContext.getSystemService(Context.TELEPHONY_SERVICE);
-                            networkOperator = tm.getNetworkOperator();
-                            if (!TextUtils.isEmpty(networkOperator)) {
-                                final String mcc = networkOperator.substring(0, 3);
-                                final String mnc = networkOperator.substring(3);
-//                                req.mcc = mcc;
-                                req.mnc = mnc;
-                            }
-                        } catch (Exception e) {
-                            FileLog.e(e);
-                        }
-                        String finalNetworkOperator = networkOperator;
                         getConnectionsManager().sendRequest(req, null, ConnectionsManager.RequestFlagWithoutLogin);
                         new AlertDialog.Builder(context)
                                 .setTitle(getString(R.string.RestorePasswordNoEmailTitle))

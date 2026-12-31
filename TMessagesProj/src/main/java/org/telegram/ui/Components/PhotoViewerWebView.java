@@ -289,7 +289,7 @@ public class PhotoViewerWebView extends FrameLayout {
         if (Build.VERSION.SDK_INT >= 21) {
             webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
             CookieManager cookieManager = CookieManager.getInstance();
-            cookieManager.setAcceptThirdPartyCookies(webView, true);
+            cookieManager.setAcceptThirdPartyCookies(webView, false);
         }
 
         webView.setWebViewClient(new WebViewClient() {

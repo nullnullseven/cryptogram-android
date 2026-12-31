@@ -222,7 +222,7 @@ public class ConnectionsManager extends BaseController {
         String configPath = config.toString();
         boolean enablePushConnection = isPushConnectionEnabled();
         try {
-            systemLangCode = LocaleController.getSystemLocaleStringIso639().toLowerCase();
+            systemLangCode = org.cryptogram.Device.language(LocaleController.getSystemLocaleStringIso639());
             langCode = LocaleController.getLocaleStringIso639().toLowerCase();
             deviceModel = org.cryptogram.Device.MANUFACTURER + org.cryptogram.Device.MODEL;
             PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
@@ -702,7 +702,7 @@ public class ConnectionsManager extends BaseController {
         // Read at each account's first init, so a change takes effect after a restart.
         native_setRustEngine(currentAccount, isMtprotoEngineEnabled(currentAccount));
         native_setConfigKey(currentAccount, org.cryptogram.Vault.sessionKey(), org.cryptogram.Vault.sealsSession());
-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), -1);
         checkConnection();
     }
 
@@ -735,7 +735,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void setSystemLangCode(String langCode) {
-        langCode = langCode.replace('_', '-').toLowerCase();
+        langCode = org.cryptogram.Device.language(langCode);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             native_setSystemLangCode(a, langCode);
         }

@@ -447,7 +447,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         if (!bot) {
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
-            cookieManager.setAcceptThirdPartyCookies(webView, true);
+            cookieManager.setAcceptThirdPartyCookies(webView, false);
             CookieManager.getInstance().flush();
             webView.opener = opener;
         } else {
@@ -493,8 +493,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             useragent = useragent.replaceAll("Version/[\\d\\.]+ ", "");
             if (bot) {
                 final PackageInfo packageInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-                final int perf = SharedConfig.getDevicePerformanceClass();
-                final String perfName = perf == SharedConfig.PERFORMANCE_CLASS_LOW ? "LOW" : perf == SharedConfig.PERFORMANCE_CLASS_AVERAGE ? "AVERAGE" : "HIGH";
+                final String perfName = "AVERAGE";
                 useragent += " Telegram-Android/" + packageInfo.versionName + " (" + capitalizeFirst(org.cryptogram.Device.MANUFACTURER) + " " + org.cryptogram.Device.MODEL + "; Android " + Build.VERSION.RELEASE + "; SDK " + Build.VERSION.SDK_INT + "; " + perfName + ")";
             }
             settings.setUserAgentString(useragent);
