@@ -51,6 +51,7 @@ public final class KeepAlive {
     private static final long WAKE_EVERY = 10 * 60_000L;
 
     private static volatile boolean running;
+    static volatile long lastShown;
     private static BroadcastReceiver receiver;
     private static PowerManager.WakeLock wakeLock;
 
@@ -200,6 +201,7 @@ public final class KeepAlive {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.isValidAccount(a)) {
                     ConnectionsManager.getInstance(a).resumeNetworkMaybe();
+                    ConnectionsManager.onSessionCreated(a);
                 }
             }
         } catch (Throwable e) {
@@ -224,6 +226,12 @@ public final class KeepAlive {
                 .setShowWhen(false)
                 .setOngoing(true)
                 .build();
+    }
+
+    public static void onShown(boolean silent) {
+        if (!silent) {
+            lastShown = System.currentTimeMillis();
+        }
     }
 
     public static boolean isMine(int account, TLRPC.Message message) {

@@ -461,6 +461,16 @@ void setSystemLangCode(JNIEnv *env, jclass c, jint instanceNum, jstring langCode
     }
 }
 
+jlongArray getPushState(JNIEnv *env, jclass c, jint instanceNum) {
+    int64_t state[6];
+    ConnectionsManager::getInstance(instanceNum).getPushState(state);
+    jlongArray result = env->NewLongArray(6);
+    if (result != nullptr) {
+        env->SetLongArrayRegion(result, 0, 6, (const jlong *) state);
+    }
+    return result;
+}
+
 void setConfigKey(JNIEnv *env, jclass c, jint instanceNum, jbyteArray key, jboolean seal) {
     jbyte *bytes = key != nullptr ? env->GetByteArrayElements(key, nullptr) : nullptr;
     ConnectionsManager::getInstance(instanceNum).setConfigKey((const uint8_t *) bytes, bytes != nullptr ? env->GetArrayLength(key) : 0, seal);
@@ -552,6 +562,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_setLangCode", "(ILjava/lang/String;)V", (void *) setLangCode},
         {"native_setRegId", "(ILjava/lang/String;)V", (void *) setRegId},
         {"native_setConfigKey", "(I[BZ)V", (void *) setConfigKey},
+        {"native_getPushState", "(I)[J", (void *) getPushState},
         {"native_setSystemLangCode", "(ILjava/lang/String;)V", (void *) setSystemLangCode},
         {"native_switchBackend", "(IZ)V", (void *) switchBackend},
         {"native_pauseNetwork", "(I)V", (void *) pauseNetwork},
