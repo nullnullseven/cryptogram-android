@@ -142,7 +142,7 @@ public class WebMetadataCache {
         }
     }
 
-    public File getCacheFile() {
+    public static File getCacheFile() {
         return new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "webmetacache.dat");
     }
 
@@ -186,7 +186,7 @@ public class WebMetadataCache {
             final ArrayList<WebMetadata> result = new ArrayList<>();
 
             try {
-                SerializedData stream = new SerializedData(file);
+                SerializedData stream = new SerializedData(org.cryptogram.Vault.unwrap(file));
                 MetadataFile data = new MetadataFile();
                 data.readParams(stream, true);
                 result.addAll(data.array);
@@ -245,7 +245,7 @@ public class WebMetadataCache {
 
             try {
                 FileOutputStream os = new FileOutputStream(file);
-                os.write(stream.toByteArray());
+                os.write(org.cryptogram.Vault.wrap(stream.toByteArray()));
                 os.close();
             } catch (Exception e) {
                 FileLog.e(e);

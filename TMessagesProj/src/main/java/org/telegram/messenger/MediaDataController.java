@@ -5057,7 +5057,7 @@ public class MediaDataController extends BaseController {
             maxShortcuts = 5;
         }
         ArrayList<TLRPC.TL_topPeer> hintsFinal = new ArrayList<>();
-        if (SharedConfig.passcodeHash.length() <= 0) {
+        if (SharedConfig.passcodeHash.length() <= 0 && !org.cryptogram.Vault.quiet()) {
             final ArrayList<TLRPC.TL_topPeer> shown = org.cryptogram.Duress.visibleHints(currentAccount);
             for (int a = 0; a < shown.size(); a++) {
                 hintsFinal.add(shown.get(a));

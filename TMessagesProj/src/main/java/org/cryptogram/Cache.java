@@ -39,7 +39,14 @@ public final class Cache {
     private Cache() {}
 
     private static SharedPreferences prefs() {
-        return ApplicationLoader.applicationContext.getSharedPreferences("cryptogram_vault", Activity.MODE_PRIVATE);
+        return ApplicationLoader.applicationContext.getSharedPreferences("cryptogram_extras", Activity.MODE_PRIVATE);
+    }
+
+    static void settle() {
+        final SharedPreferences old = ApplicationLoader.applicationContext.getSharedPreferences("cryptogram_vault", Activity.MODE_PRIVATE);
+        if (old.contains(WHEN) && prefs().edit().putInt(WHEN, old.getInt(WHEN, NEVER)).commit()) {
+            old.edit().remove(WHEN).commit();
+        }
     }
 
     static int when() {
@@ -51,6 +58,7 @@ public final class Cache {
     }
 
     static void onLock() {
+        Utilities.globalQueue.postRunnable(Vault::tidy);
         final boolean all = when() == LOCK;
         Utilities.cacheClearQueue.postRunnable(() -> {
             Media.wipe();

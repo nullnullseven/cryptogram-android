@@ -437,7 +437,7 @@ public class NewsTranslator {
                 try {
                     File f = file();
                     if (f.exists()) {
-                        SerializedData data = new SerializedData(f);
+                        SerializedData data = new SerializedData(org.cryptogram.Vault.unwrap(f));
                         int version = data.readInt32(false);
                         int count = version == 1 ? data.readInt32(false) : 0;
                         for (int i = 0; i < count; i++) {
@@ -491,7 +491,7 @@ public class NewsTranslator {
                     }
                     File tmp = new File(file().getPath() + ".tmp");
                     try (FileOutputStream out = new FileOutputStream(tmp)) {
-                        out.write(data.toByteArray());
+                        out.write(org.cryptogram.Vault.wrap(data.toByteArray()));
                     }
                     data.cleanup();
                     if (!tmp.renameTo(file())) FileLog.d("news translations: can't save");

@@ -66,7 +66,7 @@ public class BrowserHistory {
             try {
                 final File file = getHistoryFile();
                 if (file.exists()) {
-                    final SerializedData stream = new SerializedData(file);
+                    final SerializedData stream = new SerializedData(org.cryptogram.Vault.unwrap(file));
                     final long count = stream.readInt64(true);
                     for (long i = 0; i < count; ++i) {
                         final BrowserHistory.Entry entry = new BrowserHistory.Entry();
@@ -161,7 +161,7 @@ public class BrowserHistory {
 
                 try {
                     FileOutputStream os = new FileOutputStream(file);
-                    os.write(stream.toByteArray());
+                    os.write(org.cryptogram.Vault.wrap(stream.toByteArray()));
                     os.close();
                 } catch (Exception e) {
                     FileLog.e(e);

@@ -42,7 +42,7 @@ public class ChatsWidgetProvider extends AppWidgetProvider {
     public void onDeleted(Context context, int[] appWidgetIds) {
         super.onDeleted(context, appWidgetIds);
         ApplicationLoader.postInitApplication();
-        SharedPreferences preferences = context.getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
+        SharedPreferences preferences = context.getApplicationContext().getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
         SharedPreferences.Editor editor = preferences.edit();
         for (int a = 0; a < appWidgetIds.length; a++) {
             int accountId = preferences.getInt("account" + appWidgetIds[a], -1);
@@ -75,7 +75,7 @@ public class ChatsWidgetProvider extends AppWidgetProvider {
         intent2.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
         intent2.setData(Uri.parse(intent2.toUri(Intent.URI_INTENT_SCHEME)));
 
-        SharedPreferences preferences = context.getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
+        SharedPreferences preferences = context.getApplicationContext().getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
         boolean deleted = preferences.getBoolean("deleted" + appWidgetId, false);
         int id;
         if (!deleted) {
