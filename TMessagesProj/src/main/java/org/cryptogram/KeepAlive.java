@@ -119,6 +119,7 @@ public final class KeepAlive {
 
     public static void start() {
         Erase.resume();
+        Hidden.createChannel();
         final Context context = ApplicationLoader.applicationContext;
         final Intent intent = new Intent(context, NotificationsService.class);
         try {
@@ -241,7 +242,7 @@ public final class KeepAlive {
 
     static long[] muted(int account) {
         final long[] last = lastMuted;
-        return last != null && last[0] == account ? last : null;
+        return last != null && last[0] == account && !Hidden.hides(account, last[1]) ? last : null;
     }
 
     public static void onShown(boolean silent) {

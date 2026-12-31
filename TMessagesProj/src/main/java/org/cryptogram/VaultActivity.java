@@ -250,7 +250,7 @@ public class VaultActivity extends UniversalFragment {
         }, Gate::watch);
     }
 
-    private EditTextBoldCursor field(LinearLayout page, String hint) {
+    static EditTextBoldCursor field(LinearLayout page, String hint) {
         final EditTextBoldCursor field = new EditTextBoldCursor(page.getContext());
         field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

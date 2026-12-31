@@ -513,7 +513,7 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
                 MessagesController.getInstance(currentAccount).putUsers(r.users, false);
                 MessagesController.getInstance(currentAccount).putChats(r.chats, false);
 
-                for (final TLRPC.Message message : r.messages) {
+                for (final TLRPC.Message message : org.cryptogram.Duress.visibleFound(currentAccount, r.messages)) {
                     final MessageObject messageObject = new MessageObject(currentAccount, message, false, true);
                     sharedAudio.add(messageObject);
                 }

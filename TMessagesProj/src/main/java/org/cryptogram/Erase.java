@@ -137,7 +137,9 @@ public final class Erase {
     }
 
     public static ArrayList<Long> chosen(int account) {
-        return new ArrayList<>(read(LIST, user(account)).keySet());
+        final ArrayList<Long> ids = new ArrayList<>(read(LIST, user(account)).keySet());
+        ids.removeIf(id -> Hidden.hides(account, id));
+        return ids;
     }
 
     static void choose(int account, Collection<Long> dialogIds) {
@@ -150,6 +152,11 @@ public final class Erase {
         for (long dialogId : dialogIds) {
             final Peer now = peer(account, dialogId), peer = now != null ? now : before.get(dialogId);
             if (peer != null) {
+                peers.add(peer);
+            }
+        }
+        for (Peer peer : before.values()) {
+            if (Hidden.hides(account, peer.id) && !dialogIds.contains(peer.id)) {
                 peers.add(peer);
             }
         }

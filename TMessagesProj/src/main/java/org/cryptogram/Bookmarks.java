@@ -112,7 +112,7 @@ public final class Bookmarks {
     static Set<Long> inFeed(int account) {
         final Set<Long> ids = new HashSet<>();
         for (Map.Entry<Long, Mark> mark : all(account).entrySet()) {
-            if (mark.getValue().inFeed) {
+            if (mark.getValue().inFeed && !Hidden.hides(account, mark.getKey())) {
                 ids.add(mark.getKey());
             }
         }
@@ -262,6 +262,7 @@ public final class Bookmarks {
             final Map<Long, Mark> marks = all(currentAccount);
             ids.clear();
             ids.addAll(marks.keySet());
+            ids.removeIf(id -> Hidden.hides(currentAccount, id));
             Collections.reverse(ids);
             for (int i = 0; i < ids.size(); i++) {
                 final Mark mark = marks.get(ids.get(i));

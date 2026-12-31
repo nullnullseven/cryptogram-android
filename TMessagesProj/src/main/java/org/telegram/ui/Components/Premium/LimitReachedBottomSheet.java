@@ -2531,6 +2531,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
                 chats.clear();
                 chats.addAll(res.chats);
+                org.cryptogram.Duress.removeHidden(currentAccount, chats, chat -> -chat.id);
                 loading = false;
                 enterAnimator.showItemsAnimated(chatsTitleRow + 4);
                 int savedTop = 0;
@@ -2685,6 +2686,12 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         ConnectionsManager.getInstance(currentAccount).sendRequest(inactiveChannelsRequest, ((response, error) -> {
             if (error == null) {
                 final TLRPC.TL_messages_inactiveChats chats = (TLRPC.TL_messages_inactiveChats) response;
+                for (int i = Math.min(chats.chats.size(), chats.dates.size()) - 1; i >= 0; i--) {
+                    if (org.cryptogram.Duress.hides(currentAccount, -chats.chats.get(i).id)) {
+                        chats.chats.remove(i);
+                        chats.dates.remove(i);
+                    }
+                }
                 final ArrayList<String> signatures = new ArrayList<>();
                 final int count = Math.min(chats.chats.size(), chats.dates.size());
                 for (int i = 0; i < count; i++) {

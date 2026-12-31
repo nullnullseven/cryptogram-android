@@ -1329,6 +1329,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                 }
                 adminedChannelCells.clear();
                 TLRPC.TL_messages_chats res = (TLRPC.TL_messages_chats) response;
+                org.cryptogram.Duress.removeHidden(currentAccount, res.chats, chat -> -chat.id);
 
                 for (int a = 0; a < res.chats.size(); a++) {
                     AdminedChannelCell adminedChannelCell = new AdminedChannelCell(getParentActivity(), view -> {

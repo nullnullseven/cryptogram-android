@@ -873,7 +873,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
                 messagesController.putUsers(res.users, false);
                 messagesController.putChats(res.chats, false);
 
-                for (TLRPC.Message message : res.messages) {
+                for (TLRPC.Message message : org.cryptogram.Duress.visibleFound(account, res.messages)) {
                     final MediaController.AudioEntry audioEntry = new MediaController.AudioEntry();
                     audioEntry.messageObject = new MessageObject(account, message, false, true);
 

@@ -1951,6 +1951,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         }
                     }
 
+                    org.cryptogram.Duress.removeHiddenMessages(accountInstance.getCurrentAccount(), messageObjects);
                     AndroidUtilities.runOnUIThread(() -> {
                         if (requestId != requestIndex) {
                             return;

@@ -341,6 +341,12 @@ public class TooManyCommunitiesActivity extends BaseFragment {
         getConnectionsManager().sendRequest(inactiveChannelsRequest, ((response, error) -> {
             if (error == null) {
                 final TLRPC.TL_messages_inactiveChats chats = (TLRPC.TL_messages_inactiveChats) response;
+                for (int i = Math.min(chats.chats.size(), chats.dates.size()) - 1; i >= 0; i--) {
+                    if (org.cryptogram.Duress.hides(currentAccount, -chats.chats.get(i).id)) {
+                        chats.chats.remove(i);
+                        chats.dates.remove(i);
+                    }
+                }
                 final ArrayList<String> signatures = new ArrayList<>();
                 for (int i = 0; i < chats.chats.size(); i++) {
                     TLRPC.Chat chat = chats.chats.get(i);

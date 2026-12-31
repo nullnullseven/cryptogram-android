@@ -3483,6 +3483,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setCastShadows(false);
             actionBar.setClipContent(true);
         //}
+        actionBar.setOnLongClickListener(v -> isMainDialogList() && folderId == 0 && communityId == 0 && !actionBar.isActionModeShowed() && !actionBar.isSearchFieldVisible() && org.cryptogram.Hidden.ask(this));
         actionBar.setTitleActionRunnable(() -> {
             if (initialDialogsType != DIALOGS_TYPE_WIDGET) {
                 hideFloatingButton(false);

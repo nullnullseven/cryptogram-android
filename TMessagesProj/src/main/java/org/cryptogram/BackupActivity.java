@@ -162,6 +162,9 @@ public class BackupActivity extends UniversalFragment {
         groups.clear();
         if (sizes != null) {
             for (Map.Entry<Long, Long> e : sizes.groups.entrySet()) {
+                if (Hidden.hides(currentAccount, e.getKey())) {
+                    continue;
+                }
                 TLRPC.Chat chat = e.getKey() < 0 ? MessagesController.getInstance(currentAccount).getChat(-e.getKey()) : null;
                 TLRPC.User user = e.getKey() > 0 ? MessagesController.getInstance(currentAccount).getUser(e.getKey()) : null;
                 String title = user != null ? UserObject.getUserName(user) : chat != null ? chat.title : e.getKey() > 0 ? t("copy.personal") : t("copy.group");

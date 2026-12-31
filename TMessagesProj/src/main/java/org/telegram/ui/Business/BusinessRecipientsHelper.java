@@ -456,12 +456,13 @@ public class BusinessRecipientsHelper {
 
     private void selectChatsFor(boolean include) {
         final ArrayList<Long> arrayList = include ? alwaysShow : neverShow;
-        final UsersSelectActivity fragment = new UsersSelectActivity(include, arrayList, getFlags()).asPrivateChats();
+        final UsersSelectActivity fragment = new UsersSelectActivity(include, org.cryptogram.Duress.visibleIds(currentAccount, arrayList), getFlags()).asPrivateChats();
         fragment.noChatTypes = bot && !exclude && !include;
         fragment.allowSelf = false;
         fragment.allowBots = bot;
         fragment.doNotNewChats = !include && doNotExcludeNewChats;
-        fragment.setDelegate((ids, flags) -> {
+        fragment.setDelegate((chosen, flags) -> {
+            final ArrayList<Long> ids = org.cryptogram.Duress.keepHidden(currentAccount, new ArrayList<>(arrayList), chosen);
             if (include) {
                 includeFlags = flags;
                 alwaysShow.clear();

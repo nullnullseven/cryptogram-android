@@ -130,6 +130,9 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
                     MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
                     for (int i = 0; i < msgs.messages.size(); ++i) {
                         final TLRPC.Message msg = msgs.messages.get(i);
+                        if (org.cryptogram.Duress.hides(currentAccount, MessageObject.getDialogId(msg))) {
+                            continue;
+                        }
                         final MessageObject messageObject = new MessageObject(currentAccount, msg, false, true);
                         messageObject.setQuery(finalQuery);
                         messages.add(messageObject);

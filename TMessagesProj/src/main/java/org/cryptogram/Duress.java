@@ -110,6 +110,7 @@ public final class Duress {
         prefs().edit().clear().commit();
         Extras.forgetFeed();
         hidden.clear();
+        Hidden.clear();
         others = Collections.emptySet();
         if (active) {
             active = false;
@@ -171,6 +172,7 @@ public final class Duress {
             return;
         }
         if (value) {
+            Hidden.close();
             Erase.begin();
             Cache.onSpare();
             hideOthers();
@@ -217,8 +219,21 @@ public final class Duress {
         }
     }
 
+    private static boolean hiding(int account) {
+        return active || Hidden.any(account);
+    }
+
+    static void refreshHidden(int account) {
+        refresh(account);
+        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> MessagesStorage.getInstance(account).resetAllUnreadCounters(false));
+        MessagesController.getInstance(account).getSavedMessagesController().cryptogramRefresh();
+        MediaDataController.getInstance(account).buildShortcuts();
+        refreshWidgets();
+        org.telegram.messenger.TelegramMediaSession.cryptogramReset();
+    }
+
     private static void refresh(int account) {
-        if (active) {
+        if (hiding(account)) {
             NotificationsController.getInstance(account).cryptogramForgetHidden();
         }
         MessagesController.getInstance(account).sortDialogs(new LongSparseArray<>());
@@ -239,6 +254,10 @@ public final class Duress {
         boolean result = screensStale;
         screensStale = false;
         return result;
+    }
+
+    static void setScreensStale() {
+        screensStale = true;
     }
 
     static boolean covered() {
@@ -384,11 +403,14 @@ public final class Duress {
     private static ArrayList<Long> concealed(int account) {
         Set<Long> all = new HashSet<>(hiddenSet(account));
         all.addAll(Groups.touched(account));
+        all.addAll(Hidden.ids(account));
         return new ArrayList<>(all);
     }
 
     public static ArrayList<Long> getHidden(int account) {
-        return new ArrayList<>(hiddenSet(account));
+        final ArrayList<Long> ids = new ArrayList<>(hiddenSet(account));
+        ids.removeIf(id -> Hidden.hides(account, id));
+        return ids;
     }
 
     public static void setHidden(int account, Collection<Long> dialogIds) {
@@ -398,6 +420,11 @@ public final class Duress {
         }
         Set<Long> set = ConcurrentHashMap.newKeySet();
         set.addAll(dialogIds);
+        for (Long id : hiddenSet(account)) {
+            if (Hidden.hides(account, id)) {
+                set.add(id);
+            }
+        }
         hidden.put(userId, set);
         save(userId, set);
     }
@@ -445,6 +472,7 @@ public final class Duress {
             return;
         }
         Erase.onMigrated(account, -chat.id, chat.migrated_to);
+        Hidden.onMigrated(account, -chat.id, -chat.migrated_to.channel_id);
         Set<Long> set = hiddenSet(account);
         if (set.contains(-chat.id) && set.add(-chat.migrated_to.channel_id)) {
             save(UserConfig.getInstance(account).getClientUserId(), set);
@@ -452,7 +480,11 @@ public final class Duress {
     }
 
     public static boolean hides(int account, long dialogId) {
-        return active && (conceals(account, dialogId) || Bookmarks.isSecret(account, dialogId));
+        return Hidden.hides(account, dialogId) || active && (conceals(account, dialogId) || Bookmarks.isSecret(account, dialogId));
+    }
+
+    public static boolean refuses(int account, long dialogId) {
+        return hides(account, dialogId) && (active || !Hidden.allows(account, dialogId));
     }
 
     private static boolean conceals(int account, long dialogId) {
@@ -474,7 +506,7 @@ public final class Duress {
     }
 
     public static boolean hidesObject(int account, Object object) {
-        if (!active) {
+        if (!hiding(account)) {
             return false;
         }
         if (object instanceof TLRPC.User) {
@@ -488,7 +520,7 @@ public final class Duress {
     }
 
     public static boolean hidesFound(int account, Object object) {
-        return object instanceof TLRPC.Chat ? conceals(account, -((TLRPC.Chat) object).id) : hidesObject(account, object);
+        return object instanceof TLRPC.Chat ? conceals(account, -((TLRPC.Chat) object).id) || Hidden.hides(account, -((TLRPC.Chat) object).id) : hidesObject(account, object);
     }
 
     public static boolean forgetsPlace(int account, long dialogId) {
@@ -512,7 +544,7 @@ public final class Duress {
     }
 
     public static boolean blocks(BaseFragment fragment) {
-        if (!active || fragment == null) {
+        if (fragment == null) {
             return false;
         }
         if (hidesAccount(fragment.getCurrentAccount())) {
@@ -524,14 +556,18 @@ public final class Duress {
         }
         int account = fragment.getCurrentAccount();
         int encId = args.getInt("enc_id", 0);
-        return blocked(account, args.getLong("user_id", 0))
+        if (!Hidden.allows(account, args.getLong("user_id", 0)) || !Hidden.allows(account, -args.getLong("chat_id", 0))
+                || !Hidden.allows(account, args.getLong("dialog_id", 0)) || encId != 0 && !Hidden.allows(account, DialogObject.makeEncryptedDialogId(encId))) {
+            return true;
+        }
+        return active && (blocked(account, args.getLong("user_id", 0))
                 || conceals(account, -args.getLong("chat_id", 0))
                 || blocked(account, args.getLong("dialog_id", 0))
-                || encId != 0 && hides(account, DialogObject.makeEncryptedDialogId(encId));
+                || encId != 0 && hides(account, DialogObject.makeEncryptedDialogId(encId)));
     }
 
     public static ArrayList<TLRPC.Dialog> visible(int account, ArrayList<TLRPC.Dialog> dialogs) {
-        if (!active) {
+        if (!hiding(account)) {
             return dialogs;
         }
         ArrayList<TLRPC.Dialog> result = new ArrayList<>(dialogs.size());
@@ -544,9 +580,43 @@ public final class Duress {
         return result;
     }
 
+    public static ArrayList<org.telegram.tgnet.tl.TL_stories.PeerStories> visibleStories(int account, ArrayList<org.telegram.tgnet.tl.TL_stories.PeerStories> stories) {
+        if (!hiding(account)) {
+            return stories;
+        }
+        final ArrayList<org.telegram.tgnet.tl.TL_stories.PeerStories> result = new ArrayList<>(stories);
+        removeHidden(account, result, story -> DialogObject.getPeerDialogId(story.peer));
+        return result;
+    }
+
+    public static boolean hidesSome(int account) {
+        return hiding(account);
+    }
+
+    public static ArrayList<TLRPC.Message> visibleFound(int account, ArrayList<TLRPC.Message> messages) {
+        if (!hiding(account) || messages == null) {
+            return messages;
+        }
+        ArrayList<TLRPC.Message> result = new ArrayList<>(messages);
+        removeHidden(account, result, MessageObject::getDialogId);
+        return result;
+    }
+
+    public static ArrayList<TLRPC.Peer> visiblePeers(int account, ArrayList<TLRPC.Peer> peers) {
+        if (!hiding(account) || peers == null) {
+            return peers;
+        }
+        ArrayList<TLRPC.Peer> result = new ArrayList<>(peers);
+        result.removeIf(peer -> hidesFound(account, MessagesController.getInstance(account).getUserOrChat(DialogObject.getPeerDialogId(peer))));
+        return result;
+    }
+
     public static ArrayList<TLRPC.TL_topPeer> visibleHints(int account) {
-        ArrayList<TLRPC.TL_topPeer> hints = MediaDataController.getInstance(account).hints;
-        if (!active) {
+        return visibleHints(account, MediaDataController.getInstance(account).hints);
+    }
+
+    public static ArrayList<TLRPC.TL_topPeer> visibleHints(int account, ArrayList<TLRPC.TL_topPeer> hints) {
+        if (!hiding(account)) {
             return hints;
         }
         ArrayList<TLRPC.TL_topPeer> result = new ArrayList<>(hints.size());
@@ -559,14 +629,14 @@ public final class Duress {
     }
 
     public static <T> void removeHidden(int account, Collection<T> list, java.util.function.ToLongFunction<T> dialogId) {
-        if (active && list != null) {
+        if (hiding(account) && list != null) {
             list.removeIf(item -> hides(account, dialogId.applyAsLong(item)));
         }
     }
 
     public static ArrayList<TLRPC.TL_contact> visibleContacts(int account) {
         ArrayList<TLRPC.TL_contact> contacts = ContactsController.getInstance(account).contacts;
-        if (!active || contacts == null) {
+        if (!hiding(account) || contacts == null) {
             return contacts;
         }
         contacts = new ArrayList<>(contacts);
@@ -576,7 +646,7 @@ public final class Duress {
 
     public static LongSparseIntArray visibleBlocked(int account) {
         LongSparseIntArray blocked = MessagesController.getInstance(account).blockePeers;
-        if (!active) {
+        if (!hiding(account)) {
             return blocked;
         }
         LongSparseIntArray result = new LongSparseIntArray();
@@ -588,8 +658,13 @@ public final class Duress {
         return result;
     }
 
+    public static int visibleBlockedCount(int account) {
+        final MessagesController controller = MessagesController.getInstance(account);
+        return controller.totalBlockedCount <= 0 ? controller.totalBlockedCount : Math.max(0, controller.totalBlockedCount - controller.blockePeers.size() + visibleBlocked(account).size());
+    }
+
     public static ArrayList<Long> visibleIds(int account, ArrayList<Long> ids) {
-        if (!active || ids == null) {
+        if (!hiding(account) || ids == null) {
             return ids;
         }
         ArrayList<Long> result = new ArrayList<>(ids);
@@ -598,7 +673,7 @@ public final class Duress {
     }
 
     public static ArrayList<Long> keepHidden(int account, ArrayList<Long> before, ArrayList<Long> edited) {
-        if (!active || before == null) {
+        if (!hiding(account) || before == null) {
             return edited;
         }
         ArrayList<Long> result = new ArrayList<>(edited);
@@ -624,7 +699,7 @@ public final class Duress {
     }
 
     public static void removeHiddenMessages(int account, Collection<MessageObject> messages) {
-        if (!active || messages == null) {
+        if (!hiding(account) || messages == null) {
             return;
         }
         for (Iterator<MessageObject> it = messages.iterator(); it.hasNext(); ) {
@@ -652,7 +727,7 @@ public final class Duress {
 
     public static void removeHiddenUnread(int account, LongSparseArray<Integer> dialogs, ArrayList<TLRPC.Message> messages,
                                           ArrayList<MessageObject> push, Collection<NotificationsController.StoryNotification> stories) {
-        if (!active) {
+        if (!hiding(account)) {
             return;
         }
         if (dialogs != null) {

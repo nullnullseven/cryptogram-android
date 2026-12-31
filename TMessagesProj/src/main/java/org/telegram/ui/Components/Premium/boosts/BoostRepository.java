@@ -717,7 +717,7 @@ public class BoostRepository {
                 List<TLRPC.User> result = new ArrayList<>();
                 for (int a = 0; a < res.users.size(); a++) {
                     TLRPC.User user = res.users.get(a);
-                    if (!user.self && !UserObject.isDeleted(user) && (allowBots || !user.bot) && !UserObject.isService(user.id)) {
+                    if (!org.cryptogram.Duress.hidesFound(UserConfig.selectedAccount, user) && !user.self && !UserObject.isDeleted(user) && (allowBots || !user.bot) && !UserObject.isService(user.id)) {
                         result.add(user);
                     }
                 }
@@ -784,7 +784,7 @@ public class BoostRepository {
                 for (int a = 0; a < res.chats.size(); a++) {
                     TLRPC.Chat chat = res.chats.get(a);
                     TLRPC.InputPeer inputPeer = MessagesController.getInputPeer(chat);
-                    if (chat.id != currentChatId && ChatObject.isBoostSupported(chat)) {
+                    if (chat.id != currentChatId && ChatObject.isBoostSupported(chat) && !org.cryptogram.Duress.hidesFound(UserConfig.selectedAccount, chat)) {
                         result.add(inputPeer);
                     }
                 }

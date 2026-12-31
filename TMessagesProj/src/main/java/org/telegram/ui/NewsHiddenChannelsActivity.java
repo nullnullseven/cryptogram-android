@@ -202,7 +202,7 @@ public class NewsHiddenChannelsActivity extends UniversalFragment {
             // leaving after the last unhide: no empty state flash
             if (!leavingEmpty && loaded) items.add(UItem.asButton(-1, getString(R.string.NewsSettingsHiddenEmpty)).setEnabled(false));
         } else {
-            for (Long chatId : hidden) items.add(ChannelRow.of(chatId, this::showRowMenu));
+            for (Long chatId : hidden) if (!org.cryptogram.Duress.hides(currentAccount, -chatId)) items.add(ChannelRow.of(chatId, this::showRowMenu));
             if (hidden.isEmpty() && loaded && !loading) items.add(UItem.asButton(-1, getString(R.string.NoResult)).setEnabled(false));
             if (!endReached && loaded) items.add(UItem.asFlicker(-2, org.telegram.ui.Components.FlickerLoadingView.USERS_TYPE));
         }

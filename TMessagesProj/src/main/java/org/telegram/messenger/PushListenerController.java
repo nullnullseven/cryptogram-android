@@ -377,7 +377,7 @@ public class PushListenerController {
                             } else {
                                 args = null;
                             }
-                            if ((System.currentTimeMillis() - time) < MessagesController.getInstance(account).callRingTimeout && !org.cryptogram.Duress.hides(account, dialogId)) {
+                            if ((System.currentTimeMillis() - time) < MessagesController.getInstance(account).callRingTimeout && !org.cryptogram.Duress.refuses(account, dialogId)) {
                                 VoIPGroupNotification.request(ApplicationLoader.applicationContext, account, dialogId, args != null && args.length > 2 ? args[2] : null, call_id, msg_id, "CONF_VIDEOCALL_REQUEST".equals(loc_key));
                             } else {
                                 VoIPGroupNotification.hide(ApplicationLoader.applicationContext, account, msg_id);

@@ -1271,10 +1271,10 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             final LongSparseArray<TLObject> newMap = new LongSparseArray<>();
 
             final ArrayList<TLRPC.TL_topPeer> bots = new ArrayList<>();
-            bots.addAll(MediaDataController.getInstance(currentAccount).inlineBots);
+            bots.addAll(org.cryptogram.Duress.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).inlineBots));
 
             if (currentChat == null || !(ChatObject.isMonoForum(currentChat) || ChatObject.isChannelAndNotMegaGroup(currentChat))) {
-                bots.addAll(MediaDataController.getInstance(currentAccount).guestBots);
+                bots.addAll(org.cryptogram.Duress.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).guestBots));
             }
 
             final ArrayList<TLRPC.TL_topPeer> inlineBots = sortAndDeduplicateTopPeers(bots);

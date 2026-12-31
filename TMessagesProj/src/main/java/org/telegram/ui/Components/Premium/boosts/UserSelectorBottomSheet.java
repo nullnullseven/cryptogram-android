@@ -158,7 +158,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 m.putChats(r.chats, false);
 
                 final HashSet<Long> dialogIds = new HashSet<>();
-                for (TLRPC.Peer peer : r.my_results) {
+                for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, r.my_results)) {
                     final long did = DialogObject.getPeerDialogId(peer);
                     if (dialogIds.contains(did)) continue;
                     final TLObject obj = m.getUserOrChat(did);
@@ -166,7 +166,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                     searchResult.add(obj);
                     dialogIds.add(did);
                 }
-                for (TLRPC.Peer peer : r.results) {
+                for (TLRPC.Peer peer : org.cryptogram.Duress.visiblePeers(currentAccount, r.results)) {
                     final long did = DialogObject.getPeerDialogId(peer);
                     if (dialogIds.contains(did)) continue;
                     final TLObject obj = m.getUserOrChat(did);

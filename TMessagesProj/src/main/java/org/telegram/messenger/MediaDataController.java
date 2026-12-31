@@ -5058,8 +5058,9 @@ public class MediaDataController extends BaseController {
         }
         ArrayList<TLRPC.TL_topPeer> hintsFinal = new ArrayList<>();
         if (SharedConfig.passcodeHash.length() <= 0) {
-            for (int a = 0; a < hints.size(); a++) {
-                hintsFinal.add(hints.get(a));
+            final ArrayList<TLRPC.TL_topPeer> shown = org.cryptogram.Duress.visibleHints(currentAccount);
+            for (int a = 0; a < shown.size(); a++) {
+                hintsFinal.add(shown.get(a));
                 if (hintsFinal.size() == maxShortcuts - 2) {
                     break;
                 }
@@ -8071,7 +8072,7 @@ public class MediaDataController extends BaseController {
     }
 
     public TLRPC.DraftMessage getDraft(long dialogId, long threadId) {
-        if (org.cryptogram.Duress.hides(currentAccount, dialogId)) {
+        if (org.cryptogram.Duress.refuses(currentAccount, dialogId)) {
             return null;
         }
         LongSparseArray<TLRPC.DraftMessage> threads = drafts.get(dialogId);
@@ -10328,7 +10329,7 @@ public class MediaDataController extends BaseController {
         }
     }
     public DraftVoice getDraftVoice(long dialog_id, long topic_id) {
-        if (org.cryptogram.Duress.hides(currentAccount, dialog_id)) {
+        if (org.cryptogram.Duress.refuses(currentAccount, dialog_id)) {
             return null;
         }
         loadDraftVoiceMessages();

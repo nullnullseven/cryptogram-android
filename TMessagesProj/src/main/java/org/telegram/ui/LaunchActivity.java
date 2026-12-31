@@ -451,7 +451,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
         getWindow().setFormat(PixelFormat.OPAQUE);
 
-        flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
+        flagSecureReason = new FlagSecureReason(getWindow(), () -> org.cryptogram.Hidden.isOpen() || SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
         flagSecureReason.attach();
 
         super.onCreate(savedInstanceState);
@@ -1553,6 +1553,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         SharedConfig.appLocked = true;
         org.cryptogram.WebTraces.onLock();
+        org.cryptogram.Hidden.close();
         if (SecretMediaViewer.hasInstance() && SecretMediaViewer.getInstance().isVisible()) {
             SecretMediaViewer.getInstance().closePhoto(false, false);
         } else if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
@@ -7095,6 +7096,51 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         if (RtmpStreamActivity.instance != null) {
             RtmpStreamActivity.instance.onPause();
+        }
+        if (org.cryptogram.Hidden.close()) {
+            cryptogramCloseStale();
+        }
+    }
+
+    public void cryptogramSecure() {
+        flagSecureReason.invalidate();
+    }
+
+    public boolean cryptogramShowsHidden() {
+        for (INavigationLayout layout : new INavigationLayout[]{actionBarLayout, rightActionBarLayout, layersActionBarLayout}) {
+            if (layout == null) {
+                continue;
+            }
+            for (BaseFragment fragment : new ArrayList<>(layout.getFragmentStack())) {
+                if (org.cryptogram.Duress.blocks(fragment)) {
+                    return true;
+                }
+            }
+        }
+        for (INavigationLayout sheet : sheetFragmentsStack) {
+            for (BaseFragment fragment : new ArrayList<>(sheet.getFragmentStack())) {
+                if (org.cryptogram.Duress.blocks(fragment)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public void cryptogramCloseStale() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (SecretMediaViewer.hasInstance() && SecretMediaViewer.getInstance().isVisible()) {
+            SecretMediaViewer.getInstance().closePhoto(false, false);
+        }
+        if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
+            PhotoViewer.getInstance().closePhoto(false, true);
+        }
+        StoryRecorder.destroyInstance();
+        closeStaleScreens();
+        if (ApplicationLoader.mainInterfacePaused) {
+            actionBarLayout.onPause();
         }
     }
 

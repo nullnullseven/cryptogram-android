@@ -90,12 +90,17 @@ public class SavedMessagesController {
         }
         Collections.sort(dialogs, (d1, d2) -> d2.getDate() - d1.getDate());
         allDialogs.addAll(dialogs);
+        org.cryptogram.Duress.removeHidden(currentAccount, allDialogs, d -> d.dialogId);
         if (notify) {
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.savedMessagesDialogsUpdate);
             if (!hasDialogs() && MessagesController.getInstance(currentAccount).savedViewAsChats) {
                 MessagesController.getInstance(currentAccount).setSavedViewAs(false);
             }
         }
+    }
+
+    public void cryptogramRefresh() {
+        updateAllDialogs(true);
     }
 
     public void remakeMessages() {

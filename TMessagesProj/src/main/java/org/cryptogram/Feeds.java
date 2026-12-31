@@ -154,7 +154,7 @@ final class Feeds {
         final HashSet<String> chosen = chosen(account, feed);
         final Set<Long> marks = new HashSet<>();
         for (long dialogId : Bookmarks.all(account).keySet()) {
-            if (chosen.contains(String.valueOf(dialogId))) {
+            if (chosen.contains(String.valueOf(dialogId)) && !Hidden.hides(account, dialogId)) {
                 marks.add(dialogId);
             }
         }

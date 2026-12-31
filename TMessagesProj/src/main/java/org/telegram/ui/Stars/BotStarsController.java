@@ -584,6 +584,7 @@ public class BotStarsController {
                     TLRPC.messages_Chats chats = (TLRPC.messages_Chats) res;
                     MessagesController.getInstance(currentAccount).putChats(chats.chats, false);
                     adminedChannels.addAll(chats.chats);
+                    org.cryptogram.Duress.removeHidden(currentAccount, adminedChannels, chat -> -chat.id);
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.adminedChannelsLoaded);
             }));

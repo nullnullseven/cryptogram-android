@@ -310,7 +310,7 @@ public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerLis
         contactsLetters.addAll(ContactsController.getInstance(currentAccount).sortedUsersSectionsArray);
         hints.addAll(org.cryptogram.Duress.visibleHints(currentAccount));
         if (filterBots != null && filterBots) {
-            hints.addAll(MediaDataController.getInstance(currentAccount).webapps);
+            hints.addAll(org.cryptogram.Duress.visibleHints(currentAccount, MediaDataController.getInstance(currentAccount).webapps));
         }
         updateList(false, true);
         fixNavigationBar();

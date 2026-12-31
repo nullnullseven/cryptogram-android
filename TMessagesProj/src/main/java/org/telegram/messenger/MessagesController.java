@@ -18682,7 +18682,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                                 continue;
                             }
-                            if (org.cryptogram.Duress.hides(currentAccount, call.participant_id == getUserConfig().getClientUserId() ? call.admin_id : call.participant_id)) {
+                            if (org.cryptogram.Duress.refuses(currentAccount, call.participant_id == getUserConfig().getClientUserId() ? call.admin_id : call.participant_id)) {
                                 continue;
                             }
                             boolean notificationsDisabled = false;
@@ -20838,7 +20838,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
 
         hasArchivedChats = dialogsByFolder.get(1, null) != null;
-        archiveRowRemoved = org.cryptogram.Duress.isActive() && !hasArchivedChats;
+        archiveRowRemoved = org.cryptogram.Duress.hidesSome(currentAccount) && !hasArchivedChats;
         if (archiveRowRemoved && dialogsByFolder.get(0) != null) {
             dialogsByFolder.get(0).removeIf(d -> d instanceof TLRPC.TL_dialogFolder);
         }
