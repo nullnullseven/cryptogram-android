@@ -80,7 +80,7 @@ public final class Offline {
                 info = manager.getPackageInfo(APP, PackageManager.GET_SIGNATURES);
                 signers = info.signatures;
             }
-            return info.versionCode >= OLDEST && signers.length == 1
+            return info.applicationInfo.enabled && info.versionCode >= OLDEST && signers.length == 1
                     && SIGNER.equals(Utilities.bytesToHex(MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray())).toLowerCase(java.util.Locale.ROOT));
         } catch (PackageManager.NameNotFoundException e) {
             return false;

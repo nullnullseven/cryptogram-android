@@ -363,7 +363,7 @@ public final class Extras {
     }
 
     public static boolean translatesOffline() {
-        return prefs().getBoolean("translate_offline", true);
+        return prefs().getBoolean("translate_offline", false);
     }
 
     public static void setTranslatesOffline(boolean value) {
