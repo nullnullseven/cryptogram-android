@@ -24,7 +24,7 @@ public class LinksActivity extends UniversalFragment {
             {"DuckDuckGo", "open.duck", "https://duckduckgo.com/app"},
     };
     static final String[][] AVOID = {
-            {"Yandex Browser", "open.yandex", "https://localmess.github.io/"},
+            {"Yandex Browser", "open.yandex", "https://rks.global/en/research/vpn-detection/"},
             {"Atom", "open.atom", "https://bugzilla.mozilla.org/show_bug.cgi?id=1758773"},
             {"UC Browser", "open.uc", "https://www.laptopmag.com/news/psa-this-popular-mobile-web-browser-was-harvesting-users-incognito-browsing-data-what-to-do"},
             {"Mi Browser", "open.mi", "https://thenextweb.com/news/xiaomi-is-collecting-browser-data-even-in-incognito-mode-researchers-say"},
@@ -75,7 +75,7 @@ public class LinksActivity extends UniversalFragment {
         } else if (item.id >= BROWSER && item.id < BROWSER + BROWSERS.length) {
             Browser.openUrl(getParentActivity(), BROWSERS[item.id - BROWSER][2]);
         } else if (item.id >= AVOIDED && item.id < AVOIDED + AVOID.length) {
-            Browser.openUrl(getParentActivity(), AVOID[item.id - AVOIDED][2]);
+            Browser.openUrl(getParentActivity(), item.id == AVOIDED ? t("open.rks") : AVOID[item.id - AVOIDED][2]);
         }
     }
 
