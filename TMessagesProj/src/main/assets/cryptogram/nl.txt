@@ -650,3 +650,7 @@ offline.ai=Vertalen op de telefoon staat aan, daarom vertaalt de AI niet: die zo
 apk.title=Een app uit een chat installeren?
 apk.text=Zo worden vaak programma’s verspreid die geld, sms-codes en accounts stelen. Ze doen zich voor als foto’s, pakketvolging, een bank of een ‘Telegram-versneller’. Ook als een bekende het bestand stuurde, kan diens account gehackt zijn.\n\nVeiliger is het om apps uit een winkel, een repository of van de officiële site te installeren.
 apk.open=Toch openen
+friends.row=Bekenden zoeken
+friends.title=Bekenden zoeken via je telefoonboek?
+friends.text=Telegram krijgt de namen en nummers uit je telefoonboek, ook van mensen die niet op Telegram zitten. Nieuwe contacten worden ook verstuurd.\n\nZo zie je welke bekenden al op Telegram zitten. Het kan ook zonder: zoek iemand op gebruikersnaam of voeg alleen dat ene nummer toe.\n\nUitzetten en verstuurde gegevens verwijderen kan in de privacyinstellingen.
+friends.on=Aanzetten

@@ -650,3 +650,7 @@ offline.ai=Übersetzung auf dem Telefon ist an, daher übersetzt die KI nicht: S
 apk.title=App aus einem Chat installieren?
 apk.text=So werden oft Programme verbreitet, die Geld, SMS-Codes und Konten stehlen. Sie geben sich als Fotos, Paketverfolgung, Bank oder „Telegram-Beschleuniger“ aus. Auch wenn ein Bekannter die Datei geschickt hat, kann sein Konto gehackt sein.\n\nSicherer sind Apps aus einem Store, einem Repository oder von der offiziellen Website.
 apk.open=Trotzdem öffnen
+friends.row=Bekannte finden
+friends.title=Bekannte über das Telefonbuch finden?
+friends.text=Telegram erhält die Namen und Nummern aus deinem Telefonbuch, auch von Personen, die nicht bei Telegram sind. Neue Einträge werden ebenfalls gesendet.\n\nSo siehst du, welche Bekannten schon bei Telegram sind. Es geht auch ohne: Suche jemanden über den Benutzernamen oder füge nur dessen Nummer hinzu.\n\nAusschalten und Gesendetes löschen kannst du in den Privatsphäre-Einstellungen.
+friends.on=Einschalten

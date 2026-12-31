@@ -650,3 +650,7 @@ offline.ai=La traduction sur le téléphone est activée, l’IA ne traduit donc
 apk.title=Installer une application depuis un chat ?
 apk.text=C’est ainsi que se propagent souvent des programmes qui volent argent, codes SMS et comptes. Ils se font passer pour des photos, un suivi de colis, une banque ou un « accélérateur Telegram ». Même si un proche a envoyé le fichier, son compte a pu être piraté.\n\nIl est plus sûr d’installer les applications depuis une boutique, un dépôt ou le site officiel.
 apk.open=Ouvrir quand même
+friends.row=Trouver des proches
+friends.title=Trouver des proches grâce au répertoire ?
+friends.text=Telegram recevra les noms et numéros de votre répertoire, même ceux de personnes qui ne sont pas sur Telegram. Les nouveaux contacts seront aussi envoyés.\n\nVous verrez ainsi quels proches sont déjà sur Telegram. Vous pouvez vous en passer : cherchez la personne par son nom d’utilisateur ou ajoutez seulement son numéro.\n\nVous pouvez désactiver cette option et supprimer les données envoyées dans les paramètres de confidentialité.
+friends.on=Activer

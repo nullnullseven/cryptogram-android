@@ -250,6 +250,9 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     @Override
     public boolean isEnabled(RecyclerView.ViewHolder holder, int section, int row) {
+        if (section == 0 && cryptogramIsFriendsRow(row - (includeSearch ? 1 : 0))) {
+            return true;
+        }
         if (isEmptyWithMainTabs) {
             return section == 1 && row > 1;
         }
@@ -289,6 +292,14 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             }
         }
         return true;
+    }
+
+    public boolean cryptogramIsFriendsRow(int position) {
+        return needPhonebook && onlyUsers == 0 && !isAdmin && position == (isEmptyWithMainTabs ? 1 : 2) && org.cryptogram.Friends.offered(currentAccount);
+    }
+
+    private int friendsRows() {
+        return cryptogramIsFriendsRow(isEmptyWithMainTabs ? 1 : 2) ? 1 : 0;
     }
 
     @Override
@@ -337,7 +348,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     private int getCountForSectionInternal(int section) {
         if (isEmptyWithMainTabs) {
             if (section == 0) { // empty
-                return (includeSearch ? 1 : 0) + 1;
+                return (includeSearch ? 1 : 0) + 1 + friendsRows();
             } else if (section == 1) {  // invite contacts
                 return 2 + ContactsController.getInstance(currentAccount).phoneBookContacts.size();
             }
@@ -368,7 +379,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 if (isAdmin) {
                     return (includeSearch ? 1 : 0) + 3;
                 } else if (needPhonebook) {
-                    return (includeSearch ? 1 : 0) + 4;
+                    return (includeSearch ? 1 : 0) + 4 + friendsRows();
                 } else {
                     return (includeSearch ? 1 : 0) + 4;
                 }
@@ -587,7 +598,9 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                     textCell.setColors(Theme.key_telegram_color_text, Theme.key_telegram_color_text);
                 }
                 if (section == 0) {
-                    if (needPhonebook) {
+                    if (cryptogramIsFriendsRow(position)) {
+                        textCell.setTextAndValueAndColorfulIcon(org.cryptogram.Lang.t("friends.row"), "", false, R.drawable.settings_account, 0xFFF09F1B, 0xFFE18D11, false);
+                    } else if (needPhonebook) {
                         if (position == 0) {
                             textCell.setTextAndValueAndColorfulIcon(getString(R.string.InviteFriends), "", false, R.drawable.settings_invite, 0xFF1CA5ED, 0xFF1488E1, false);
                         } else if (position == 1) {
@@ -645,6 +658,14 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         if (section == 0 && includeSearch) {
             if (position == 0) return SEARCH_CELL;
             position--;
+        }
+        if (section == 0) {
+            if (cryptogramIsFriendsRow(position)) {
+                return TEXT_CELL;
+            }
+            if (!isEmptyWithMainTabs && position > 2) {
+                position -= friendsRows();
+            }
         }
         if (isEmptyWithMainTabs) {
             if (section == 0) {

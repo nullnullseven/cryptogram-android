@@ -650,3 +650,7 @@ offline.ai=La traducción en el teléfono está activada, por eso la IA no tradu
 apk.title=¿Instalar una app desde un chat?
 apk.text=Así se difunden a menudo programas que roban dinero, códigos SMS y cuentas. Se hacen pasar por fotos, seguimiento de paquetes, un banco o un «acelerador de Telegram». Aunque el archivo lo envíe un conocido, pueden haberle hackeado la cuenta.\n\nEs más seguro instalar apps desde una tienda, un repositorio o el sitio oficial.
 apk.open=Abrir de todos modos
+friends.row=Buscar conocidos
+friends.title=¿Buscar conocidos en tu agenda?
+friends.text=Telegram recibirá los nombres y números de tu agenda, incluso de personas que no están en Telegram. Los contactos nuevos también se enviarán.\n\nAsí verás qué conocidos ya están en Telegram. También puedes prescindir de esto: busca a la persona por su nombre de usuario o añade solo su número.\n\nPuedes desactivarlo y borrar lo enviado en los ajustes de privacidad.
+friends.on=Activar
