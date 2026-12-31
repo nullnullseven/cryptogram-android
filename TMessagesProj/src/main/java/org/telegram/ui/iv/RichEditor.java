@@ -282,6 +282,27 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private ChatActivity chatActivity;
+    private org.cryptogram.Peek peek;
+    private boolean peeks;
+
+    public RichEditor peek(ChatActivity chat) {
+        peeks = chat != null;
+        if (peek != null) {
+            peek.close();
+        }
+        peek = org.cryptogram.Peek.of(chat, () -> {
+            if (container != null) {
+                checkUI_listViewPadding();
+                container.invalidate();
+            }
+        });
+        return this;
+    }
+
+    private int peekHeight() {
+        return peek == null ? 0 : peek.height();
+    }
+
     private Runnable onSentCallback;
     private Runnable onClearedCallback;
     private boolean sent;
@@ -382,6 +403,9 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (peek != null && !animatingOpen && peek.touch(ev, getPaddingTop(), RichEditor.this::finishFragment)) {
+                    return true;
+                }
                 if (listView.textSelectionHelper.isInSelectionMode() && listView.textSelectionOverlay.onTouchEvent(ev)) {
                     return true;
                 }
@@ -422,10 +446,15 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 bgPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), animateOpenProgress));
+                final int peekTop = peekHeight() == 0 ? 0 : getPaddingTop(), peekRadius = peekTop == 0 ? 0 : dp(org.cryptogram.Peek.RADIUS);
+                if (peekTop > 0) {
+                    canvas.drawRect(0, 0, getWidth(), peekTop - peekHeight(), bgPaint);
+                    peek.draw(canvas, peekTop - peekHeight(), animateOpenProgress);
+                }
                 if (animatingOpen && animateInputBackground != null) {
-                    rect.set(0, 0, getWidth(), getHeight());
+                    rect.set(0, peekTop, getWidth(), getHeight());
                     rect.inset(-dp(7), -dp(7));
-                    final float rad = lerp(dpf2(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), 0, animateOpenProgress);
+                    final float rad = lerp(dpf2(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS), peekRadius, animateOpenProgress);
                     lerp(animateFromRect, rect, animateOpenProgress, rect);
 
                     tempRect.set(animateInputBackground.getBounds());
@@ -470,7 +499,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                     super.dispatchDraw(canvas);
                     canvas.restore();
                 } else {
-                    canvas.drawRect(0, 0, getWidth(), getHeight(), bgPaint);
+                    canvas.drawRoundRect(0, peekTop, getWidth(), getHeight() + peekRadius, peekRadius, peekRadius, bgPaint);
                     super.dispatchDraw(canvas);
                 }
             }
@@ -1027,7 +1056,6 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         sendButton.setOnLongClickListener(this::onSendLongClick);
         updateSendButtonLock();
 
-        container.setPadding(0, AndroidUtilities.statusBarHeight, 0, 0);
         checkUI_listViewPadding();
         updateBottomPanel(BOTTOM_PANEL_TOOLBAR, false);
 
@@ -2454,6 +2482,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void checkUI_listViewPadding() {
+        container.setPadding(0, AndroidUtilities.statusBarHeight + peekHeight(), 0, 0);
         if (emojiView != null) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) emojiView.getLayoutParams();
             if (lp != null && lp.bottomMargin != bottomInset) {
@@ -2617,6 +2646,12 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             final Runnable send = pendingSend;
             pendingSend = null;
             AndroidUtilities.runOnUIThread(send);
+        }
+        if (peek != null) {
+            peek.close();
+        }
+        if (peeks && chatActivity != null && chatActivity.getChatActivityEnterView() != null) {
+            chatActivity.getChatActivityEnterView().closeKeyboard();
         }
         if (messageSendPreview != null) {
             messageSendPreview.dismissInstant();

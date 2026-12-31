@@ -8378,6 +8378,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             delegate.onKeyboardRequested();
                         }
                     }
+                    sheetTouch(event);
                     return super.onTouchEvent(event);
                 }
             }
@@ -8892,6 +8893,31 @@ public class ChatActivityEnterView extends FrameLayout implements
         sheetButton.setVisibility(show ? VISIBLE : GONE);
         updateFieldRight(lastAttachVisible);
     }
+
+    private boolean sheetFirst() {
+        return sheetShown() && org.cryptogram.Extras.sheetFirst() && !isEditingMessage() && !keyboardVisible && !isPopupShowing() && !hasAudioToSend();
+    }
+
+    private void sheetTouch(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            sheetTap = sheetFirst();
+            sheetX = event.getX();
+            sheetY = event.getY();
+        } else if (sheetTap && (event.getPointerCount() > 1 || Math.abs(event.getX() - sheetX) > AndroidUtilities.touchSlop || Math.abs(event.getY() - sheetY) > AndroidUtilities.touchSlop)) {
+            sheetTap = false;
+        } else if (sheetTap && event.getActionMasked() == MotionEvent.ACTION_UP) {
+            sheetTap = false;
+            if (event.getEventTime() - event.getDownTime() < android.view.ViewConfiguration.getLongPressTimeout()) {
+                event.setAction(MotionEvent.ACTION_CANCEL);
+                openRichEditor(true);
+            } else {
+                post(this::openKeyboard);
+            }
+        }
+    }
+
+    private boolean sheetTap;
+    private float sheetX, sheetY;
 
     private boolean sheetShown() {
         return sheetButton != null && sheetButton.getVisibility() == VISIBLE;
@@ -10751,12 +10777,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void showTopView(boolean animated, final boolean openKeyboard, boolean skipAwait) {
         if (topView == null || topViewShowed || getVisibility() != VISIBLE) {
-            if ((recordedAudioPanel == null || recordedAudioPanel.getVisibility() != VISIBLE) && (!forceShowSendButton && (replyingQuote == null && replyingMessageObject == null) || openKeyboard)) {
+            if ((recordedAudioPanel == null || recordedAudioPanel.getVisibility() != VISIBLE) && (!forceShowSendButton && (replyingQuote == null && replyingMessageObject == null) || openKeyboard) && !sheetFirst()) {
                 openKeyboard();
             }
             return;
         }
-        boolean openKeyboardInternal = (recordedAudioPanel == null || recordedAudioPanel.getVisibility() != VISIBLE) && (!forceShowSendButton && replyingQuote == null || openKeyboard) && (botReplyMarkup == null || editingMessageObject != null);
+        boolean openKeyboardInternal = (recordedAudioPanel == null || recordedAudioPanel.getVisibility() != VISIBLE) && (!forceShowSendButton && replyingQuote == null || openKeyboard) && (botReplyMarkup == null || editingMessageObject != null) && !sheetFirst();
         if (!skipAwait && animated && openKeyboardInternal && !(keyboardVisible || isPopupShowing())) {
             openKeyboard();
             if (showTopViewRunnable != null) {
@@ -15403,6 +15429,10 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void openRichEditor() {
+        openRichEditor(false);
+    }
+
+    private void openRichEditor(boolean peek) {
         if (messageEditText == null || parentFragment == null) return;
         if (!MessagesController.getInstance(currentAccount).richEditorAvailable()) return;
         final RichEditor editor;
@@ -15434,7 +15464,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             checkSendButton(true);
         });
-        parentFragment.presentFragment(editor);
+        if (peek) {
+            editor.peek(parentFragment);
+        }
+        if (!parentFragment.presentFragment(editor) && peek) {
+            editor.peek(null);
+        }
     }
 
     public void openRichEditorWithHtml(CharSequence before, String html, CharSequence after) {
