@@ -8908,16 +8908,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         location.currentUrl = AndroidUtilities.formapMapUrl(currentAccount, lat, lon, (int) (photoWidth / AndroidUtilities.density), (int) (photoHeight / AndroidUtilities.density), true, 15, provider);
                         location.currentWebFile = WebFile.createWithGeoPoint(point, (int) (photoWidth / AndroidUtilities.density), (int) (photoHeight / AndroidUtilities.density), 15, Math.min(2, (int) Math.ceil(AndroidUtilities.density)));
                     }
-                    if ((int) messageObject.getDialogId() == 0) {
-                        if (SharedConfig.mapPreviewType == 0) {
-                            location.currentMapProvider = 2;
-                        } else if (SharedConfig.mapPreviewType == 1) {
-                            location.currentMapProvider = 1;
-                        } else if (SharedConfig.mapPreviewType == 3) {
-                            location.currentMapProvider = 1;
-                        } else {
-                            location.currentMapProvider = -1;
-                        }
+                    if (DialogObject.isEncryptedDialog(messageObject.getDialogId())) {
+                        location.currentMapProvider = SharedConfig.mapPreviewType == 0 ? 2 : -1;
                     } else {
                         location.currentMapProvider = MessagesController.getInstance(messageObject.currentAccount).mapProvider;
                     }
@@ -8933,7 +8925,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     photoImage.setCrossfadeDuration(2 * ImageReceiver.DEFAULT_CROSSFADE_DURATION);
                     photoImage.setCrossfadeByScale(.05f);
                     if (location.currentMapProvider == -1) {
-                        photoImage.setImage(null, null, null, null, messageObject, 0);
+                        photoImage.setImage(null, null, null, null, location.loadingThumb, messageObject, 0);
                     } else if (location.currentMapProvider == 2) {
                         if (location.currentWebFile != null) {
                             ImageLocation lastLocation;

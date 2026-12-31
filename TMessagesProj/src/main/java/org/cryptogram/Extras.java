@@ -374,7 +374,9 @@ public final class Extras {
         return (request instanceof TLRPC.TL_messages_composeMessageWithAI || request instanceof TLRPC.TL_messages_composeRichMessageWithAI
                 || request instanceof TLRPC.TL_messages_summarizeText) && !ai()
                 || request instanceof TLRPC.TL_messages_reportReadMetrics || request instanceof TLRPC.TL_messages_reportFeedEvents
-                || request instanceof TLRPC.TL_messages_reportMusicListen || request instanceof TLRPC.TL_help_saveAppLog;
+                || request instanceof TLRPC.TL_messages_reportMusicListen || request instanceof TLRPC.TL_help_saveAppLog
+                || request instanceof org.telegram.tgnet.tl.TL_phone.saveCallDebug || request instanceof org.telegram.tgnet.tl.TL_phone.saveCallLog
+                || request instanceof TL_account.reportSimBindDiagnostics || request instanceof TL_account.reportSimState;
     }
 
     public static boolean refusesPlay(org.telegram.messenger.MessageObject message) {
