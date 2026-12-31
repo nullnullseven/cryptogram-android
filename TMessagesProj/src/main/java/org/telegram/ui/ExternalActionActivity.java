@@ -52,6 +52,11 @@ import java.util.ArrayList;
 
 public class ExternalActionActivity extends Activity implements INavigationLayout.INavigationLayoutDelegate {
 
+    @Override
+    public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+        return getApplicationContext().getSharedPreferences(name, mode);
+    }
+
     private boolean finished;
     private static final ArrayList<BaseFragment> mainFragmentsStack = new ArrayList<>();
     private static final ArrayList<BaseFragment> layerFragmentsStack = new ArrayList<>();

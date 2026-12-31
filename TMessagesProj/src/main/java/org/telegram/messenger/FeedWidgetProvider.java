@@ -32,7 +32,7 @@ public class FeedWidgetProvider extends AppWidgetProvider {
     public void onDeleted(Context context, int[] appWidgetIds) {
         super.onDeleted(context, appWidgetIds);
         for (int a = 0; a < appWidgetIds.length; a++) {
-            SharedPreferences preferences = context.getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
+            SharedPreferences preferences = context.getApplicationContext().getSharedPreferences("shortcut_widget", Activity.MODE_PRIVATE);
             preferences.edit().remove("account" + appWidgetIds[a]).remove("dialogId" + appWidgetIds[a]).commit();
         }
     }

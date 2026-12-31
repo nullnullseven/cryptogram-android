@@ -2,6 +2,7 @@ package org.cryptogram;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -38,6 +39,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+
 public final class Vault {
 
     static final int FINE = 0, NO_SPACE = 1, FAILED = 2;
@@ -45,6 +49,7 @@ public final class Vault {
     private static final String ALIAS = "cryptogram_files";
     private static final String KEY = "vault_key", BOXED = "vault_key_box", ON = "vault_on", MEMORY = "vault_memory", USED = "vault_memory_used_", OFFERED = "vault_offered", FAILS = "vault_fails", SINCE = "vault_fails_since";
     private static final byte[] PLAIN = "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MARK = "CRYPTOGRAM SEAL1".getBytes(StandardCharsets.US_ASCII);
     private static final int SESSION_MARKER = 0x40000000;
     private static final int TRIES = 10, PAUSE = 300, MAX_FAILS = 5;
     private static final long FAIL_TIME = 10 * 60_000L;
@@ -294,6 +299,7 @@ public final class Vault {
                 }
             }
         }
+        Sealed.forget();
         prefs().edit().remove(KEY).remove(BOXED).remove(FAILS).remove(SINCE).commit();
     }
 
@@ -332,6 +338,111 @@ public final class Vault {
 
     static byte[] unseal(String purpose, byte[] sealed) throws Exception {
         return crypt(Cipher.DECRYPT_MODE, purpose, Arrays.copyOf(sealed, 12), Arrays.copyOfRange(sealed, 12, sealed.length));
+    }
+
+    static String name(String of) {
+        final byte[] master = master();
+        if (master == null) {
+            return null;
+        }
+        final StringBuilder text = new StringBuilder(Sealed.START);
+        for (byte b : Arrays.copyOf(key(master, "name " + of), 16)) {
+            text.append(Character.forDigit(b >> 4 & 15, 16)).append(Character.forDigit(b & 15, 16));
+        }
+        return text.toString();
+    }
+
+    public static byte[] wrap(byte[] data) throws Exception {
+        if (!sealsSession()) {
+            return data;
+        }
+        final byte[] sealed = seal("file", data), out = Arrays.copyOf(MARK, MARK.length + sealed.length);
+        System.arraycopy(sealed, 0, out, MARK.length, sealed.length);
+        return out;
+    }
+
+    private static boolean isWrapped(byte[] data) {
+        return data.length > MARK.length && Arrays.equals(Arrays.copyOf(data, MARK.length), MARK);
+    }
+
+    public static byte[] unwrap(File file) throws Exception {
+        final byte[] data = new byte[(int) file.length()];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(file))) {
+            in.readFully(data);
+        }
+        return isWrapped(data) ? unseal("file", Arrays.copyOfRange(data, MARK.length, data.length)) : data;
+    }
+
+    public static void tidy() {
+        final File files = ApplicationLoader.getFilesDirFixed();
+        final List<File> own = new ArrayList<>();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            own.add(new File(files, "news_translations_" + account + ".dat"));
+        }
+        own.add(org.telegram.ui.web.BrowserHistory.getHistoryFile());
+        own.add(org.telegram.ui.web.WebMetadataCache.getCacheFile());
+        for (File file : own) {
+            final byte[] head = head(file, MARK.length);
+            if (head == null || Arrays.equals(head, MARK) == sealsSession()) {
+                continue;
+            }
+            final File copy = new File(file.getPath() + ".tmp");
+            try {
+                final byte[] data = wrap(unwrap(file));
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(copy)) {
+                    out.write(data);
+                    out.getFD().sync();
+                }
+                if (!copy.renameTo(file)) {
+                    throw new IOException("the copy is not in place");
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+                copy.delete();
+            }
+        }
+        final File[] left = files.listFiles((folder, name) -> name.endsWith(".jpg") && (name.startsWith("cthumb") || name.startsWith("icthumb") || name.startsWith("voip_icthumb")));
+        if (left != null) {
+            for (File file : left) {
+                file.delete();
+            }
+        }
+        final long recent = System.currentTimeMillis() - 10 * 60_000;
+        for (File folder : new File[]{files, org.telegram.messenger.AndroidUtilities.getCacheDir()}) {
+            final File[] spent = folder == null ? null : folder.listFiles((where, name) -> name.equals("camera_tmp.mp4") || name.equals("archive.mht") || name.startsWith("qr_code_") && name.endsWith(".png"));
+            if (spent != null) {
+                for (File file : spent) {
+                    if (file.lastModified() < recent) {
+                        file.delete();
+                    }
+                }
+            }
+        }
+        if (quiet()) {
+            try {
+                final List<String> ids = new ArrayList<>();
+                for (ShortcutInfoCompat shortcut : ShortcutManagerCompat.getShortcuts(ApplicationLoader.applicationContext, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC | ShortcutManagerCompat.FLAG_MATCH_CACHED)) {
+                    if (shortcut.getId().startsWith("ndid_") || shortcut.getId().startsWith("did3_")) {
+                        ids.add(shortcut.getId());
+                    }
+                }
+                if (!ids.isEmpty()) {
+                    ShortcutManagerCompat.removeLongLivedShortcuts(ApplicationLoader.applicationContext, ids);
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+    }
+
+    public static void hideRecents(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity.setRecentsScreenshotEnabled(!quiet());
+        }
+    }
+
+    public static boolean quiet() {
+        return Box.wanted() && Box.hasPassword();
     }
 
     static String spec(byte[] master) {

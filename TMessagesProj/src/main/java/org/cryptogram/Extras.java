@@ -429,6 +429,7 @@ public final class Extras {
 
     private static void forgetCallLogs() {
         Utilities.globalQueue.postRunnable(() -> {
+            Vault.tidy();
             final java.io.File[] logs = new java.io.File(ApplicationLoader.applicationContext.getCacheDir(), "voip_logs").listFiles();
             if (logs != null) {
                 for (java.io.File log : logs) {

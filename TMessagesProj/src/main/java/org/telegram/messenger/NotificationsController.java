@@ -3734,7 +3734,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private boolean unsupportedNotificationShortcut() {
-        return Build.VERSION.SDK_INT < 29 || !SharedConfig.chatBubbles;
+        return Build.VERSION.SDK_INT < 29 || !SharedConfig.chatBubbles || org.cryptogram.Vault.quiet();
     }
 
     @SuppressLint("RestrictedApi")

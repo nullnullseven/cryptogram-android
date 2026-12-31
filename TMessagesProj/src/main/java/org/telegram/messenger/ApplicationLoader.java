@@ -343,7 +343,13 @@ public class ApplicationLoader extends Application {
         }
     }
 
+    @Override
+    public SharedPreferences getSharedPreferences(String name, int mode) {
+        return org.cryptogram.Sealed.get(name, of -> super.getSharedPreferences(of, mode));
+    }
+
     private void cryptogramStart() {
+        org.cryptogram.Sealed.settle();
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
 
         try {
@@ -382,6 +388,7 @@ public class ApplicationLoader extends Application {
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
+        Utilities.globalQueue.postRunnable(org.cryptogram.Vault::tidy, 3000);
 
         LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
