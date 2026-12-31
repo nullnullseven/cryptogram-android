@@ -22,7 +22,7 @@ public final class Ask {
 
     private Ask() {}
 
-    private static boolean agreed, chosen;
+    private static boolean agreed, chosen, placed;
     private static Dialog shown;
 
     public static boolean join(Context context, boolean channel, Runnable run) {
@@ -52,6 +52,32 @@ public final class Ask {
         }
         final AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(t("apk.title")).setMessage(t("apk.text"))
                 .setPositiveButton(t("apk.open"), (d, which) -> agreed(open))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create();
+        shown = dialog;
+        dialog.show();
+        dialog.redPositive();
+        return true;
+    }
+
+    static boolean placeAllowed() {
+        return placed;
+    }
+
+    static boolean place(boolean live, Runnable send) {
+        final Activity activity = LaunchActivity.instance;
+        if (Duress.isActive() || SharedConfig.appLocked || activity == null || activity.isFinishing() || shown != null && shown.isShowing()) {
+            return false;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(t("place.title")).setMessage(live ? t("place.live") : t("place.text"))
+                .setPositiveButton(t("place.send"), (d, which) -> {
+                    placed = true;
+                    try {
+                        send.run();
+                    } finally {
+                        placed = false;
+                    }
+                })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create();
         shown = dialog;
