@@ -594,7 +594,7 @@ public class SharedConfig {
 
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
             SaveToGallerySettingsHelper.load(preferences);
-            mapPreviewType = preferences.getInt("mapPreviewType", 2);
+            mapPreviewType = preferences.getInt("mapPreviewType", 2) == 0 ? 0 : 2;
             searchEngineType = preferences.getInt("searchEngineType", 0);
             raiseToListen = preferences.getBoolean("raise_to_listen", true);
             raiseToSpeak = preferences.getBoolean("raise_to_speak", false);

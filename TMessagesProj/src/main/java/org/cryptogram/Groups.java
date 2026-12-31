@@ -906,6 +906,15 @@ public final class Groups {
         return under instanceof ChatActivity && isLocked(under.getCurrentAccount(), ((ChatActivity) under).getDialogId());
     }
 
+    public static boolean hidesLink(int account, List<Long> dialogs) {
+        for (long dialogId : dialogs) {
+            if (org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId) || isLocked(account, dialogId)) {
+                return true;
+            }
+        }
+        return dialogs.isEmpty() || encryptedChatOpen();
+    }
+
     public static boolean refuseServer() {
         if (!encryptedChatOpen()) {
             return false;

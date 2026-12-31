@@ -947,7 +947,9 @@ public class PopupNotificationActivity extends Activity implements NotificationC
                 double lat = geoPoint.lat;
                 double lon = geoPoint._long;
 
-                if (MessagesController.getInstance(messageObject.currentAccount).mapProvider == 2) {
+                if (org.telegram.messenger.DialogObject.isEncryptedDialog(messageObject.getDialogId()) && org.telegram.messenger.SharedConfig.mapPreviewType != 0) {
+                    imageView.setImageBitmap((android.graphics.Bitmap) null);
+                } else if (MessagesController.getInstance(messageObject.currentAccount).mapProvider == 2) {
                     imageView.setImage(ImageLocation.getForWebFile(WebFile.createWithGeoPoint(geoPoint, 100, 100, 15, Math.min(2, (int) Math.ceil(AndroidUtilities.density)))), null, null, null, messageObject);
                 } else {
                     String currentUrl = AndroidUtilities.formapMapUrl(messageObject.currentAccount, lat, lon, 100, 100, true, 15, -1);

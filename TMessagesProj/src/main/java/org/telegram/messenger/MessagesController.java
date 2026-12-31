@@ -1647,8 +1647,8 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFolderPinnedDialogsCountPremium = mainPreferences.getInt("maxFolderPinnedDialogsCountPremium", 100);
         maxMessageLength = mainPreferences.getInt("maxMessageLength", 4096);
         maxCaptionLength = mainPreferences.getInt("maxCaptionLength", 1024);
-        mapProvider = mainPreferences.getInt("mapProvider", 0);
-        availableMapProviders = mainPreferences.getInt("availableMapProviders", 3);
+        mapProvider = 2;
+        availableMapProviders = 1;
         mapKey = mainPreferences.getString("pk", null);
         installReferer = mainPreferences.getString("installReferer", null);
         revokeTimeLimit = mainPreferences.getInt("revokeTimeLimit", 2147483647);
@@ -3666,42 +3666,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
             mapKey = null;
             mapProvider = 2;
-            availableMapProviders = 0;
-            FileLog.d("map providers = " + config.static_maps_provider);
-            String[] providers = config.static_maps_provider.split(",");
-            for (int a = 0; a < providers.length; a++) {
-                String[] mapArgs = providers[a].split("\\+");
-                if (mapArgs.length > 0) {
-                    String[] typeAndKey = mapArgs[0].split(":");
-                    if (typeAndKey.length > 0) {
-                        if ("yandex".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                if (mapArgs.length > 1) {
-                                    mapProvider = 3;
-                                } else {
-                                    mapProvider = 1;
-                                }
-                            }
-                            availableMapProviders |= 4;
-                        } else if ("google".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                if (mapArgs.length > 1) {
-                                    mapProvider = 4;
-                                }
-                            }
-                            availableMapProviders |= 1;
-                        } else if ("telegram".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                mapProvider = 2;
-                            }
-                            availableMapProviders |= 2;
-                        }
-                        if (typeAndKey.length > 1) {
-                            mapKey = typeAndKey[1];
-                        }
-                    }
-                }
-            }
+            availableMapProviders = 1;
 
             SharedPreferences.Editor editor = mainPreferences.edit();
             editor.putBoolean("remoteConfigLoaded", remoteConfigLoaded);

@@ -290,6 +290,15 @@ public class ShareTopView extends FrameLayout implements NotificationCenter.Noti
         if (currentMode == MODE_MEDIA) {
             layout.obj.setText(buildRecipientText(layout));
         }
+        if (org.cryptogram.Groups.hidesLink(currentAccount, recipients)) {
+            if (linkRequestId != 0) {
+                requestLinkPreview(TextUtils.join(" ", foundUrls));
+            }
+        } else if (heldLink != null) {
+            final String link = heldLink;
+            bindLinkLoading(layout, link);
+            requestLinkPreview(link);
+        }
     }
 
     private static ArrayList<CharSequence> extractUrls(CharSequence text) {
@@ -368,7 +377,10 @@ public class ShareTopView extends FrameLayout implements NotificationCenter.Noti
         }
     }
 
+    private String heldLink;
+
     private void cancelLinkRequest() {
+        heldLink = null;
         if (linkRequestId != 0) {
             AccountInstance.getInstance(currentAccount).getConnectionsManager().cancelRequest(linkRequestId, true);
             linkRequestId = 0;
@@ -379,6 +391,12 @@ public class ShareTopView extends FrameLayout implements NotificationCenter.Noti
     private void requestLinkPreview(String message) {
         cancelLinkRequest();
         if (message == null || message.isEmpty()) return;
+        if (org.cryptogram.Groups.hidesLink(currentAccount, recipients)) {
+            heldLink = message;
+            current().name.setText(message);
+            current().obj.setText("");
+            return;
+        }
         final TL_account.getWebPagePreview req = new TL_account.getWebPagePreview();
         req.message = message;
         final int serial = ++linkRequestSerial;
