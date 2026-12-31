@@ -1334,10 +1334,20 @@ public final class Groups {
         return isLocked(account, dialogId) ? R.drawable.cryptogram_locked : R.drawable.wallet_comment_unlocked;
     }
 
+    public static boolean isBotChat(int account, long dialogId) {
+        return DialogObject.isUserDialog(dialogId) && !UserObject.isReplyUser(dialogId) && !UserObject.isService(dialogId)
+                && dialogId != UserObject.VERIFY && dialogId != UserObject.OAUTH && UserObject.isBot(MessagesController.getInstance(account).getUser(dialogId));
+    }
+
+    public static boolean warnsOpenChat(int account, long dialogId) {
+        return !Duress.isActive() && (isBotChat(account, dialogId) || available(account, dialogId) && !isLocked(account, dialogId));
+    }
+
     public static android.view.View openChatWarning(ChatActivity chat) {
+        final boolean bot = isBotChat(chat.getCurrentAccount(), chat.getDialogId());
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  " + t("lock.warning"));
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  " + (bot ? t("lock.bot") : t("lock.warning")));
         android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));
@@ -1373,7 +1383,7 @@ public final class Groups {
         info.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
         info.setColorFilter(new android.graphics.PorterDuffColorFilter(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlueText), android.graphics.PorterDuff.Mode.SRC_IN));
         info.setContentDescription(t("memo.title"));
-        info.setOnClickListener(v -> chat.presentFragment(new Memo()));
+        info.setOnClickListener(v -> chat.presentFragment(new Memo(bot)));
 
         android.widget.LinearLayout line = new android.widget.LinearLayout(chat.getContext());
         view.setPadding(AndroidUtilities.dp(12), 0, 0, 0);

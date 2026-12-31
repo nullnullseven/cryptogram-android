@@ -617,7 +617,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             } else if (position == cryptogramRow) {
                 presentFragment(new org.cryptogram.BackupActivity());
             } else if (position == memoRow) {
-                presentFragment(new org.cryptogram.Memo());
+                presentFragment(new org.cryptogram.Memo(false));
             } else if (position == safetyRow) {
                 presentFragment(new org.cryptogram.Safety());
             } else if (position == vaultRow) {

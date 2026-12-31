@@ -22,6 +22,12 @@ public class Memo extends UniversalFragment {
     private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
+    private final boolean botsFirst;
+
+    public Memo(boolean botsFirst) {
+        this.botsFirst = botsFirst;
+    }
+
     @Override
     public boolean onFragmentCreate() {
         return !Duress.isActive() && super.onFragmentCreate();
@@ -53,8 +59,16 @@ public class Memo extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        if (botsFirst) {
+            section(items, t("memo.bots"),
+                    t("memo.botsText"));
+        }
         section(items, t("memo.usual"),
                 t("memo.usualText"));
+        if (!botsFirst) {
+            section(items, t("memo.bots"),
+                    t("memo.botsText"));
+        }
         section(items, t("memo.lock"),
                 t("memo.lockText"));
         section(items, t("memo.not"),

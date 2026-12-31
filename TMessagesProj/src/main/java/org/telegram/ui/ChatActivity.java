@@ -8025,7 +8025,7 @@ public class ChatActivity extends BaseFragment implements
         }
         contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         if (chatMode == 0 && currentEncryptedChat == null && !inPreviewMode && !isInsideContainer && (threadMessageId == 0 || isTopic)
-                && !org.cryptogram.Duress.isActive() && org.cryptogram.Groups.available(currentAccount, dialog_id) && !org.cryptogram.Groups.isLocked(currentAccount, dialog_id)) {
+                && org.cryptogram.Groups.warnsOpenChat(currentAccount, dialog_id)) {
             final View cryptogramOpen = org.cryptogram.Groups.openChatWarning(this);
             topPanelLayout.addView(cryptogramOpen, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));
             topPanelLayout.setPriority(cryptogramOpen, 1);
