@@ -204,8 +204,11 @@ public final class Links {
     private static CharSequence describe(String url, String falseText) {
         String where = null, warning = null;
         try {
-            where = telegram(url);
-            if (where == null) {
+            final String[] inside = telegram(url);
+            if (inside != null) {
+                where = inside[0];
+                warning = inside[1];
+            } else {
                 final Uri uri = Uri.parse(url.contains(":") ? url : "https://" + url);
                 final String host = uri.getHost() == null ? null : Browser.IDN_toUnicode(uri.getHost()).toLowerCase(Locale.ROOT);
                 where = host == null ? t("link.app") : t("link.site", host);
@@ -241,7 +244,7 @@ public final class Links {
         return text;
     }
 
-    private static String telegram(String url) {
+    private static String[] telegram(String url) {
         Uri uri = Uri.parse(url);
         String name = null, action = null;
         boolean second = false;
@@ -277,24 +280,24 @@ public final class Links {
         }
         if (action != null) {
             if (action.startsWith("+") || action.equals("joinchat") || action.equals("join")) {
-                return t("link.invite");
+                return new String[]{t("link.invite"), null};
             }
             if (action.equals("proxy") || action.equals("socks") || action.equals("webproxy")) {
-                return t("link.proxy");
+                return new String[]{t("link.proxy"), null};
             }
             if (action.equals("login") || action.equals("passport") || action.equals("oauth")) {
-                return t("link.login");
+                return new String[]{t("link.login"), null};
             }
         }
         if (name == null || !name.matches("[A-Za-z0-9_]{3,}") || action != null && action.matches("share|msg|boost|contact|call|confirmphone|setlanguage|giftcode|invoice|addstickers|addemoji|addtheme|addlist|bg|nft|iv")) {
-            return t("link.inside");
+            return new String[]{t("link.inside"), null};
         }
         if (second || uri.getQueryParameter("startapp") != null || uri.getQueryParameter("startattach") != null) {
-            return t("link.miniApp", name);
+            return new String[]{t("link.miniApp", name), t("link.botWarn")};
         }
         if (uri.getQueryParameter("start") != null || uri.getQueryParameter("startgroup") != null || name.toLowerCase(Locale.US).endsWith("bot")) {
-            return t("link.bot", name);
+            return new String[]{t("link.bot", name), t("link.botWarn")};
         }
-        return t("link.chat", name);
+        return new String[]{t("link.chat", name), null};
     }
 }
