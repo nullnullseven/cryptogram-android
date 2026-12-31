@@ -146,7 +146,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int confirmLinksRow;
     private int cleanLinksRow;
     private int draftsHereRow;
-    private int quietTypingRow;
     private int wipeWebRow;
     private int cleanFilesRow;
     private int lockedShotsRow;
@@ -592,9 +591,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             } else if (position == draftsHereRow) {
                 org.cryptogram.Extras.setDraftsHere(!org.cryptogram.Extras.draftsHere());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.draftsHere());
-            } else if (position == quietTypingRow) {
-                org.cryptogram.Extras.setQuietTyping(!org.cryptogram.Extras.quietTyping());
-                ((TextCheckCell) view).setChecked(org.cryptogram.Extras.quietTyping());
             } else if (position == telegramAiRow) {
                 org.cryptogram.Extras.setAi(!org.cryptogram.Extras.ai());
                 ((TextCheckCell) view).setChecked(org.cryptogram.Extras.ai());
@@ -921,7 +917,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         wipeWebRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         updatesRow = org.cryptogram.Updates.available() ? rowCount++ : -1;
         draftsHereRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
-        quietTypingRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         telegramAiRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         showStoriesRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         groupsRow = rowCount++;
@@ -1194,7 +1189,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == hiddenRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == quietTypingRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == vaultRow || position == hiddenRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1492,8 +1487,6 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.updates"), org.cryptogram.Lang.t("set.updatesText", org.cryptogram.Updates.version()), org.cryptogram.Updates.isOn(), true, true);
                     } else if (position == draftsHereRow) {
                         textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.drafts"), org.cryptogram.Lang.t("set.draftsText"), org.cryptogram.Extras.draftsHere(), true, true);
-                    } else if (position == quietTypingRow) {
-                        textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.typing"), org.cryptogram.Lang.t("set.typingText"), org.cryptogram.Extras.quietTyping(), true, true);
                     } else if (position == telegramAiRow) {
                         textCheckCell.setTextAndValueAndCheck(org.cryptogram.Lang.t("set.ai"), org.cryptogram.Lang.t("set.aiText"), org.cryptogram.Extras.ai(), true, true);
                     } else if (position == showStoriesRow) {
@@ -1621,7 +1614,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == quietTypingRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;
