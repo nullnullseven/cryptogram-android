@@ -916,16 +916,7 @@ public final class Groups {
     }
 
     public static boolean encryptedChatOpen() {
-        org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getLastFragment();
-        if (fragment == null) {
-            return false;
-        }
-        if (fragment instanceof ChatActivity) {
-            return isLocked(fragment.getCurrentAccount(), ((ChatActivity) fragment).getDialogId());
-        }
-        List<org.telegram.ui.ActionBar.BaseFragment> stack = fragment.getParentLayout() == null ? null : fragment.getParentLayout().getFragmentStack();
-        org.telegram.ui.ActionBar.BaseFragment under = stack == null || stack.size() < 2 ? null : stack.get(stack.size() - 2);
-        return under instanceof ChatActivity && isLocked(under.getCurrentAccount(), ((ChatActivity) under).getDialogId());
+        return chatOpen(false);
     }
 
     public static boolean isPrivate(int account, long dialogId) {
@@ -933,22 +924,103 @@ public final class Groups {
     }
 
     public static boolean privateChatOpen() {
+        return chatOpen(true);
+    }
+
+    private static boolean chatOpen(boolean secretToo) {
         try {
             final org.telegram.ui.ActionBar.BaseFragment last = org.telegram.ui.LaunchActivity.getLastFragment();
-            if (last == null) {
-                return false;
+            if (last != null && (last instanceof ChatActivity ? closed(last, secretToo) : closed(last.getParentLayout(), secretToo))) {
+                return true;
             }
-            final List<org.telegram.ui.ActionBar.BaseFragment> stack = last.getParentLayout() == null ? null : last.getParentLayout().getFragmentStack();
-            for (int i = stack == null ? 0 : stack.size(); i >= 0; i--) {
-                final org.telegram.ui.ActionBar.BaseFragment fragment = stack == null || i == stack.size() ? last : stack.get(i);
-                if (fragment instanceof ChatActivity) {
-                    return isPrivate(fragment.getCurrentAccount(), ((ChatActivity) fragment).getDialogId());
-                }
-            }
-            return false;
+            final org.telegram.ui.LaunchActivity activity = org.telegram.ui.LaunchActivity.instance;
+            return activity != null && org.telegram.messenger.AndroidUtilities.isTablet()
+                    && (closed(activity.getRightActionBarLayout(), secretToo) || closed(activity.getActionBarLayout(), secretToo));
         } catch (IndexOutOfBoundsException e) {
             return true;
         }
+    }
+
+    private static boolean closed(org.telegram.ui.ActionBar.INavigationLayout layout, boolean secretToo) {
+        final List<org.telegram.ui.ActionBar.BaseFragment> stack = layout == null ? null : layout.getFragmentStack();
+        for (int i = stack == null ? -1 : stack.size() - 1; i >= 0; i--) {
+            if (stack.get(i) instanceof ChatActivity) {
+                return closed(stack.get(i), secretToo);
+            }
+        }
+        return false;
+    }
+
+    private static boolean closed(org.telegram.ui.ActionBar.BaseFragment chat, boolean secretToo) {
+        final long dialogId = ((ChatActivity) chat).getDialogId();
+        return secretToo ? isPrivate(chat.getCurrentAccount(), dialogId) : isLocked(chat.getCurrentAccount(), dialogId);
+    }
+
+    public static boolean leaks(int account, org.telegram.tgnet.TLObject request) {
+        if (request instanceof TLRPC.TL_messages_sendMessage) {
+            final TLRPC.TL_messages_sendMessage r = (TLRPC.TL_messages_sendMessage) request;
+            return lockedPeer(account, r.peer) && (r.rich_message != null || !GroupCrypto.isOurs(r.message));
+        }
+        if (request instanceof TLRPC.TL_messages_sendMedia) {
+            final TLRPC.TL_messages_sendMedia r = (TLRPC.TL_messages_sendMedia) request;
+            return lockedPeer(account, r.peer) && !(isPlace(r.media) ? blank(r.message) : GroupCrypto.isOurs(r.message));
+        }
+        if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
+            final TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) request;
+            if (!lockedPeer(account, r.peer)) {
+                return false;
+            }
+            for (TLRPC.TL_inputSingleMedia one : r.multi_media) {
+                if (!GroupCrypto.isOurs(one.message)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (request instanceof TLRPC.TL_messages_editMessage) {
+            final TLRPC.TL_messages_editMessage r = (TLRPC.TL_messages_editMessage) request;
+            return lockedPeer(account, r.peer) && (r.rich_message != null || !blank(r.message) && !GroupCrypto.isOurs(r.message)
+                    || r.media != null && !isPlace(r.media) && !(r.media instanceof TLRPC.TL_inputMediaPoll));
+        }
+        if (request instanceof TLRPC.TL_messages_saveDraft) {
+            final TLRPC.TL_messages_saveDraft r = (TLRPC.TL_messages_saveDraft) request;
+            return lockedPeer(account, r.peer) && (r.rich_message != null || !blank(r.message));
+        }
+        if (request instanceof TLRPC.TL_messages_forwardMessages) {
+            return lockedPeer(account, ((TLRPC.TL_messages_forwardMessages) request).to_peer);
+        }
+        if (request instanceof TLRPC.TL_messages_sendInlineBotResult) {
+            return lockedPeer(account, ((TLRPC.TL_messages_sendInlineBotResult) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_sendQuickReplyMessages) {
+            return lockedPeer(account, ((TLRPC.TL_messages_sendQuickReplyMessages) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_appendTodoList) {
+            return lockedPeer(account, ((TLRPC.TL_messages_appendTodoList) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_addPollAnswer) {
+            return lockedPeer(account, ((TLRPC.TL_messages_addPollAnswer) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_search) {
+            final TLRPC.TL_messages_search r = (TLRPC.TL_messages_search) request;
+            return !blank(r.q) && !r.q.startsWith(GroupCrypto.PREFIX) && lockedPeer(account, r.peer);
+        }
+        return (request instanceof TLRPC.TL_messages_composeMessageWithAI || request instanceof TLRPC.TL_messages_composeRichMessageWithAI
+                || request instanceof TLRPC.TL_messages_translateText && !((TLRPC.TL_messages_translateText) request).text.isEmpty()
+                || request instanceof TLRPC.TL_messages_translateRichMessage && !((TLRPC.TL_messages_translateRichMessage) request).text.isEmpty())
+                && privateChatOpen();
+    }
+
+    private static boolean blank(String text) {
+        return text == null || text.isEmpty();
+    }
+
+    private static boolean isPlace(TLRPC.InputMedia media) {
+        return media instanceof TLRPC.TL_inputMediaGeoPoint || media instanceof TLRPC.TL_inputMediaGeoLive || media instanceof TLRPC.TL_inputMediaVenue;
+    }
+
+    private static boolean lockedPeer(int account, TLRPC.InputPeer peer) {
+        return peer != null && isLocked(account, peer instanceof TLRPC.TL_inputPeerSelf ? UserConfig.getInstance(account).getClientUserId() : DialogObject.getPeerDialogId(peer));
     }
 
     public static boolean hidesLink(int account, List<Long> dialogs) {

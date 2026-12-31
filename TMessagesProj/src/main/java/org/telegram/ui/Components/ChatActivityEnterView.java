@@ -16800,9 +16800,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                     setStickersExpanded(false, true, false);
                 }
                 ChatActivityEnterView.this.onStickerSelected(sticker, query, parent, sendAnimationData, false, notify, scheduleDate, 0);
-                if (DialogObject.isEncryptedDialog(dialog_id) && MessageObject.isGifDocument(sticker)) {
-                    accountInstance.getMessagesController().saveGif(parent, sticker);
-                }
             }
 
             @Override
@@ -17143,18 +17140,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 } else {
                                     SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialog_id, entry != null ? entry.caption : null, videoEditedInfo, replyingMessageObject, getThreadMessage(), storyItem, replyingQuote, null, notify, scheduleDate, scheduleRepeatPeriod, false, parent, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, stars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), invertMedia);
                                     MediaDataController.getInstance(currentAccount).addRecentGif(document, (int) (System.currentTimeMillis() / 1000), true);
-                                    if (DialogObject.isEncryptedDialog(dialog_id)) {
-                                        accountInstance.getMessagesController().saveGif(parent, document);
-                                    }
                                 }
                             } else if (gif instanceof TLRPC.BotInlineResult) {
                                 TLRPC.BotInlineResult result = (TLRPC.BotInlineResult) gif;
 
                                 if (result.document != null) {
                                     MediaDataController.getInstance(currentAccount).addRecentGif(result.document, (int) (System.currentTimeMillis() / 1000), false);
-                                    if (DialogObject.isEncryptedDialog(dialog_id)) {
-                                        accountInstance.getMessagesController().saveGif(parent, result.document);
-                                    }
                                 }
 
                                 TLRPC.User bot = (TLRPC.User) parent;

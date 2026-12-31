@@ -977,6 +977,9 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
         if (!listView.hasAnyText()) {
             return false;
         }
+        if (org.cryptogram.Groups.refuseIfLocked(currentAccount, parentAlert.getDialogId())) {
+            return false;
+        }
         if (listView.hasPendingUploads()) {
             return false;
         }

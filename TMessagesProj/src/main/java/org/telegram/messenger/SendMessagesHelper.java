@@ -3638,7 +3638,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int editRichMessage(MessageObject messageObject, TL_iv.RichMessage rich, ArrayList<TLRPC.InputUser> users, final BaseFragment fragment, boolean onlyCheckbox) {
-        if (messageObject == null || rich == null || messageObject.messageOwner == null) {
+        if (messageObject == null || rich == null || messageObject.messageOwner == null || org.cryptogram.Groups.refuseIfLocked(currentAccount, messageObject.getDialogId())) {
             return 0;
         }
         if (messageObject.isEditing() && messageObject.messageOwner.reqId != 0) {
