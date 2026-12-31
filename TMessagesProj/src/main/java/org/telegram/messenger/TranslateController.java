@@ -95,7 +95,7 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable(long dialogId) {
-        if (!isChatTranslateEnabled()) {
+        if (!isChatTranslateEnabled() || org.cryptogram.Groups.isLocked(currentAccount, dialogId)) {
             return false;
         }
         final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
@@ -123,7 +123,7 @@ public class TranslateController extends BaseController {
             return false;
         }
         if (contextTranslateEnabled == null) {
-            contextTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_button", MessagesController.getGlobalMainSettings().getBoolean("translate_button", true));
+            contextTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_button", MessagesController.getGlobalMainSettings().getBoolean("translate_button", false));
         }
         return contextTranslateEnabled;
     }
@@ -1125,7 +1125,7 @@ public class TranslateController extends BaseController {
         String language,
         Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String> callback
     ) {
-        if (message == null || message.messageOwner == null || message.getId() < 0 || callback == null || org.cryptogram.Groups.isOurs(message.messageOwner)) {
+        if (message == null || message.messageOwner == null || message.getId() < 0 || callback == null || org.cryptogram.Groups.isOurs(message.messageOwner) || org.cryptogram.Groups.isLocked(currentAccount, message.getDialogId())) {
             return;
         }
 
@@ -1202,7 +1202,7 @@ public class TranslateController extends BaseController {
                 }
 
                 final String method = getMessagesController().config.translationsAutoEnabled.get();
-                if ("alternative".equals(method) || "system".equals(method)) {
+                if (org.cryptogram.Offline.on() || "alternative".equals(method) || "system".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
                     for (int i = 0; i < pendingTranslation1.messageIds.size(); ++i) {
                         final int id = pendingTranslation1.messageIds.get(i);

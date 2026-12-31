@@ -362,6 +362,14 @@ public final class Extras {
         prefs().edit().putBoolean("web_used", value).commit();
     }
 
+    public static boolean translatesOffline() {
+        return prefs().getBoolean("translate_offline", true);
+    }
+
+    public static void setTranslatesOffline(boolean value) {
+        prefs().edit().putBoolean("translate_offline", value).apply();
+    }
+
     public static boolean ai() {
         return prefs().getBoolean("telegram_ai", true);
     }

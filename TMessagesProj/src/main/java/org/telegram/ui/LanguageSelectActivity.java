@@ -219,6 +219,18 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
             try {
                 if (view instanceof TextCheckCell) {
                     final boolean prevFullValue = getContextValue() || getChatValue();
+                    if (position == offlinePosition) {
+                        if (org.cryptogram.Offline.on()) {
+                            org.cryptogram.Offline.warn(getParentActivity(), listAdapter::notifyDataSetChanged);
+                        } else {
+                            org.cryptogram.Extras.setTranslatesOffline(true);
+                            listAdapter.notifyDataSetChanged();
+                            if (!org.cryptogram.Offline.ready()) {
+                                org.cryptogram.Offline.offer(getParentActivity(), listAdapter::notifyDataSetChanged);
+                            }
+                        }
+                        return;
+                    }
                     if (position == manualTranslationPosition) {
                         boolean value = !getContextValue();
                         getMessagesController().getTranslateController().setContextTranslateEnabled(value);
@@ -236,21 +248,9 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     }
                     final boolean currentFullValue = getContextValue() || getChatValue();
                     if (currentFullValue != prevFullValue) {
-                        int start = autoTranslationPosition >= 0 ? autoTranslationPosition : manualTranslationPosition;
-                        TextCheckCell last = null;
-                        for (int i = 0; i < listView.getChildCount(); ++i) {
-                            View child = listView.getChildAt(i);
-                            if (listView.getChildAdapterPosition(child) == start && child instanceof TextCheckCell) {
-                                last = (TextCheckCell) child;
-                            }
-                        }
-                        if (last != null) {
-                            last.setDivider(currentFullValue);
-                        }
-                        if (currentFullValue) {
-                            listAdapter.notifyItemInserted(start + 1);
-                        } else {
-                            listAdapter.notifyItemRemoved(start + 1);
+                        listAdapter.notifyDataSetChanged();
+                        if (currentFullValue && org.cryptogram.Offline.on() && !org.cryptogram.Offline.ready()) {
+                            org.cryptogram.Offline.offer(getParentActivity(), listAdapter::notifyDataSetChanged);
                         }
                     }
                     return;
@@ -590,6 +590,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
     @Keep
     private int doNotTranslatePosition = -1;
     private int infoPosition1;
+    private int offlinePosition = -1;
     private int languagesStartsPosition;
 
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
@@ -627,7 +628,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                         count++;
                     }
                     if (getChatValue() || getContextValue()) {
-                        count++;
+                        count += org.cryptogram.Duress.isActive() ? 1 : 2;
                     }
                     count++;
                     //if (!("system".equals(getMessagesController().translationsManualEnabled) && "system".equals(getMessagesController().translationsAutoEnabled))) {
@@ -787,6 +788,9 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     } else if (position == autoTranslationPosition) {
                         cell.setTextAndCheck(LocaleController.getString(R.string.ShowTranslateChatButton), getChatValue(), getContextValue() || getChatValue());
                         cell.setCheckBoxIcon(!getUserConfig().isPremium() ? R.drawable.permission_locked : 0);
+                    } else {
+                        cell.setTextAndCheck(org.cryptogram.Lang.t("offline.title"), org.cryptogram.Offline.on(), true);
+                        cell.setCheckBoxIcon(0);
                     }
                     break;
                 }
@@ -794,7 +798,8 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     TextInfoPrivacyCell infoCell = (TextInfoPrivacyCell) holder.itemView;
                     infoCell.updateRTL();
                     if (position == infoPosition1) {
-                        infoCell.setText(LocaleController.getString(R.string.TranslateMessagesInfo1));
+                        infoCell.setText(!getChatValue() && !getContextValue() || org.cryptogram.Duress.isActive() ? LocaleController.getString(R.string.TranslateMessagesInfo1)
+                                : org.cryptogram.Offline.on() ? org.cryptogram.Lang.t("offline.on") : org.cryptogram.Lang.t("offline.off"));
                         infoCell.setTopPadding(11);
                         infoCell.setBottomPadding(16);
                     } else {
@@ -836,7 +841,12 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
                     } else {
                         autoTranslationPosition = -1;
                     }
+                    offlinePosition = -1;
                     if (getChatValue() || getContextValue()) {
+                        if (!org.cryptogram.Duress.isActive() && i-- == 0) {
+                            offlinePosition = position;
+                            return VIEW_TYPE_SWITCH;
+                        }
                         doNotTranslatePosition = position;
                         if (i-- == 0) return VIEW_TYPE_SETTINGS;
                     }

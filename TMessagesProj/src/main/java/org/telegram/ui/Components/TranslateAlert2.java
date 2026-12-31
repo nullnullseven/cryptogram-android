@@ -321,7 +321,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();
-        if ("alternative".equalsIgnoreCase(method)) {
+        if (org.cryptogram.Offline.refuses(this::dismiss)) {
+            return;
+        }
+        if (org.cryptogram.Offline.on() && !reqSum || "alternative".equalsIgnoreCase(method)) {
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {
@@ -527,7 +530,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 
     public static void alternativeTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
         if (done != null) {
-            AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+            org.cryptogram.Offline.translate(text, fromLng, toLng, result -> done.run(result, false));
         }
     }
 
