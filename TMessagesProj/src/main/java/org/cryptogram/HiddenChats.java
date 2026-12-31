@@ -26,7 +26,7 @@ import java.util.Set;
 
 public class HiddenChats extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
 
-    private static final int ADD = 1, TELL = 2, PASSWORD = 3, OFF = 4, CHAT = 100;
+    private static final int ADD = 1, TELL = 2, PASSWORD = 3, OFF = 4, SPARE = 5, CHAT = 100;
     private static final int[] EVENTS = {NotificationCenter.dialogsNeedReload, NotificationCenter.updateInterfaces};
     private final Set<Long> asked = new HashSet<>();
 
@@ -128,10 +128,17 @@ public class HiddenChats extends UniversalFragment implements NotificationCenter
             items.add(item);
         }
         items.add(UItem.asShadow(t(dialogs.isEmpty() ? "hide.empty" : "hide.use")));
+        if (Hidden.isRescued()) {
+            items.add(UItem.asButton(OFF, R.drawable.msg_reset, t("hide.back")).accent());
+            items.add(UItem.asShadow(t("hide.master")));
+            return;
+        }
         items.add(UItem.asButton(ADD, R.drawable.msg_add, t("hide.choose")).accent());
         items.add(UItem.asCheck(TELL, t("hide.tell")).setChecked(Hidden.tells()));
         items.add(UItem.asButton(PASSWORD, R.drawable.msg_edit, t("box.change")));
         items.add(UItem.asShadow(t("hide.tellNote")));
+        items.add(UItem.asButton(SPARE, R.drawable.msg_secret, t("hide.spare")));
+        items.add(UItem.asShadow(t("hide.spareNote")));
         items.add(UItem.asButton(OFF, t("hide.off")).red());
         items.add(UItem.asShadow(null));
     }
@@ -146,13 +153,17 @@ public class HiddenChats extends UniversalFragment implements NotificationCenter
             Hidden.setTells(!Hidden.tells());
             update();
         } else if (item.id == PASSWORD) {
-            Hidden.make(this, key -> {
-                Hidden.change(key);
+            Hidden.make(this, Hidden.CHANGE, key -> {
+                if (!Hidden.change(key)) {
+                    return;
+                }
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("hide.changed")).show();
                 update();
             });
+        } else if (item.id == SPARE) {
+            Hidden.makeSpare(this);
         } else if (item.id == OFF) {
-            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(t("hide.off")).setMessage(t("hide.offText"))
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(t(Hidden.isRescued() ? "hide.back" : "hide.off")).setMessage(t("hide.offText"))
                     .setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
                         Hidden.showAll();
                         finishFragment();

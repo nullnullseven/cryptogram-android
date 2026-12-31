@@ -9,7 +9,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.LinearLayout;
 
@@ -50,7 +53,7 @@ import androidx.core.app.NotificationManagerCompat;
 public final class Hidden {
 
     static final class Shelf {
-        byte[] key;
+        byte[] key, spare;
         boolean quiet;
         final Map<Long, Set<Long>> chats = new HashMap<>();
 
@@ -71,15 +74,17 @@ public final class Hidden {
 
     private static final String SHELVES = "hidden_chats", SALT = "hidden_salt", TRIES = "hidden_tries", LAST = "hidden_last";
     private static final String CHANNEL = "cryptogram_messages";
-    private static final int ID = 7402, FREE = 5, MIN = 6, MAX = 200;
+    private static final int ID = 7402, FREE = 5, MIN = 6, MIN_SPARE = 12, MAX = 200;
+    static final int CREATE = 0, CHANGE = 1, SPARE = 2;
     private static final long[] WAITS = {30_000L, 60_000L, 300_000L, 900_000L};
-    private static final long FORGET = 3600_000L;
+    private static final long FORGET = 3600_000L, HOLD = 1000L;
 
     private static final Object lock = new Object();
     private static List<Shelf> shelves = new ArrayList<>();
     private static volatile Map<Long, Set<Long>> all = Collections.emptyMap();
     private static volatile Set<Long> quiet = Collections.emptySet(), opened = Collections.emptySet();
-    private static volatile Shelf open;
+    private static volatile List<Shelf> open = Collections.emptyList();
+    private static volatile boolean rescued;
     private static boolean working;
 
     static {
@@ -104,6 +109,7 @@ public final class Hidden {
                 final JSONObject object = array.getJSONObject(i), chats = object.getJSONObject("chats");
                 final Shelf shelf = new Shelf();
                 shelf.key = Base64.decode(object.getString("key"), Base64.NO_WRAP);
+                shelf.spare = object.has("spare") ? Base64.decode(object.getString("spare"), Base64.NO_WRAP) : null;
                 shelf.quiet = object.optBoolean("quiet");
                 for (Iterator<String> it = chats.keys(); it.hasNext(); ) {
                     final String user = it.next();
@@ -134,7 +140,11 @@ public final class Hidden {
                     }
                     chats.put(Long.toString(e.getKey()), ids);
                 }
-                array.put(new JSONObject().put("key", Base64.encodeToString(shelf.key, Base64.NO_WRAP)).put("quiet", shelf.quiet).put("chats", chats));
+                final JSONObject object = new JSONObject().put("key", Base64.encodeToString(shelf.key, Base64.NO_WRAP)).put("quiet", shelf.quiet).put("chats", chats);
+                if (shelf.spare != null) {
+                    object.put("spare", Base64.encodeToString(shelf.spare, Base64.NO_WRAP));
+                }
+                array.put(object);
             }
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -158,9 +168,8 @@ public final class Hidden {
         }
         all = chats;
         quiet = silent;
-        final Shelf shelf = open;
         final Set<Long> ids = new HashSet<>();
-        if (shelf != null) {
+        for (Shelf shelf : open) {
             for (Set<Long> set : shelf.chats.values()) {
                 ids.addAll(set);
             }
@@ -169,14 +178,15 @@ public final class Hidden {
     }
 
     private static void save() {
-        shelves.removeIf(shelf -> shelf.isEmpty() && shelf != open);
+        shelves.removeIf(shelf -> shelf.isEmpty() && !open.contains(shelf));
         prefs().edit().putString(SHELVES, write(shelves)).commit();
         count();
     }
 
     static void clear() {
         synchronized (lock) {
-            open = null;
+            open = Collections.emptyList();
+            rescued = false;
             shelves = new ArrayList<>();
             count();
         }
@@ -207,7 +217,7 @@ public final class Hidden {
     }
 
     static boolean allows(int account, long dialogId) {
-        return !hides(account, dialogId) || open != null && !Duress.isActive() && opened.contains(owner(account, dialogId));
+        return !hides(account, dialogId) || !open.isEmpty() && !Duress.isActive() && opened.contains(owner(account, dialogId));
     }
 
     static ArrayList<Long> ids(int account) {
@@ -230,47 +240,59 @@ public final class Hidden {
     }
 
     public static boolean isOpen() {
-        return open != null;
+        return !open.isEmpty();
     }
 
     static ArrayList<Long> shown(int account) {
-        final Shelf shelf = open;
+        final Set<Long> ids = new HashSet<>();
         synchronized (lock) {
-            final Set<Long> ids = shelf == null ? null : shelf.chats.get(user(account));
-            return ids == null ? new ArrayList<>() : new ArrayList<>(ids);
+            for (Shelf shelf : open) {
+                ids.addAll(shelf.chats.getOrDefault(user(account), Collections.emptySet()));
+            }
         }
+        return new ArrayList<>(ids);
+    }
+
+    static boolean isRescued() {
+        return rescued;
+    }
+
+    private static Shelf only() {
+        final List<Shelf> list = open;
+        return rescued || list.size() != 1 ? null : list.get(0);
     }
 
     static boolean tells() {
-        final Shelf shelf = open;
+        final Shelf shelf = only();
         return shelf != null && !shelf.quiet;
     }
 
     static void setTells(boolean value) {
         synchronized (lock) {
-            if (open != null) {
-                open.quiet = !value;
+            final Shelf shelf = only();
+            if (shelf != null) {
+                shelf.quiet = !value;
                 save();
             }
         }
     }
 
-    static long left(int tries, long last, long now) {
-        if (tries < FREE || now - last > FORGET) {
-            return 0;
-        }
-        final long wait = WAITS[Math.min(tries - FREE, WAITS.length - 1)];
-        return now < last ? wait : Math.max(0, last + wait - now);
+    static long left(int tries, long passed) {
+        return tries < FREE || passed > FORGET ? 0 : Math.max(0, WAITS[Math.min(tries - FREE, WAITS.length - 1)] - passed);
+    }
+
+    static long passed(long last, long now) {
+        return now >= last ? now - last : now;
     }
 
     private static long left() {
-        return left(prefs().getInt(TRIES, 0), prefs().getLong(LAST, 0), System.currentTimeMillis());
+        return left(prefs().getInt(TRIES, 0), passed(prefs().getLong(LAST, 0), SystemClock.elapsedRealtime()));
     }
 
     private static Runnable spend() {
         final SharedPreferences prefs = prefs();
-        final long last = prefs.getLong(LAST, 0), now = System.currentTimeMillis();
-        final int tries = now - last > FORGET ? 0 : prefs.getInt(TRIES, 0);
+        final long last = prefs.getLong(LAST, 0), now = SystemClock.elapsedRealtime();
+        final int tries = passed(last, now) > FORGET ? 0 : prefs.getInt(TRIES, 0);
         prefs.edit().putInt(TRIES, tries + 1).putLong(LAST, now).commit();
         return () -> prefs.edit().putInt(TRIES, tries).putLong(LAST, last).commit();
     }
@@ -298,10 +320,24 @@ public final class Hidden {
         return found;
     }
 
-    static String weakness(String typed) {
+    static List<Shelf> rescue(List<Shelf> list, byte[] key) {
+        final List<Shelf> found = new ArrayList<>();
+        for (Shelf shelf : list) {
+            if (shelf.spare != null && MessageDigest.isEqual(shelf.spare, key)) {
+                found.add(shelf);
+            }
+        }
+        return found;
+    }
+
+    static boolean taken(List<Shelf> list, byte[] key, int purpose) {
+        return purpose != CREATE && find(list, key) != null || purpose != SPARE && !rescue(list, key).isEmpty();
+    }
+
+    static String weakness(String typed, int min) {
         final String password = Backup.cleanPassword(typed);
         final int length = password.codePointCount(0, password.length());
-        return length < MIN ? "hide.short" : length > MAX ? "weak.long" : null;
+        return length < min ? "hide.short" : length > MAX ? "weak.long" : null;
     }
 
     private static boolean usable(BaseFragment screen) {
@@ -353,9 +389,9 @@ public final class Hidden {
                 }
                 final boolean known;
                 synchronized (lock) {
-                    known = made != null && find(shelves, made) != null;
+                    known = made != null && (find(shelves, made) != null || !rescue(shelves, made).isEmpty());
                 }
-                if (known || made == null || !guess) {
+                if (known && guess || made == null) {
                     forgive.run();
                 }
                 if (!usable(screen)) {
@@ -370,20 +406,21 @@ public final class Hidden {
         });
     }
 
-    private static void password(BaseFragment screen, boolean makes, Utilities.Callback<String> done) {
+    private static void password(BaseFragment screen, boolean makes, boolean spare, Utilities.Callback<String> done) {
         final Context context = screen.getParentActivity();
         final LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
         final EditTextBoldCursor first = VaultActivity.field(page, t("box.password")), second = makes ? VaultActivity.field(page, t("box.repeat")) : null;
-        final AlertDialog dialog = new AlertDialog.Builder(context).setTitle(t("hide.title")).setMessage(t(makes ? "hide.make" : "hide.enter")).setView(page)
+        final AlertDialog dialog = new AlertDialog.Builder(context).setTitle(t(spare ? "hide.spare" : "hide.title")).setMessage(t(spare ? "hide.spareMake" : makes ? "hide.make" : "hide.enter")).setView(page)
                 .setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
                     AndroidUtilities.hideKeyboard(first);
                     final String typed = first.getText().toString(), again = makes ? second.getText().toString() : typed;
                     first.setText("");
                     d.dismiss();
-                    final String weak = makes ? weakness(typed) : null;
+                    final int min = spare ? MIN_SPARE : MIN;
+                    final String weak = makes ? weakness(typed, min) : null;
                     if (weak != null) {
-                        message(screen, t(weak));
+                        message(screen, t(weak, min));
                     } else if (!Backup.cleanPassword(typed).equals(Backup.cleanPassword(again))) {
                         message(screen, t("box.differ"));
                     } else if (!Backup.cleanPassword(typed).isEmpty()) {
@@ -411,13 +448,15 @@ public final class Hidden {
             return false;
         }
         if (!waits(screen)) {
-            password(screen, false, typed -> check(screen, typed, true, (key, known) -> {
+            password(screen, false, false, typed -> check(screen, typed, true, (key, known) -> {
                 if (!known) {
                     message(screen, t("hide.none"));
                     return;
                 }
                 synchronized (lock) {
-                    open = find(shelves, key);
+                    final Shelf shelf = find(shelves, key);
+                    rescued = shelf == null;
+                    open = rescued ? rescue(shelves, key) : Collections.singletonList(shelf);
                     count();
                 }
                 secure();
@@ -428,16 +467,72 @@ public final class Hidden {
         return true;
     }
 
-    static void make(BaseFragment screen, Utilities.Callback<byte[]> done) {
+    static void make(BaseFragment screen, int purpose, Utilities.Callback<byte[]> done) {
         if (usable(screen) && !waits(screen)) {
-            password(screen, true, typed -> check(screen, typed, false, (key, known) -> {
+            password(screen, true, purpose == SPARE, typed -> check(screen, typed, false, (key, known) -> {
                 if (SharedConfig.checkPasscode(typed)) {
                     message(screen, t("hide.same"));
+                    return;
+                }
+                final boolean taken;
+                synchronized (lock) {
+                    taken = taken(shelves, key, purpose);
+                }
+                if (taken) {
+                    message(screen, t("hide.taken"));
                 } else {
                     done.run(key);
                 }
             }));
         }
+    }
+
+    static void offer(BaseFragment screen, byte[] key) {
+        if (usable(screen)) {
+            screen.showDialog(new AlertDialog.Builder(screen.getParentActivity()).setTitle(t("hide.title")).setMessage(t("hide.done") + "\n\n" + t("hide.spareAsk"))
+                    .setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
+                        d.dismiss();
+                        makeSpare(screen, key);
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), null).create());
+        }
+    }
+
+    static void makeSpare(BaseFragment screen, byte[] key) {
+        make(screen, SPARE, spare -> {
+            final boolean saved = setSpare(key, spare);
+            if (saved) {
+                message(screen, t("hide.spareSet"));
+            }
+        });
+    }
+
+    static void makeSpare(BaseFragment screen) {
+        final Shelf shelf = only();
+        if (shelf != null) {
+            makeSpare(screen, shelf.key);
+        }
+    }
+
+    static boolean setSpare(byte[] key, byte[] spare) {
+        synchronized (lock) {
+            final Shelf shelf = find(shelves, key);
+            if (shelf == null) {
+                return false;
+            }
+            shelf.spare = spare;
+            save();
+            return true;
+        }
+    }
+
+    public static boolean hold(View bar, BaseFragment screen, Utilities.Callback0Return<Boolean> fits) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (bar.isPressed() && fits.run() && ask(screen)) {
+                bar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            }
+        }, HOLD);
+        return false;
     }
 
     static void put(int account, byte[] key, Collection<Long> dialogIds) {
@@ -461,30 +556,36 @@ public final class Hidden {
     }
 
     static void add(int account, Collection<Long> dialogIds) {
-        final Shelf shelf = open;
+        final Shelf shelf = only();
         if (shelf != null) {
             put(account, shelf.key, dialogIds);
         }
     }
 
     static void show(int account, long dialogId) {
+        boolean found = false;
         synchronized (lock) {
-            final Set<Long> ids = open == null ? null : open.chats.get(user(account));
-            if (ids == null || !ids.remove(dialogId)) {
-                return;
+            for (Shelf shelf : open) {
+                final Set<Long> ids = shelf.chats.get(user(account));
+                found |= ids != null && ids.remove(dialogId);
             }
-            save();
+            if (found) {
+                save();
+            }
         }
-        changed(account);
+        if (found) {
+            changed(account);
+        }
     }
 
     static void showAll() {
         synchronized (lock) {
-            if (open == null) {
+            if (open.isEmpty()) {
                 return;
             }
-            shelves.remove(open);
-            open = null;
+            shelves.removeAll(open);
+            open = Collections.emptyList();
+            rescued = false;
             save();
         }
         secure();
@@ -495,29 +596,22 @@ public final class Hidden {
         }
     }
 
-    static void change(byte[] key) {
+    static boolean change(byte[] key) {
         synchronized (lock) {
-            if (open == null || MessageDigest.isEqual(open.key, key)) {
-                return;
+            final Shelf shelf = only();
+            if (shelf == null || taken(shelves, key, CHANGE)) {
+                return false;
             }
-            final Shelf other = find(shelves, key);
-            if (other == null) {
-                open.key = key;
-            } else {
-                for (Map.Entry<Long, Set<Long>> e : other.chats.entrySet()) {
-                    open.chats.computeIfAbsent(e.getKey(), user -> new HashSet<>()).addAll(e.getValue());
-                }
-                open.key = key;
-                shelves.remove(other);
-            }
+            shelf.key = key;
             save();
+            return true;
         }
     }
 
     private static void changed(int account) {
         Duress.refreshHidden(account);
         final LaunchActivity activity = LaunchActivity.instance;
-        if (open == null && activity != null && activity.cryptogramShowsHidden()) {
+        if (!isOpen() && activity != null && activity.cryptogramShowsHidden()) {
             Duress.setScreensStale();
             activity.cryptogramCloseStale();
         }
@@ -533,11 +627,15 @@ public final class Hidden {
     public static boolean close() {
         final boolean was;
         synchronized (lock) {
-            was = open != null;
-            open = null;
+            was = isOpen();
+            open = Collections.emptyList();
+            rescued = false;
             if (was) {
-                shelves.removeIf(Shelf::isEmpty);
-                count();
+                if (shelves.removeIf(Shelf::isEmpty)) {
+                    save();
+                } else {
+                    count();
+                }
             }
         }
         if (was) {

@@ -56,12 +56,12 @@ public class HiddenGuide extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == HIDE) {
-            Hidden.make(this, key -> presentFragment(select(currentAccount, ids -> {
+            Hidden.make(this, Hidden.CREATE, key -> presentFragment(select(currentAccount, ids -> {
                 if (ids.isEmpty()) {
                     return;
                 }
                 Hidden.put(currentAccount, key, ids);
-                AndroidUtilities.runOnUIThread(() -> Hidden.message(this, t("hide.done")), 600);
+                AndroidUtilities.runOnUIThread(() -> Hidden.offer(this, key), 600);
             })));
         }
     }
