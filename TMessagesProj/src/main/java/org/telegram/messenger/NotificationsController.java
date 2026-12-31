@@ -1324,6 +1324,8 @@ public class NotificationsController extends BaseController implements Notificat
                         Integer current = pushDialogsOverrideMention.get(originalDialogId);
                         pushDialogsOverrideMention.put(originalDialogId, current == null ? 1 : current + 1);
                     }
+                } else if (!messageObject.isReactionPush && !messageObject.isStoryReactionPush) {
+                    org.cryptogram.KeepAlive.onMuted(currentAccount, dialogId);
                 }
                 if (messageObject.isReactionPush) {
                     SparseBooleanArray sparseBooleanArray = new SparseBooleanArray();
