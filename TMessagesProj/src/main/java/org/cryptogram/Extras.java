@@ -419,8 +419,20 @@ public final class Extras {
 
     private static final HashSet<Long> hidingPhone = new HashSet<>();
 
+    private static void forgetCallLogs() {
+        Utilities.globalQueue.postRunnable(() -> {
+            final java.io.File[] logs = new java.io.File(ApplicationLoader.applicationContext.getCacheDir(), "voip_logs").listFiles();
+            if (logs != null) {
+                for (java.io.File log : logs) {
+                    log.delete();
+                }
+            }
+        });
+    }
+
     public static void hidePhones() {
         Backups.tidy();
+        forgetCallLogs();
         KeepAlive.onList();
         if (Duress.isActive()) {
             return;

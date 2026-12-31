@@ -9298,7 +9298,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
                 webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
                 CookieManager cookieManager = CookieManager.getInstance();
-                cookieManager.setAcceptThirdPartyCookies(webView, true);
+                cookieManager.setAcceptThirdPartyCookies(webView, false);
 
                 webView.setWebChromeClient(new WebChromeClient() {
 

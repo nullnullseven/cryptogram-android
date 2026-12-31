@@ -122,6 +122,8 @@
             android:name="androidx.media3.session.BluetoothValidationActivity"
             tools:node="remove" />
 
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
         <!-- usesCleartextTraffic for browser supporting opening http:// links -->
 
         <activity-alias

@@ -25,6 +25,11 @@ public final class Device {
         return "SM-G930F";
     }
 
+    public static String language(String locale) {
+        final String code = locale.replace('_', '-').toLowerCase(java.util.Locale.ROOT);
+        return code.startsWith("pt-br") ? "pt-br" : code.split("-", 2)[0];
+    }
+
     public static int initVersion(int buildVersion) {
         return buildVersion + 1_000_000_000;
     }
