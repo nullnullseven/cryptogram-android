@@ -4403,6 +4403,9 @@ public class AndroidUtilities {
                     }
                 }
             }
+            if (org.cryptogram.Ask.app(activity, fileName, realMimeType, () -> openForView(f, fileName, mimeType, activity, resourcesProvider, restrict))) {
+                return true;
+            }
             if (realMimeType != null && realMimeType.equals("application/vnd.android.package-archive")) {
                 if (restrict) return true;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {

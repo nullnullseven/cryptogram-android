@@ -38,6 +38,28 @@ public final class Ask {
                 AndroidUtilities.replaceTags(LocaleController.formatString(video ? R.string.VideoCallAlert : R.string.CallAlert, UserObject.getUserName(user))), run, null);
     }
 
+    static boolean isApp(String name, String type) {
+        return "application/vnd.android.package-archive".equalsIgnoreCase(type)
+                || name != null && name.trim().toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\.(apk|apks|apkm|xapk)");
+    }
+
+    public static boolean app(Activity activity, String name, String type, Runnable open) {
+        if (agreed || Duress.isActive() || !isApp(name, type)) {
+            return false;
+        }
+        if (activity == null || activity.isFinishing() || SharedConfig.appLocked || shown != null && shown.isShowing()) {
+            return true;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(t("apk.title")).setMessage(t("apk.text"))
+                .setPositiveButton(t("apk.open"), (d, which) -> agreed(open))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .create();
+        shown = dialog;
+        dialog.show();
+        dialog.redPositive();
+        return true;
+    }
+
     public static void agreed(Runnable run) {
         agreed = true;
         try {
