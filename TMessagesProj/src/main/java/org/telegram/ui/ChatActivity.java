@@ -1700,6 +1700,7 @@ public class ChatActivity extends BaseFragment implements
         }
         if (chatActivityEnterView != null) {
             chatActivityEnterView.updateFieldHint(false);
+            chatActivityEnterView.updateGiftButton(false);
         }
     }
 
