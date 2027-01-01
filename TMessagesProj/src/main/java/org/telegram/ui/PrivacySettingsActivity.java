@@ -1196,6 +1196,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     @Override
     public void onResume() {
         super.onResume();
+        if (currentSuggest != getUserConfig().suggestContacts) {
+            currentSuggest = newSuggest = getUserConfig().suggestContacts;
+        }
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }

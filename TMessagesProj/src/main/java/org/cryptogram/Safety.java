@@ -13,12 +13,14 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -33,13 +35,13 @@ import java.util.List;
 
 public class Safety extends UniversalFragment {
 
-    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7, CALLS = 8, FIND = 9, KEYS = 10;
+    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7, CALLS = 8, FIND = 9, KEYS = 10, FREQUENT = 11;
     static final int WAITING = 0, GOOD = 1, WARNING = 2, UNKNOWN = 3;
 
     private TL_account.Password password;
     static final int NOBODY = 1, CONTACTS = 2, EVERYBODY = 3;
 
-    private int cloud, number, calls, find, devices, others;
+    private int cloud, number, calls, find, devices, others, frequent;
 
     @Override
     public boolean onFragmentCreate() {
@@ -63,6 +65,10 @@ public class Safety extends UniversalFragment {
         askWho(new TLRPC.TL_inputPrivacyKeyPhoneNumber(), who -> number = who);
         askWho(new TLRPC.TL_inputPrivacyKeyPhoneP2P(), who -> calls = who);
         askWho(new TLRPC.TL_inputPrivacyKeyAddedByPhone(), who -> find = who);
+        final TLRPC.TL_contacts_getTopPeers top = new TLRPC.TL_contacts_getTopPeers();
+        top.correspondents = true;
+        top.limit = 1;
+        ask(top, answer -> frequent = frequent(answer));
         ask(new TL_account.getAuthorizations(), answer -> {
             others = 0;
             if (answer instanceof TL_account.authorizations) {
@@ -75,6 +81,34 @@ public class Safety extends UniversalFragment {
             }
         });
         update();
+    }
+
+    static int frequent(TLObject answer) {
+        return answer instanceof TLRPC.TL_contacts_topPeersDisabled ? GOOD : answer instanceof TLRPC.TL_contacts_topPeers ? WARNING : UNKNOWN;
+    }
+
+    private void askFrequent() {
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext()).setTitle(t("safety.frequent"))
+                .setMessage(t("safety.frequentText", LocaleController.getString(R.string.SuggestContacts)));
+        if (frequent == WARNING) {
+            builder.setPositiveButton(LocaleController.getString(R.string.Disable), (dialog, which) -> {
+                final TLRPC.TL_contacts_toggleTopPeers request = new TLRPC.TL_contacts_toggleTopPeers();
+                request.enabled = false;
+                ask(request, answer -> {
+                    if (!(answer instanceof TLRPC.TL_boolTrue)) {
+                        frequent = UNKNOWN;
+                        return;
+                    }
+                    frequent = GOOD;
+                    getUserConfig().suggestContacts = false;
+                    getUserConfig().saveConfig(false);
+                    getMediaDataController().clearTopPeers();
+                });
+            }).setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        } else {
+            builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+        }
+        showDialog(builder.create());
     }
 
     static int who(List<TLRPC.PrivacyRule> rules) {
@@ -134,6 +168,7 @@ public class Safety extends UniversalFragment {
             items.add(item(FIND, t("safety.find"), find));
         }
         items.add(item(CALLS, t("safety.calls"), calls));
+        items.add(item(FREQUENT, t("safety.frequent"), frequent, no, yes));
         items.add(item(DEVICES, t("safety.devices"), devices, no, String.valueOf(others)));
         items.add(UItem.asShadow(t("safety.accountNote")));
         items.add(UItem.asHeader(t("safety.phone")));
@@ -179,6 +214,9 @@ public class Safety extends UniversalFragment {
                 break;
             case CALLS:
                 presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_P2P, true));
+                break;
+            case FREQUENT:
+                askFrequent();
                 break;
             case DEVICES:
                 presentFragment(new SessionsActivity(SessionsActivity.TYPE_DEVICES));
