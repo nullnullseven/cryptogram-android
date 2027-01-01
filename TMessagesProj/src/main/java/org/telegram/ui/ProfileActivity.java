@@ -681,6 +681,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int channelInfoRow;
     private int usernameRow;
     private int peerIdRow;
+    private int cryptogramNoteRow;
     private int notificationsDividerRow;
     private int notificationsRow;
     private int bizHoursRow;
@@ -8001,6 +8002,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
+        if (position == cryptogramNoteRow && position >= 0) {
+            org.cryptogram.Notes.edit(this, userId);
+            return true;
+        }
         if (position == peerIdRow && position >= 0) {
             AndroidUtilities.addToClipboard(org.cryptogram.Extras.peerId(userId, currentChat));
             BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
@@ -10450,6 +10455,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (listAdapter != null) {
             // saveScrollPosition();
             firstLayout = true;
+            if (userId != 0 && (cryptogramNoteRow != -1) != org.cryptogram.Notes.exists(currentAccount, userId)) updateRowsIds();
             listAdapter.notifyDataSetChanged();
         }
         if (!parentLayout.isInPreviewMode() && blurredView != null && blurredView.getVisibility() == View.VISIBLE) {
@@ -11580,6 +11586,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         channelInfoRow = -1;
         usernameRow = -1;
         peerIdRow = -1;
+        cryptogramNoteRow = -1;
         settingsTimerRow = -1;
         settingsKeyRow = -1;
         notificationsDividerRow = -1;
@@ -11778,6 +11785,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (org.cryptogram.Extras.showsIds()) {
                     peerIdRow = rowCount++;
+                }
+                if (org.cryptogram.Notes.exists(currentAccount, userId)) {
+                    cryptogramNoteRow = rowCount++;
                 }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
@@ -14370,6 +14380,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
                             containsGift = !myProfile && today && !getMessagesController().premiumPurchaseBlocked();
                         }
+                    } else if (position == cryptogramNoteRow) {
+                        org.cryptogram.Notes.bind(ProfileActivity.this, detailCell, userId);
                     } else if (position == peerIdRow) {
                         detailCell.setTextAndValue(org.cryptogram.Extras.peerId(userId, currentChat), "ID", false);
                     } else if (position == phoneRow) {
@@ -15240,7 +15252,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
-            } else if (position == noteRow) {
+            } else if (position == noteRow || position == cryptogramNoteRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE_2;
             } else if (position == userInfoRow || position == channelInfoRow || position == bioRow) {
                 return VIEW_TYPE_ABOUT_LINK;
@@ -16611,6 +16623,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, channelInfoRow, sparseIntArray);
             put(++pointer, usernameRow, sparseIntArray);
             put(++pointer, peerIdRow, sparseIntArray);
+            put(++pointer, cryptogramNoteRow, sparseIntArray);
             put(++pointer, notificationsDividerRow, sparseIntArray);
             put(++pointer, reportDividerRow, sparseIntArray);
             put(++pointer, notificationsRow, sparseIntArray);
