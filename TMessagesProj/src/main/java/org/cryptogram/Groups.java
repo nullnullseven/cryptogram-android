@@ -1138,7 +1138,8 @@ public final class Groups {
                         parts.add(crypto.encryptFile(dialogId, info.encode()));
                     }
                     if (item.edit != null) {
-                        parts.add(crypto.encryptEdit(dialogId, item.edit.message, text));
+                        parts.add(item.edit instanceof Media.Shown ? crypto.encryptFileEdit(dialogId, item.edit.message, captioned(account, item.edit, text))
+                                : crypto.encryptEdit(dialogId, item.edit.message, text));
                         text = "";
                     }
                     for (String part : GroupCrypto.split(text)) {
@@ -1207,7 +1208,7 @@ public final class Groups {
     }
 
     public static String editable(int account, TLRPC.Message message) {
-        if (Duress.isActive() || !isOurs(message) || !GroupCrypto.isMessage(message.message) || message instanceof Media.Shown || message.fwd_from != null || message.id <= 0) {
+        if (Duress.isActive() || !isOurs(message) || !GroupCrypto.isMessage(message.message) || message.fwd_from != null || message.id <= 0) {
             return null;
         }
         long dialogId = MessageObject.getDialogId(message);
@@ -1216,16 +1217,20 @@ public final class Groups {
             return null;
         }
         Opened opened = process(account, dialogId, message);
-        return opened == null || !opened.ok || opened.file != null ? null : opened.text;
+        if (opened == null || !opened.ok || (opened.file != null) != message instanceof Media.Shown) {
+            return null;
+        }
+        return opened.file == null ? opened.text : opened.file.kind == FileCrypto.Info.ROUND || opened.file.kind == FileCrypto.Info.STICKER ? null : opened.file.caption;
     }
 
     public static boolean edit(int account, MessageObject message, String text) {
         String before = editable(account, message.messageOwner);
-        if (before == null || TextUtils.isEmpty(text)) {
+        boolean file = message.messageOwner instanceof Media.Shown;
+        if (before == null || !file && TextUtils.isEmpty(text)) {
             refuse();
             return false;
         }
-        if (GroupCrypto.split(text).size() != 1) {
+        if (file ? captioned(account, message.messageOwner, text) == null : GroupCrypto.split(text).size() != 1) {
             toast(t("edit.long"));
             return false;
         }
@@ -1243,6 +1248,19 @@ public final class Groups {
             encryptAndSend(account, item);
         }
         return true;
+    }
+
+    private static byte[] captioned(int account, TLRPC.Message message, String caption) {
+        FileCrypto.Info now = fileInfo(account, message), info = now == null ? null : FileCrypto.Info.decode(now.encode());
+        if (info == null || caption.length() > GroupCrypto.MAX_FILE_EDIT) {
+            return null;
+        }
+        info.caption = caption;
+        if (info.encode().length > GroupCrypto.MAX_FILE_EDIT) {
+            info.thumb = new byte[0];
+        }
+        byte[] bytes = info.encode();
+        return bytes.length > GroupCrypto.MAX_FILE_EDIT ? null : bytes;
     }
 
     private static void sendEdit(int account, Outgoing item, String sealed) {
