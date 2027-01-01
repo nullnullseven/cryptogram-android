@@ -146,6 +146,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
     private int utyanRow;
     private int hintRow;
+    private int noteRow = -1, noteLinkRow = -1, noteGapRow = -1;
 
     @Keep
     private int changePasscodeRow;
@@ -323,7 +324,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     if (!view.isEnabled()) {
                         return;
                     }
-                    if (position == disablePasscodeRow) {
+                    if (position == noteLinkRow) {
+                        presentFragment(new org.cryptogram.VaultActivity());
+                    } else if (position == disablePasscodeRow) {
                         AlertDialog alertDialog = new AlertDialog.Builder(getParentActivity())
                                 .setTitle(LocaleController.getString(R.string.DisablePasscode))
                                 .setMessage(LocaleController.getString(R.string.DisablePasscodeConfirmMessage))
@@ -922,6 +925,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         rowCount = 0;
         utyanRow = rowCount++;
         hintRow = rowCount++;
+        final boolean note = org.cryptogram.CodeNote.shown();
+        noteRow = note ? rowCount++ : -1;
+        noteLinkRow = note ? rowCount++ : -1;
+        noteGapRow = note ? rowCount++ : -1;
         changePasscodeRow = rowCount++;
         try {
             if (Build.VERSION.SDK_INT >= 23) {
@@ -1234,7 +1241,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 VIEW_TYPE_SETTING = 1,
                 VIEW_TYPE_INFO = 2,
                 VIEW_TYPE_HEADER = 3,
-                VIEW_TYPE_UTYAN = 4;
+                VIEW_TYPE_UTYAN = 4,
+                VIEW_TYPE_NOTE = 5,
+                VIEW_TYPE_GAP = 6;
 
         private final Context mContext;
 
@@ -1245,7 +1254,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == duressPasscodeRow || position == duressEraseRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == screenOffRow || position == captureRow ||
+            return position == noteLinkRow || position == duressPasscodeRow || position == duressEraseRow || position == duressAccountRow || position == duressChatsRow || position == fingerprintRow || position == autoLockRow || position == screenOffRow || position == captureRow ||
                     position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
         }
 
@@ -1264,6 +1273,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     break;
                 case VIEW_TYPE_SETTING:
                     view = new TextSettingsCell(mContext);
+                    break;
+                case VIEW_TYPE_NOTE:
+                    view = new org.cryptogram.CodeNote(mContext);
+                    break;
+                case VIEW_TYPE_GAP:
+                    view = new org.telegram.ui.Cells.ShadowSectionCell(mContext);
                     break;
                 case VIEW_TYPE_HEADER:
                     view = new HeaderCell(mContext);
@@ -1300,7 +1315,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 }
                 case VIEW_TYPE_SETTING: {
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
-                    if (position == changePasscodeRow) {
+                    if (position == noteLinkRow) {
+                        org.cryptogram.CodeNote.link(textCell);
+                    } else if (position == changePasscodeRow) {
                         textCell.setText(LocaleController.getString(R.string.ChangePasscode), true);
                         if (SharedConfig.passcodeHash.isEmpty()) {
                             textCell.setTag(Theme.key_windowBackgroundWhiteGrayText7);
@@ -1342,6 +1359,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         textCell.setTag(Theme.key_text_RedBold);
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedBold);
                     }
+                    break;
+                }
+                case VIEW_TYPE_NOTE: {
+                    ((org.cryptogram.CodeNote) holder.itemView).update();
                     break;
                 }
                 case VIEW_TYPE_HEADER: {
@@ -1388,7 +1409,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         public int getItemViewType(int position) {
             if (position == fingerprintRow || position == screenOffRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
                 return VIEW_TYPE_CHECK;
-            } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressEraseRow || position == duressAccountRow) {
+            } else if (position == noteRow) {
+                return VIEW_TYPE_NOTE;
+            } else if (position == noteGapRow) {
+                return VIEW_TYPE_GAP;
+            } else if (position == noteLinkRow || position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow || position == duressPasscodeRow || position == duressChatsRow || position == duressEraseRow || position == duressAccountRow) {
                 return VIEW_TYPE_SETTING;
             } else if (position == duressInfoRow || position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
                 return VIEW_TYPE_INFO;
