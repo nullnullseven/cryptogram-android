@@ -297,7 +297,7 @@ final class Backups {
                             copy.all.add(key);
                         }
                         if (GroupCrypto.isNews(key)) {
-                            news.add(key);
+                            news.add(GroupCrypto.newsName(key, value));
                         }
                     });
                     for (long dialogId : Groups.lockedChats(account)) {
@@ -659,7 +659,7 @@ final class Backups {
                 touch(account);
                 return;
             }
-            if (crypto.countTexts() == 0 && !crypto.hasSafe()) {
+            if (crypto.countTexts() == 0 && !crypto.hasSafe() && crypto.notes().isEmpty()) {
                 return;
             }
             String mark = crypto.markTexts();

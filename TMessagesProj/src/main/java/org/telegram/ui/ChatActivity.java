@@ -1708,6 +1708,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int cryptogram_mark = 9004;
     private final static int cryptogram_unmark = 9005;
     private final static int cryptogram_mine = 9006;
+    private final static int cryptogram_note = 9007;
     private final static int share_contact = 17;
     private final static int mute = 18;
     private final static int report = 21;
@@ -3972,6 +3973,8 @@ public class ChatActivity extends BaseFragment implements
                     org.cryptogram.Groups.onLockClick(ChatActivity.this);
                 } else if (id == cryptogram_backup) {
                     presentFragment(new org.cryptogram.BackupActivity());
+                } else if (id == cryptogram_note) {
+                    org.cryptogram.Notes.edit(ChatActivity.this, currentUser.id);
                 } else if (id == cryptogram_mine) {
                     org.cryptogram.Mine.open(ChatActivity.this, dialog_id, mergeDialogId);
                 } else if (id == cryptogram_mark || id == cryptogram_unmark) {
@@ -4550,6 +4553,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if (chatMode == 0 && !isThreadChat() && !isReport() && org.cryptogram.Mine.available(currentAccount, dialog_id, currentUser, currentChat)) {
                 headerItem.lazilyAddSubItem(cryptogram_mine, R.drawable.msg_delete, org.cryptogram.Lang.t("mine.menu"));
+            }
+            if (chatMode == 0 && org.cryptogram.Notes.available(currentAccount, currentUser)) {
+                headerItem.lazilyAddSubItem(cryptogram_note, R.drawable.msg_edit, org.cryptogram.Lang.t("note.menu"));
             }
             if (chatMode == 0 && org.cryptogram.Bookmarks.available(currentChat)) {
                 final boolean marked = org.cryptogram.Bookmarks.contains(currentAccount, dialog_id);
@@ -8033,6 +8039,7 @@ public class ChatActivity extends BaseFragment implements
             topPanelLayout.setDebugName(cryptogramOpen, "cryptogram: not encrypted");
             topPanelLayout.setViewVisible(cryptogramOpen, true, false);
         }
+        if (chatMode == 0 && !inPreviewMode && !isInsideContainer) org.cryptogram.Notes.attach(this, topPanelLayout, currentUser);
 
         contentView.addView(actionBar);
 

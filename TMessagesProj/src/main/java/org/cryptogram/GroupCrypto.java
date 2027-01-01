@@ -2386,7 +2386,7 @@ public final class GroupCrypto {
     }
 
     private static final Pattern PORTABLE = Pattern.compile("(file)?text/[0-9a-f]{32}|verified/[0-9]+|sk/[0-9a-f]{32}/[0-9a-f-]{36}|safe/[0-9a-f]{16}"
-            + "|(newer|first)/-?[0-9]+/[0-9]+/[0-9a-f]{32}|gone/[0-9]+/[0-9a-f]{32}|g/-?[0-9]+/(dev/[0-9]+|floor/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|kem/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
+            + "|(newer|first)/-?[0-9]+/[0-9]+/[0-9a-f]{32}|gone/[0-9]+/[0-9a-f]{32}|g/-?[0-9]+/(dev/[0-9]+|floor/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|kem/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})|note/[1-9][0-9]{0,17}");
 
     static boolean isText(String key) {
         return key.startsWith("text/") || key.startsWith("filetext/");
@@ -2398,7 +2398,7 @@ public final class GroupCrypto {
 
     void exportTo(Backup.Sink sink) throws Exception {
         List<String> damaged = new ArrayList<>();
-        for (String prefix : new String[]{"safe/", "sk/", "g/", "gone/", "verified/", "newer/", "first/", "text/", "filetext/"}) {
+        for (String prefix : new String[]{"safe/", "sk/", "g/", "gone/", "verified/", "newer/", "first/", "note/", "text/", "filetext/"}) {
             for (String key : store.keys(prefix)) {
                 if (portable(key)) {
                     byte[] value = store.get(key);
@@ -2476,7 +2476,8 @@ public final class GroupCrypto {
                         continue;
                     }
                 }
-                if (key.startsWith("gone/") && value.length != 4 || key.contains("/floor/") && value.length != 8 || key.startsWith("newer/") && value.length != 16 || key.startsWith("first/") && value.length != 20) {
+                if (key.startsWith("gone/") && value.length != 4 || key.contains("/floor/") && value.length != 8 || key.startsWith("newer/") && value.length != 16 || key.startsWith("first/") && value.length != 20
+                        || isNote(key) && value.length > MAX_NOTE) {
                     continue;
                 }
                 store.put(key, value);
@@ -2509,8 +2510,42 @@ public final class GroupCrypto {
         store.compact();
     }
 
+    private static final int MAX_NOTE = 4096;
+
+    private static boolean isNote(String key) {
+        return key.startsWith("note/");
+    }
+
+    byte[] note(long user) {
+        return store.get("note/" + user);
+    }
+
+    synchronized void setNote(long user, byte[] value) {
+        if (value == null) {
+            store.delete("note/" + user);
+        } else if (value.length > MAX_NOTE) {
+            throw new IllegalArgumentException("too long");
+        } else {
+            store.put("note/" + user, value);
+        }
+    }
+
+    List<Long> notes() {
+        List<Long> users = new ArrayList<>();
+        for (String key : store.keys("note/")) {
+            if (PORTABLE.matcher(key).matches()) {
+                users.add(Long.parseLong(key.substring("note/".length())));
+            }
+        }
+        return users;
+    }
+
+    static String newsName(String key, byte[] value) {
+        return isNote(key) && value != null ? key + "/" + name(value) : key;
+    }
+
     static boolean isNews(String key) {
-        return isText(key) || isSafeKey(key) || key.startsWith("g/") && key.contains("/dist/");
+        return isText(key) || isSafeKey(key) || isNote(key) || key.startsWith("g/") && key.contains("/dist/");
     }
 
     static String mark(Collection<String> texts) {
@@ -2530,6 +2565,9 @@ public final class GroupCrypto {
         List<String> texts = new ArrayList<>(store.keys("text/"));
         texts.addAll(store.keys("filetext/"));
         texts.addAll(store.keys("safe/"));
+        for (String key : store.keys("note/")) {
+            texts.add(newsName(key, store.get(key)));
+        }
         for (String key : store.keys("g/")) {
             if (isNews(key)) {
                 texts.add(key);
