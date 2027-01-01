@@ -87,16 +87,16 @@ public class Memo extends Shown {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
         }
+        section(items, t("memo.protocol"),
+                t("memo.protocolText"));
         section(items, t("memo.lock"),
                 t("memo.lockText"));
+        section(items, t("memo.quantum"),
+                t("memo.quantumText"));
         section(items, t("memo.not"),
                 t("memo.notText"));
         section(items, t("memo.place"),
                 t("memo.placeText"));
-        section(items, t("memo.protocol"),
-                t("memo.protocolText"));
-        section(items, t("memo.quantum"),
-                t("memo.quantumText"));
         section(items, t("memo.provider"),
                 t("memo.providerText"));
         section(items, t("memo.proxy"),
