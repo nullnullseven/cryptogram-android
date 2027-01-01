@@ -135,6 +135,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     private int safetyRow;
     private int trailRow;
     private int cardRow;
+    private int notesRow;
     private int vaultRow;
     private int hiddenRow;
     private int askFirstRow;
@@ -639,6 +640,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 presentFragment(new org.cryptogram.Trail());
             } else if (position == cardRow) {
                 presentFragment(new org.cryptogram.Card());
+            } else if (position == notesRow) {
+                presentFragment(new org.cryptogram.Notes());
             } else if (position == vaultRow) {
                 presentFragment(new org.cryptogram.VaultActivity());
             } else if (position == hiddenRow) {
@@ -918,6 +921,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         safetyRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         trailRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         cardRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
+        notesRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         vaultRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         hiddenRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
         anonymousStarsRow = org.cryptogram.Duress.isActive() ? -1 : rowCount++;
@@ -1215,7 +1219,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == showIdsRow || position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == trailRow || position == cardRow || position == vaultRow || position == hiddenRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == sheetFirstRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == lockedAnimationsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
+            return position == showIdsRow || position == passcodeRow || position == cryptogramRow || position == memoRow || position == safetyRow || position == trailRow || position == cardRow || position == notesRow || position == vaultRow || position == hiddenRow || position == openLinksRow || position == roundCameraRow || position == askCallsRow || position == hideBlockedRow || position == anonymousStarsRow || position == anonymousGiftsRow || position == confirmLinksRow || position == askFirstRow || position == htmlRow || position == cleanLinksRow || position == cleanFilesRow || position == lockedShotsRow || position == wipeWebRow || position == updatesRow || position == draftsHereRow || position == sheetFirstRow || position == telegramAiRow || position == showStoriesRow || position == notificationTextRow || position == lockedReactionsRow || position == lockedAnimationsRow || position == passwordRow || position == passkeysRow || position == blockedRow || position == sessionsRow || position == secretWebpageRow || position == webSessionsRow ||
                     position == groupsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_INVITE) ||
                     position == lastSeenRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN) ||
                     position == callsRow && !getContactsController().getLoadingPrivacyInfo(ContactsController.PRIVACY_RULES_TYPE_CALLS) ||
@@ -1286,6 +1290,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell.setText(org.cryptogram.Lang.t("trail.title"), true);
                     } else if (position == cardRow) {
                         textCell.setText(org.cryptogram.Lang.t("card.title"), true);
+                    } else if (position == notesRow) {
+                        textCell.setText(org.cryptogram.Lang.t("note.title"), true);
                     } else if (position == vaultRow) {
                         textCell.setText(org.cryptogram.Lang.t("vault.title"), true);
                     } else if (position == hiddenRow) {

@@ -621,6 +621,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int cryptogram_card = 9001;
+    private final static int cryptogram_note = 9002;
 
     private Rect rect = new Rect();
 
@@ -3268,6 +3270,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user))) {
                         BulletinFactory.of(ProfileActivity.this).createCopyLinkBulletin().show();
                     }
+                } else if (id == cryptogram_card) {
+                    presentFragment(new org.cryptogram.Card());
+                } else if (id == cryptogram_note) {
+                    org.cryptogram.Notes.edit(ProfileActivity.this, userId);
                 } else if (id == set_username) {
                     presentFragment(new ChangeUsernameActivity());
                 } else if (id == logout) {
@@ -13054,6 +13060,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     linkItem = otherItem.addSubItem(copy_link_profile, R.drawable.msg_link2, getString(R.string.ProfileCopyLink));
                     updateItemsUsername();
                 }
+                if (!org.cryptogram.Duress.isActive()) otherItem.addSubItem(cryptogram_card, R.drawable.msg_qrcode, org.cryptogram.Lang.t("card.title"));
                 selfUser = true;
             } else {
                 if (user.bot && user.bot_can_edit) {
@@ -13136,6 +13143,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (!isBot && getContactsController().contactsDict.get(userId) != null) {
                     otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                 }
+                if (org.cryptogram.Notes.available(currentAccount, user)) otherItem.addSubItem(cryptogram_note, R.drawable.msg_edit, org.cryptogram.Lang.t("note.menu"));
             }
         } else if (chatId != 0) {
             TLRPC.Chat chat = getMessagesController().getChat(chatId);
