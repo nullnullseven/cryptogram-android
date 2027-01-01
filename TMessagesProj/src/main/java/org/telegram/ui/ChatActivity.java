@@ -14395,7 +14395,7 @@ public class ChatActivity extends BaseFragment implements
         return true;
     }
 
-    private void openAttachMenu() {
+    public void openAttachMenu() {
         if (getParentActivity() == null || chatActivityEnterView != null && !TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer())) {
             return;
         }
