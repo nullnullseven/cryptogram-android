@@ -1626,7 +1626,7 @@ public final class Groups {
         info.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(5), AndroidUtilities.dp(10), AndroidUtilities.dp(5));
         info.setColorFilter(new android.graphics.PorterDuffColorFilter(chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlueText), android.graphics.PorterDuff.Mode.SRC_IN));
         info.setContentDescription(t("memo.title"));
-        info.setOnClickListener(v -> chat.presentFragment(new Memo(bot)));
+        info.setOnClickListener(v -> chat.presentFragment(new Memo(bot, !bot && Ask.isOpen(chat))));
 
         android.widget.LinearLayout line = new android.widget.LinearLayout(chat.getContext());
         view.setPadding(AndroidUtilities.dp(12), 0, 0, 0);

@@ -121,7 +121,7 @@ public final class Ask {
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         final BaseFragment screen = LaunchActivity.getLastFragment();
         if (screen != null && !screen.hasShownSheet() && screen.getVisibleDialog() == null && !PhotoViewer.getInstance().isVisible()) {
-            builder.setNeutralButton(t("memo.more"), (d, which) -> screen.presentFragment(new Memo(false)));
+            builder.setNeutralButton(t("memo.more"), (d, which) -> screen.presentFragment(new Memo(false, true)));
         }
         final AlertDialog dialog = builder.create();
         shown = dialog;
