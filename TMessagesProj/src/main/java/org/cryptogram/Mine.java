@@ -57,13 +57,14 @@ public final class Mine {
         return !Groups.isOurs(message) || GroupCrypto.isMessage(message.message);
     }
 
-    private static final class Server implements MineJob.Net {
+    static final class Server implements MineJob.Net {
         private final AccountInstance account;
         private final long dialogId;
         private final TLRPC.InputPeer peer;
         private final TLRPC.InputChannel channel;
         private final int oldest;
         private TLRPC.TL_messages_affectedMessages affected;
+        org.telegram.messenger.Utilities.Callback2<MineJob.Item, TLRPC.Message> seen;
 
         Server(AccountInstance account, long dialogId) {
             this.account = account;
@@ -107,8 +108,12 @@ public final class Mine {
                 }
                 final ArrayList<MineJob.Item> items = new ArrayList<>();
                 for (TLRPC.Message message : ((TLRPC.messages_Messages) response).messages) {
-                    items.add(new MineJob.Item(message.id, message.date, isMine(account.getCurrentAccount(), dialogId, message, oldest),
-                            Groups.isOurs(message) && message.fwd_from == null ? message.message : null));
+                    final MineJob.Item item = new MineJob.Item(message.id, message.date, isMine(account.getCurrentAccount(), dialogId, message, oldest),
+                            Groups.isOurs(message) && message.fwd_from == null ? message.message : null);
+                    items.add(item);
+                    if (seen != null && item.mine) {
+                        seen.run(item, message);
+                    }
                 }
                 pages.done(items);
             });
@@ -188,6 +193,7 @@ public final class Mine {
         private TextView line;
         private int step;
         private boolean deleting, over, whole = true;
+        private Runnable after;
 
         Session(BaseFragment screen, long dialogId, long oldDialogId) {
             this.screen = screen;
@@ -358,6 +364,9 @@ public final class Mine {
             over = true;
             hide();
             final int gone = sum(true), left = sum(false) - gone;
+            if (after != null) {
+                after.run();
+            }
             tell(t("mine.done", gone) + (left > 0 ? "\n\n" + t("mine.left", left) : ""));
         }
 
@@ -370,7 +379,26 @@ public final class Mine {
         }
     }
 
+    static void delete(BaseFragment screen, long dialogId, List<MineJob.Item> chosen, long oldDialogId, List<MineJob.Item> chosenOld, Runnable after) {
+        if (screen.getParentActivity() == null || Duress.isActive()) {
+            return;
+        }
+        final Session session = new Session(screen, dialogId, chosenOld.isEmpty() ? 0 : oldDialogId);
+        session.after = after;
+        session.jobs.get(0).choose(chosen);
+        if (session.jobs.size() > 1) {
+            session.jobs.get(1).choose(chosenOld);
+        }
+        if (session.sum(false) > 0) {
+            session.confirm();
+        }
+    }
+
     public static void open(BaseFragment screen, long dialogId, long oldDialogId) {
+        open(screen, dialogId, oldDialogId, null);
+    }
+
+    static void open(BaseFragment screen, long dialogId, long oldDialogId, Runnable after) {
         if (screen.getParentActivity() == null || Duress.isActive()) {
             return;
         }
@@ -378,7 +406,11 @@ public final class Mine {
         screen.showDialog(new AlertDialog.Builder(screen.getParentActivity())
                 .setTitle(t("mine.title"))
                 .setMessage(t("mine.text") + (secret ? "\n\n" + t("mine.locked") : ""))
-                .setPositiveButton(t("mine.find"), (dialog, which) -> new Session(screen, dialogId, oldDialogId).start())
+                .setPositiveButton(t("mine.find"), (dialog, which) -> {
+                    final Session session = new Session(screen, dialogId, oldDialogId);
+                    session.after = after;
+                    session.start();
+                })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create());
     }
