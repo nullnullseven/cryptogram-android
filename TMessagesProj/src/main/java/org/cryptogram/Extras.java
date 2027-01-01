@@ -211,7 +211,7 @@ public final class Extras {
     }
 
     public static boolean showIds() {
-        return prefs().getBoolean("show_ids", false);
+        return prefs().getBoolean("show_ids", true);
     }
 
     public static void setShowIds(boolean value) {
