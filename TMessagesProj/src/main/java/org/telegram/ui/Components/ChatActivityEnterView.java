@@ -14647,7 +14647,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             doneButton.setOnLongClickListener(v -> {
-                if (messageObject.isMediaEmpty()) return false;
+                if (messageObject.isMediaEmpty() || org.cryptogram.Groups.isOurs(messageObject.messageOwner)) return false;
                 if (messageEditText == null || TextUtils.isEmpty(messageEditText.getTextToUse())) return false;
                 if (groupedMessages != null && (!groupedMessages.hasCaption || groupedMessages.isDocuments)) return false;
                 if (messageObject != null && messageObject.type != MessageObject.TYPE_PHOTO && messageObject.type != MessageObject.TYPE_VIDEO && messageObject.type != MessageObject.TYPE_GIF) return false;
@@ -14714,7 +14714,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             CharSequence editingText;
             if (caption) {
                 currentLimit = accountInstance.getMessagesController().getCaptionMaxLengthLimit();
-                editingText = editingMessageObject.caption;
+                final String opened = org.cryptogram.Groups.editable(currentAccount, editingMessageObject.messageOwner);
+                editingText = opened != null ? opened : editingMessageObject.caption;
             } else {
                 currentLimit = accountInstance.getMessagesController().getMaxMessageLength();
                 final String opened = org.cryptogram.Groups.editable(currentAccount, editingMessageObject.messageOwner);
