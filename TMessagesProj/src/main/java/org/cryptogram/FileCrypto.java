@@ -21,6 +21,7 @@ import java.util.zip.GZIPInputStream;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.util.Arrays;
 
 public final class FileCrypto {
 
@@ -284,6 +285,16 @@ public final class FileCrypto {
             }
             n += read;
         }
+    }
+
+    static boolean sameFile(byte[] known, byte[] fresh) {
+        Info a = Info.decode(known), b = Info.decode(fresh);
+        if (a == null || b == null) {
+            return false;
+        }
+        a.caption = b.caption = "";
+        a.thumb = b.thumb = new byte[0];
+        return Arrays.equals(a.encode(), b.encode());
     }
 
     static String diskName(Info info) {

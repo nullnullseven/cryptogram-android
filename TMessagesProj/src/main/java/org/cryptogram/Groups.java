@@ -1274,7 +1274,7 @@ public final class Groups {
             boolean same = error != null && "MESSAGE_NOT_MODIFIED".equals(error.text);
             if (error == null) {
                 MessagesController.getInstance(account).processUpdates((TLRPC.Updates) response, false);
-            } else if (error.code == 400 && !same) {
+            } else if ((error.code == 400 || error.code == 403) && !same) {
                 queue.postRunnable(() -> {
                     GroupCrypto crypto = crypto(account);
                     if (crypto != null) {
