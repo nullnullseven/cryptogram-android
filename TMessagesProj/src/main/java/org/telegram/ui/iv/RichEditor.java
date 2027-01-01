@@ -2066,6 +2066,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         }
         if (listView.hasPendingUploads()) return;
         if (!listView.isWithinLimits()) { updateSendButtonEnabled(); return; }
+        if (editingMessageObject == null && org.cryptogram.Ask.open(currentAccount, java.util.Collections.singletonList(chatActivity.getDialogId()), () -> sendMessage(notify, scheduleDate, scheduleRepeatPeriod))) return;
         if (!MessagesController.getInstance(currentAccount).richEditorAllowed() || isPrivateChat()) {
             final ChatActivityEnterView enterView = chatActivity.getChatActivityEnterView();
             if (enterView == null) return;

@@ -987,6 +987,9 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
             updateSendButtonEnabled();
             return false;
         }
+        if (org.cryptogram.Ask.open(currentAccount, java.util.Collections.singletonList(parentAlert.getDialogId()), () -> sendSelectedItems(notify, scheduleDate, scheduleRepeatPeriod, effectId, invertMedia))) {
+            return false;
+        }
         if (!MessagesController.getInstance(currentAccount).richEditorAllowed()) {
             // non-premium user with non-lossy content: send it as a simple message via the composer
             if (parentAlert.baseFragment instanceof ChatActivity) {

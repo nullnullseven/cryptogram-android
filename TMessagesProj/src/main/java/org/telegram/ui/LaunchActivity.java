@@ -6477,6 +6477,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     public boolean didSelectDialogs(DialogsActivity dialogsFragment, ArrayList<MessagesStorage.TopicKey> dids, CharSequence message, boolean param, boolean _notify, int _scheduleDate, int scheduleRepeatPeriod, TopicsFragment topicsFragment) {
+        final CharSequence cryptogramMessage = message;
         final int account = dialogsFragment != null ? dialogsFragment.getCurrentAccount() : currentAccount;
 
         if (exportingChatUri != null) {
@@ -6574,6 +6575,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (AlertsCreator.checkSlowMode(this, currentAccount, did, attachesCount > 1)) {
                     return false;
                 }
+            }
+            final ArrayList<Long> cryptogramDialogs = new ArrayList<>();
+            for (MessagesStorage.TopicKey key : dids) {
+                cryptogramDialogs.add(key.dialogId);
+            }
+            if (org.cryptogram.Ask.open(account, cryptogramDialogs, () -> didSelectDialogs(dialogsFragment, dids, cryptogramMessage, param, _notify, _scheduleDate, scheduleRepeatPeriod, topicsFragment))) {
+                return false;
             }
 
             if (topicsFragment != null) {

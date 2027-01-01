@@ -22,9 +22,21 @@ public class Memo extends Shown {
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
     private final boolean botsFirst;
+    private boolean openFirst;
 
     public Memo(boolean botsFirst) {
         this.botsFirst = botsFirst;
+    }
+
+    static Memo open() {
+        final Memo memo = new Memo(false);
+        memo.openFirst = true;
+        return memo;
+    }
+
+    private void open(ArrayList<UItem> items) {
+        section(items, t("memo.public"),
+                t("memo.publicText", t("safety.title"), t("trail.title")));
     }
 
     @Override
@@ -58,6 +70,9 @@ public class Memo extends Shown {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        if (openFirst) {
+            open(items);
+        }
         if (botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
@@ -67,6 +82,9 @@ public class Memo extends Shown {
         if (!botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
+        }
+        if (!openFirst) {
+            open(items);
         }
         section(items, t("memo.lock"),
                 t("memo.lockText"));

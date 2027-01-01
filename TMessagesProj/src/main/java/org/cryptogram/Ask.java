@@ -5,18 +5,27 @@ import static org.cryptogram.Lang.t;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.os.Looper;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ChatActivity;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.PhotoViewer;
 import org.telegram.utils.recorder.round.RoundVideoSession;
 import org.telegram.utils.settings.SharedSettings;
+
+import java.util.Collection;
 
 public final class Ask {
 
@@ -57,6 +66,59 @@ public final class Ask {
         shown = dialog;
         dialog.show();
         dialog.redPositive();
+        return true;
+    }
+
+    public static boolean isOpen(int account, long dialogId) {
+        if (dialogId >= 0 || Duress.isActive()) {
+            return false;
+        }
+        final MessagesController messages = MessagesController.getInstance(account);
+        final TLRPC.Chat chat = messages.getChat(-dialogId);
+        if (chat == null || ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isMonoForum(chat) || Groups.isLocked(account, dialogId)) {
+            return false;
+        }
+        final TLRPC.ChatFull full = messages.getChatFull(-dialogId);
+        final long sender = ChatObject.getSendAsPeerId(chat, full);
+        if (sender != UserConfig.getInstance(account).getClientUserId() && sender != UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()) {
+            return false;
+        }
+        if (ChatObject.isPublic(chat) || chat.has_geo || full != null && full.linked_chat_id != 0 && ChatObject.isPublic(messages.getChat(full.linked_chat_id))) {
+            return true;
+        }
+        final BaseFragment screen = LaunchActivity.getLastFragment();
+        return screen instanceof ChatActivity && screen.getCurrentAccount() == account && ((ChatActivity) screen).getDialogId() == dialogId
+                && ((ChatActivity) screen).isComments && ChatObject.isPublic(((ChatActivity) screen).replyOriginalChat);
+    }
+
+    public static boolean open(int account, Collection<Long> dialogs, Runnable send) {
+        if (Extras.openTold() || Looper.myLooper() != Looper.getMainLooper()) {
+            return false;
+        }
+        boolean open = false;
+        for (long dialogId : dialogs) {
+            open |= isOpen(account, dialogId);
+        }
+        final Activity activity = LaunchActivity.instance;
+        if (!open || SharedConfig.appLocked || activity == null || activity.isFinishing()) {
+            return false;
+        }
+        if (shown != null && shown.isShowing()) {
+            return true;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(activity).setTitle(t("public.title")).setMessage(t("public.text"))
+                .setPositiveButton(LocaleController.getString(R.string.Send), (d, which) -> {
+                    Extras.setOpenTold();
+                    send.run();
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        final BaseFragment screen = LaunchActivity.getLastFragment();
+        if (screen != null && !screen.hasShownSheet() && screen.getVisibleDialog() == null && !PhotoViewer.getInstance().isVisible()) {
+            builder.setNeutralButton(t("memo.more"), (d, which) -> screen.presentFragment(Memo.open()));
+        }
+        final AlertDialog dialog = builder.create();
+        shown = dialog;
+        dialog.show();
         return true;
     }
 
