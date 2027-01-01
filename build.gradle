@@ -17,7 +17,7 @@ repositories {
     google()
 }
 
-ext.cryptogramRelease = 2
+ext.cryptogramRelease = 3
 
 // Strip JLatexMath fonts we don't ship (transitive AAR assets from
 // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
