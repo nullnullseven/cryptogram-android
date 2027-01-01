@@ -650,10 +650,8 @@ public final class GroupCrypto {
     }
 
     private void forgetPairs(long group) {
-        for (String dir : new String[]{"/pout/", "/held/"}) {
-            for (String path : store.keys("g/" + group + dir)) {
-                store.delete(path);
-            }
+        for (String path : store.keys("g/" + group + "/pout/")) {
+            store.delete(path);
         }
         Set<String> own = new LinkedHashSet<>();
         for (String slot : new String[]{"/wrap", "/wrapold", "/wrapkept"}) {
