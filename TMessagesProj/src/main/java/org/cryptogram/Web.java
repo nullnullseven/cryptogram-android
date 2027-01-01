@@ -23,6 +23,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -36,7 +39,7 @@ final class Web {
     static SSLSocketFactory factory;
     static boolean local;
     private static volatile boolean older;
-    private static final int TIMEOUT = 10_000, MAX_HEAD = 64 * 1024, MAX_JUMPS = 5, MAX_FILE = 8000;
+    private static final int TIMEOUT = 10_000, STEP = 400, MAX_HEAD = 64 * 1024, MAX_JUMPS = 5, MAX_FILE = 8000;
 
     private Web() {}
 
@@ -288,29 +291,81 @@ final class Web {
             }
             return secure(plain, host, port, sockets);
         }
+        final ArrayList<InetAddress> all = mixed(InetAddress.getAllByName(host), older);
+        if (stranger && !local) {
+            all.removeIf(address -> !Pictures.isPublic(address));
+        }
+        if (all.isEmpty()) {
+            throw new ConnectException("not public");
+        }
+        return race(all, host, port, sockets, end);
+    }
+
+    private static Socket race(List<InetAddress> all, String host, int port, ArrayList<Socket> sockets, long end) throws IOException {
+        final LinkedBlockingQueue<Object> answers = new LinkedBlockingQueue<>();
+        final AtomicBoolean over = new AtomicBoolean();
+        final ArrayList<ArrayList<Socket>> runs = new ArrayList<>();
         IOException problem = null;
-        for (InetAddress address : mixed(InetAddress.getAllByName(host), older)) {
-            if (System.nanoTime() > end) {
-                break;
+        try {
+            for (int failed = 0; failed < all.size(); ) {
+                final long left = (end - System.nanoTime()) / 1_000_000L;
+                if (left <= 0) {
+                    break;
+                }
+                if (runs.size() < all.size()) {
+                    final ArrayList<Socket> own = new ArrayList<>();
+                    final InetAddress address = all.get(runs.size());
+                    runs.add(own);
+                    final Thread thread = new Thread(() -> run(address, host, port, sockets, own, over, answers));
+                    thread.setDaemon(true);
+                    thread.start();
+                }
+                final Object answer = answers.poll(runs.size() < all.size() ? Math.min(left, STEP) : left, TimeUnit.MILLISECONDS);
+                if (answer instanceof Socket) {
+                    final Socket ready = (Socket) answer;
+                    older = ready.getInetAddress() instanceof Inet4Address;
+                    runs.removeIf(own -> own.contains(ready));
+                    return ready;
+                } else if (answer != null) {
+                    problem = (IOException) answer;
+                    failed++;
+                }
             }
-            if (stranger && !local && !Pictures.isPublic(address)) {
-                problem = new ConnectException("not public");
-                continue;
-            }
-            final Socket plain = new Socket();
-            try {
-                add(sockets, plain);
-                plain.setSoTimeout(TIMEOUT);
-                plain.connect(new InetSocketAddress(address, port), TIMEOUT / 2);
-                final Socket ready = secure(plain, host, port, sockets);
-                older = address instanceof Inet4Address;
-                return ready;
-            } catch (IOException e) {
-                problem = e;
-                plain.close();
+        } catch (InterruptedException e) {
+            throw new IOException(e);
+        } finally {
+            over.set(true);
+            for (ArrayList<Socket> own : runs) {
+                close(own);
             }
         }
-        throw problem != null ? problem : new SocketTimeoutException();
+        throw problem != null && System.nanoTime() < end ? problem : new SocketTimeoutException();
+    }
+
+    private static void run(InetAddress address, String host, int port, ArrayList<Socket> sockets, ArrayList<Socket> own, AtomicBoolean over, LinkedBlockingQueue<Object> answers) {
+        final Socket plain = new Socket();
+        try {
+            add(sockets, plain);
+            add(own, plain);
+            if (over.get()) {
+                throw new SocketTimeoutException();
+            }
+            plain.setSoTimeout(TIMEOUT);
+            plain.connect(new InetSocketAddress(address, port), TIMEOUT);
+            final Socket ready = secure(plain, host, port, sockets);
+            add(own, ready);
+            if (over.compareAndSet(false, true)) {
+                answers.add(ready);
+            } else {
+                ready.close();
+            }
+        } catch (Exception e) {
+            try {
+                plain.close();
+            } catch (IOException ignored) {
+            }
+            answers.add(e instanceof IOException ? e : new IOException(e));
+        }
     }
 
     private static Socket secure(Socket plain, String host, int port, ArrayList<Socket> sockets) throws IOException {
