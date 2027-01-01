@@ -739,6 +739,7 @@ keys.listNote=Dopo l’installazione attiva la nuova tastiera nelle impostazioni
 keys.cases=È già successo
 keys.aitype=I dati di 31 milioni di persone erano accessibili a tutti: nomi, telefoni, contatti.
 keys.swiftkey=Venivano suggeriti indirizzi e-mail e numeri di telefono di estranei.
+keys.gboard=Non invia il testo in sé, ma impara da esso sul telefono e passa i risultati a Google. I ricercatori hanno mostrato che da questi si possono ricostruire le frasi digitate.
 keys.lab=Nelle tastiere per il cinese di 8 delle 9 aziende esaminate il testo digitato poteva essere intercettato in rete. La maggior parte ha corretto.
 trail.title=Le mie tracce
 trail.find=Trova i miei messaggi

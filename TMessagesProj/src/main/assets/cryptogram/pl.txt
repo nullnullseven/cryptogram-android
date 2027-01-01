@@ -739,6 +739,7 @@ keys.listNote=Po instalacji włącz nową klawiaturę w ustawieniach telefonu, a
 keys.cases=To już się zdarzało
 keys.aitype=Dane 31 milionów osób były dostępne dla każdego: imiona, telefony, kontakty.
 keys.swiftkey=Ludziom podpowiadano cudze adresy e-mail i numery telefonów.
+keys.gboard=Samego tekstu nie wysyła, ale uczy się na nim w telefonie i przekazuje wyniki do Google. Badacze pokazali, że można z nich odtworzyć wpisane zdania.
 keys.lab=W klawiaturach do języka chińskiego 8 z 9 sprawdzonych firm wpisywany tekst można było przechwycić w sieci. Większość to naprawiła.
 trail.title=Moje ślady
 trail.find=Znajdź moje wiadomości

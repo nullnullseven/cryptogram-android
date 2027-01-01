@@ -739,6 +739,7 @@ keys.listNote=After installing, turn the new keyboard on in the phone’s settin
 keys.cases=It has happened before
 keys.aitype=The data of 31 million people lay open to anyone: names, phone numbers, contacts.
 keys.swiftkey=People were offered strangers’ email addresses and phone numbers as suggestions.
+keys.gboard=It does not send the text itself, but it learns from it on the phone and passes the results to Google. Researchers showed that typed phrases can be recovered from them.
 keys.lab=In the Chinese-language keyboards of 8 out of 9 companies checked, typed text could be intercepted on the network. Most have fixed it.
 trail.title=My traces
 trail.find=Find my messages

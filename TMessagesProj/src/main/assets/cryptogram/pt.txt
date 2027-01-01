@@ -739,6 +739,7 @@ keys.listNote=Depois de instalar, ative o novo teclado nas configurações do te
 keys.cases=Isso já aconteceu
 keys.aitype=Os dados de 31 milhões de pessoas ficaram abertos a todos: nomes, telefones, contatos.
 keys.swiftkey=Eram sugeridos e-mails e números de telefone de estranhos.
+keys.gboard=Ele não envia o texto em si, mas aprende com ele no telefone e passa os resultados ao Google. Pesquisadores mostraram que é possível recuperar deles as frases digitadas.
 keys.lab=Nos teclados para chinês de 8 das 9 empresas testadas, o texto digitado podia ser interceptado na rede. A maioria já corrigiu.
 trail.title=Meus rastros
 trail.find=Encontrar minhas mensagens
