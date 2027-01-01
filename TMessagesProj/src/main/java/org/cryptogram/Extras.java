@@ -202,6 +202,14 @@ public final class Extras {
         prefs().edit().putBoolean("locked_reactions", value).apply();
     }
 
+    public static boolean lockedAnimations() {
+        return prefs().getBoolean("locked_animations", false);
+    }
+
+    public static void setLockedAnimations(boolean value) {
+        prefs().edit().putBoolean("locked_animations", value).apply();
+    }
+
     public static boolean notificationText() {
         return prefs().getBoolean("notification_text", false);
     }

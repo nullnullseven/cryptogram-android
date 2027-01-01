@@ -9557,7 +9557,7 @@ public class MediaDataController extends BaseController {
         final ArrayList<TLRPC.TL_messages_stickerSet>[] emojiPacks = new ArrayList[1];
         emojiPacks[0] = getStickerSets(TYPE_EMOJIPACKS);
         final Runnable fillRunnable = () -> {
-            ArrayList<TLRPC.StickerSetCovered> featuredSets = getFeaturedEmojiSets();
+            ArrayList<TLRPC.StickerSetCovered> featuredSets = org.cryptogram.Groups.encryptedChatOpen() ? null : getFeaturedEmojiSets();
             ArrayList<KeywordResult> animatedResult = new ArrayList<>();
             HashSet<Long> foundEmojis = new HashSet<>();
             ArrayList<TLRPC.Document> animatedEmoji = new ArrayList<>();
@@ -10460,6 +10460,10 @@ public class MediaDataController extends BaseController {
     }
     public SearchStickersKey searchStickers(boolean emojis, String lang_code, String q, Utilities.Callback<ArrayList<TLRPC.Document>> whenDone, boolean next) {
         if (whenDone == null) return null;
+        if (emojis && org.cryptogram.Groups.encryptedChatOpen()) {
+            whenDone.run(new ArrayList<>());
+            return null;
+        }
         final SearchStickersKey key = new SearchStickersKey(emojis, lang_code, q);
         SearchStickersResult cached = searchStickerResults.get(key);
         if ((cached == null || cached.next_offset != null && next) && !loadingSearchStickersKeys.containsKey(key)) {
@@ -10508,6 +10512,10 @@ public class MediaDataController extends BaseController {
     }
 
     public void searchStickerSets(boolean emojis, String query, Utilities.Callback<ArrayList<TLRPC.StickerSetCovered>> callback) {
+        if (emojis && org.cryptogram.Groups.encryptedChatOpen()) {
+            callback.run(new ArrayList<>());
+            return;
+        }
         TLMethod<TLRPC.messages_FoundStickerSets> r;
         if (emojis) {
             TLRPC.TL_messages_searchEmojiStickerSets req = new TLRPC.TL_messages_searchEmojiStickerSets();
