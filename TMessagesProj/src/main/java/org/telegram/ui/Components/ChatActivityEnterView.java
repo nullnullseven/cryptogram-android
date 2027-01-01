@@ -12272,6 +12272,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
+        if (org.cryptogram.Groups.isOurs(editingMessageObject.messageOwner)) {
+            if (org.cryptogram.Groups.edit(currentAccount, editingMessageObject, message[0].toString())) {
+                setEditingMessageObject(null, null, false);
+            }
+            return;
+        }
         if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
             editingMessageObject.editingMessage = message[0];
             editingMessageObject.editingMessageEntities = entities;
@@ -14711,7 +14717,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 editingText = editingMessageObject.caption;
             } else {
                 currentLimit = accountInstance.getMessagesController().getMaxMessageLength();
-                editingText = editingMessageObject.messageText;
+                final String opened = org.cryptogram.Groups.editable(currentAccount, editingMessageObject.messageOwner);
+                editingText = opened != null ? opened : editingMessageObject.messageText;
             }
             if (editingText != null) {
                 final Paint.FontMetricsInt fontMetricsInt;

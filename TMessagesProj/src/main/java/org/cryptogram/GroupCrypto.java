@@ -41,7 +41,7 @@ public final class GroupCrypto {
     static final int MAX_TEXT_BYTES = 2800;
     static final int MAX_CAPTION = 1024;
     static final int MAX_FILE_BYTES = 621;
-    private static final byte TEXT = 1, FILE = 2;
+    private static final byte TEXT = 1, FILE = 2, EDIT = 1;
     static final int NEW_KEY = 0;
     static final byte NEW_PHONE = 1, NEW_PERSON = 2;
     static final int MAX_BYTES = 2960;
@@ -92,6 +92,7 @@ public final class GroupCrypto {
         public final String text;
         public final byte[] file;
         public List<Long> people = java.util.Collections.emptyList();
+        boolean edited;
         Result(Kind kind, String text) { this(kind, text, null); }
         Result(Kind kind, String text, byte[] file) { this.kind = kind; this.text = text; this.file = file; }
 
@@ -525,14 +526,37 @@ public final class GroupCrypto {
         }
     }
 
-    private Kind heard(long group, long user, byte[] key, int messageId) {
+    private boolean live(long group, long user, byte[] key) {
         byte[] record = store.get("g/" + group + "/dev/" + user);
         if (record != null) {
             for (byte[] entry : entries(record)) {
                 if (created(entryBundle(entry)) > 0 && Arrays.equals(entryKey(entry), key) && !gone(user, key, entryCert(entry))) {
-                    return Kind.TEXT;
+                    return true;
                 }
             }
+        }
+        return false;
+    }
+
+    private long ended(long group, long user, byte[] key) {
+        byte[] root = store.get("g/" + group + "/seen/" + user + "/" + name(key)), record = store.get("g/" + group + "/dev/" + user);
+        byte[] time = root == null || root.length != 32 ? null : store.get(goneName(user, root, key));
+        if (time != null) {
+            return ByteBuffer.wrap(time).getInt() & 0xffffffffL;
+        }
+        if (record != null) {
+            for (byte[] entry : entries(record)) {
+                if (created(entryBundle(entry)) > 0) {
+                    return created(entryBundle(entry));
+                }
+            }
+        }
+        return 0;
+    }
+
+    private Kind heard(long group, long user, byte[] key, int messageId) {
+        if (live(group, user, key)) {
+            return Kind.TEXT;
         }
         byte[] cut = store.get("g/" + group + "/cut/" + user + "/" + name(key));
         int last = cut == null || cut.length != 4 ? -1 : ByteBuffer.wrap(cut).getInt();
@@ -688,7 +712,11 @@ public final class GroupCrypto {
     private int at;
     private List<Long> people;
 
-    public synchronized Result receive(long group, long from, int messageId, boolean forwarded, String text, long now) {
+    public Result receive(long group, long from, int messageId, boolean forwarded, String text, long now) {
+        return receive(group, from, messageId, forwarded, text, now, 0);
+    }
+
+    public synchronized Result receive(long group, long from, int messageId, boolean forwarded, String text, long now, long editedAt) {
         at = messageId;
         people = new ArrayList<>();
         if (!isOurs(text)) {
@@ -701,7 +729,7 @@ public final class GroupCrypto {
                 return group == me && from == me ? openSafe(text) : new Result(Kind.NO_KEY, null);
             }
             if (type == 'M') {
-                return receiveText(group, from, messageId, forwarded, text);
+                return receiveText(group, from, messageId, forwarded, text, editedAt);
             }
             if (forwarded) {
                 return result[0];
@@ -1579,13 +1607,64 @@ public final class GroupCrypto {
         }
     }
 
-    private Result receiveText(long group, long from, int messageId, boolean forwarded, String text) throws Exception {
-        String path = "text/" + name(sha(text.getBytes(StandardCharsets.UTF_8)));
+    private String newest(long group, long from, String name) {
+        for (int i = 0; i < 1000; i++) {
+            byte[] next = store.get("newer/" + group + "/" + from + "/" + name);
+            if (next == null || next.length != 16) {
+                break;
+            }
+            name = hex(next);
+        }
+        return name;
+    }
+
+    private boolean replace(long group, long from, byte[] edit, String fresh, int messageId) {
+        String chain = group + "/" + from + "/", before = newest(group, from, hex(Arrays.copyOf(edit, 16)));
+        if (before.equals(fresh)) {
+            return true;
+        }
+        byte[] last = store.get("first/" + chain + before);
+        if (last != null && Arrays.equals(Arrays.copyOf(last, 16), Arrays.copyOf(edit, 16)) && ByteBuffer.wrap(edit).getInt(16) < ByteBuffer.wrap(last).getInt(16)) {
+            store.delete("text/" + fresh);
+            store.put("newer/" + chain + fresh, bytes(before));
+            return true;
+        }
+        if (exists("filetext/" + before)) {
+            return false;
+        }
+        byte[] known = store.get("text/" + before);
+        if (known != null) {
+            ByteBuffer in = ByteBuffer.wrap(known);
+            long knownGroup = in.getLong(), knownFrom = in.getLong();
+            int knownId = Math.abs(in.getInt());
+            if (knownGroup != group || knownFrom != from || knownId > 0 && messageId > 0 && knownId != messageId) {
+                return false;
+            }
+            store.delete("text/" + before);
+        }
+        store.put("newer/" + chain + before, bytes(fresh));
+        store.put("first/" + chain + fresh, edit);
+        return true;
+    }
+
+    private static byte[] bytes(String name) {
+        byte[] out = new byte[name.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = (byte) Integer.parseInt(name.substring(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+    }
+
+    private Result receiveText(long group, long from, int messageId, boolean forwarded, String text, long editedAt) throws Exception {
+        String own = textName(text), name = forwarded ? own : newest(group, from, own), path = "text/" + name;
         byte[] saved = store.get(path);
         byte savedType = TEXT;
         if (saved == null) {
             saved = store.get("file" + path);
             savedType = FILE;
+        }
+        if (saved == null && !name.equals(own)) {
+            return new Result(Kind.REJECTED, null);
         }
         if (saved != null) {
             ByteBuffer in = ByteBuffer.wrap(saved);
@@ -1598,7 +1677,19 @@ public final class GroupCrypto {
             if (!forwarded && savedId == 0 && messageId > 0 && from == me) {
                 store.put((savedType == FILE ? "file" : "") + path, ByteBuffer.wrap(saved.clone()).putInt(16, -messageId).array());
             }
-            return Result.opened(savedType, Arrays.copyOfRange(saved, 20, saved.length));
+            Result known = Result.opened(savedType, Arrays.copyOfRange(saved, 20, saved.length));
+            byte[] edit = forwarded || messageId <= 0 || from != me ? null : store.get("editing/" + group + "/" + name);
+            if (edit != null) {
+                store.transaction(() -> {
+                    replace(group, from, edit, name, messageId);
+                    store.delete("editing/" + group + "/" + name);
+                });
+                if (exists("newer/" + group + "/" + from + "/" + name)) {
+                    return receiveText(group, from, messageId, false, text, editedAt);
+                }
+                known.edited = true;
+            }
+            return known;
         }
         if (forwarded) {
             return new Result(Kind.NO_KEY, null);
@@ -1614,22 +1705,28 @@ public final class GroupCrypto {
         if (ByteBuffer.wrap(owner).getLong() != from || !trusted(group, from, Arrays.copyOfRange(owner, 8, 40))) {
             return new Result(Kind.REJECTED, null);
         }
-        Kind heard = heard(group, from, Arrays.copyOfRange(owner, 8, 40), messageId);
+        byte[] key = Arrays.copyOfRange(owner, 8, 40);
+        Kind heard = heard(group, from, key, messageId);
         if (heard != Kind.TEXT) {
             return new Result(heard, null);
+        }
+        boolean closed = !live(group, from, key) && exists("g/" + group + "/cut/" + from + "/" + name(key));
+        if (closed && editedAt > 0 && editedAt > ended(group, from, key)) {
+            return new Result(Kind.REJECTED, null);
         }
         Result[] result = {new Result(Kind.REJECTED, null)};
         Runnable open = () -> {
             byte type;
-            byte[] body;
+            byte[] body, edit;
             try {
-                byte[] plain = new GroupCipher(senderKeys, new SignalProtocolAddress(name(Arrays.copyOfRange(owner, 8, 40)), 1)).decrypt(data);
+                byte[] plain = new GroupCipher(senderKeys, new SignalProtocolAddress(name(key), 1)).decrypt(data);
                 ByteBuffer in = ByteBuffer.wrap(plain);
                 type = in.get();
                 if (type != TEXT && type != FILE || in.getLong() != wire(group) || in.getLong() != from) {
                     return;
                 }
                 body = bytes(in, in.getShort());
+                edit = type == TEXT && in.remaining() > 20 && in.get() == EDIT ? bytes(in, 20) : null;
             } catch (NoSessionException e) {
                 result[0] = new Result(Kind.NO_KEY, null);
                 return;
@@ -1638,15 +1735,19 @@ public final class GroupCrypto {
             } catch (Exception e) {
                 return;
             }
+            if (edit != null && (closed && editedAt <= 0 || !replace(group, from, edit, name, messageId)) || exists("newer/" + group + "/" + from + "/" + name)) {
+                return;
+            }
             store.put((type == FILE ? "file" : "") + path, concat(ByteBuffer.allocate(20).putLong(group).putLong(from).putInt(messageId).array(), body));
             result[0] = Result.opened(type, body);
+            result[0].edited = edit != null;
         };
         try {
             store.transaction(open);
         } catch (RuntimeException e) {
             return new Result(Kind.NO_KEY, null);
         }
-        return result[0];
+        return exists("newer/" + group + "/" + from + "/" + name) ? receiveText(group, from, messageId, false, text, editedAt) : result[0];
     }
 
     public synchronized List<Outgoing> prepare(long group, Collection<Long> participants, long now) throws NobodyException {
@@ -2000,14 +2101,34 @@ public final class GroupCrypto {
         if (body.length > MAX_TEXT_BYTES) {
             throw new IllegalArgumentException("too long");
         }
-        return seal(group, TEXT, body);
+        return seal(group, TEXT, body, null);
+    }
+
+    public synchronized String encryptEdit(long group, String before, String text) {
+        byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        if (body.length > MAX_TEXT_BYTES) {
+            throw new IllegalArgumentException("too long");
+        }
+        byte[] last = store.get("first/" + group + "/" + me + "/" + newest(group, me, textName(before)));
+        return seal(group, TEXT, body, last == null ? Arrays.copyOf(bytes(textName(before)), 20)
+                : ByteBuffer.wrap(last.clone()).putInt(16, ByteBuffer.wrap(last).getInt(16) + 1).array());
+    }
+
+    synchronized void dropEdit(long group, String text) {
+        String name = textName(text);
+        store.transaction(() -> {
+            if (exists("editing/" + group + "/" + name)) {
+                store.delete("text/" + name);
+                store.delete("editing/" + group + "/" + name);
+            }
+        });
     }
 
     public String encryptFile(long group, byte[] info) {
         if (info.length > MAX_FILE_BYTES) {
             throw new IllegalArgumentException("too long");
         }
-        String result = seal(group, FILE, info);
+        String result = seal(group, FILE, info, null);
         if (result.length() > MAX_CAPTION) {
             throw new IllegalStateException("too long: " + result.length());
         }
@@ -2086,7 +2207,7 @@ public final class GroupCrypto {
         }
     }
 
-    private synchronized String seal(long group, byte type, byte[] body) {
+    private synchronized String seal(long group, byte type, byte[] body, byte[] edit) {
         if (group == me) {
             return sealSafe(type, body);
         }
@@ -2096,8 +2217,11 @@ public final class GroupCrypto {
             if (state == null || state.length <= 28 && early(group, state) == null) {
                 throw new IllegalStateException("nobody has our key");
             }
-            ByteBuffer plain = ByteBuffer.allocate((19 + body.length + 31) / 32 * 32);
+            ByteBuffer plain = ByteBuffer.allocate((19 + body.length + (edit == null ? 0 : 21) + 31) / 32 * 32);
             plain.put(type).putLong(wire(group)).putLong(me).putShort((short) body.length).put(body);
+            if (edit != null) {
+                plain.put(EDIT).put(edit);
+            }
             try {
                 byte[] sealed = new GroupCipher(senderKeys, new SignalProtocolAddress(myName(), 1)).encrypt(uuid(Arrays.copyOf(state, 16)), plain.array()).serialize();
                 result[0] = PREFIX + "M" + Base62.encode(sealed);
@@ -2112,6 +2236,9 @@ public final class GroupCrypto {
             }
             store.put((type == FILE ? "filetext/" : "text/") + name(sha(result[0].getBytes(StandardCharsets.UTF_8))),
                     concat(ByteBuffer.allocate(20).putLong(group).putLong(me).putInt(0).array(), body));
+            if (edit != null) {
+                store.put("editing/" + group + "/" + textName(result[0]), edit);
+            }
         });
         return result[0];
     }
@@ -2242,7 +2369,7 @@ public final class GroupCrypto {
     }
 
     private static final Pattern PORTABLE = Pattern.compile("(file)?text/[0-9a-f]{32}|verified/[0-9]+|sk/[0-9a-f]{32}/[0-9a-f-]{36}|safe/[0-9a-f]{16}"
-            + "|gone/[0-9]+/[0-9a-f]{32}|g/-?[0-9]+/(dev/[0-9]+|floor/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|kem/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
+            + "|(newer|first)/-?[0-9]+/[0-9]+/[0-9a-f]{32}|gone/[0-9]+/[0-9a-f]{32}|g/-?[0-9]+/(dev/[0-9]+|floor/[0-9]+|seen/[0-9]+/[0-9a-f]{32}|kem/[0-9]+/[0-9a-f]{32}|dist/[0-9a-f-]{36})");
 
     static boolean isText(String key) {
         return key.startsWith("text/") || key.startsWith("filetext/");
@@ -2254,7 +2381,7 @@ public final class GroupCrypto {
 
     void exportTo(Backup.Sink sink) throws Exception {
         List<String> damaged = new ArrayList<>();
-        for (String prefix : new String[]{"safe/", "sk/", "g/", "gone/", "verified/", "text/", "filetext/"}) {
+        for (String prefix : new String[]{"safe/", "sk/", "g/", "gone/", "verified/", "newer/", "first/", "text/", "filetext/"}) {
             for (String key : store.keys(prefix)) {
                 if (portable(key)) {
                     byte[] value = store.get(key);
@@ -2302,7 +2429,7 @@ public final class GroupCrypto {
                     continue;
                 }
                 if (isText(key)) {
-                    if (value.length < 20) {
+                    if (value.length < 20 || exists("newer/" + ByteBuffer.wrap(value).getLong() + "/" + ByteBuffer.wrap(value).getLong(8) + "/" + key.substring(key.indexOf('/') + 1))) {
                         continue;
                     }
                     added[0]++;
@@ -2332,7 +2459,7 @@ public final class GroupCrypto {
                         continue;
                     }
                 }
-                if (key.startsWith("gone/") && value.length != 4 || key.contains("/floor/") && value.length != 8) {
+                if (key.startsWith("gone/") && value.length != 4 || key.contains("/floor/") && value.length != 8 || key.startsWith("newer/") && value.length != 16 || key.startsWith("first/") && value.length != 20) {
                     continue;
                 }
                 store.put(key, value);
@@ -2446,6 +2573,11 @@ public final class GroupCrypto {
                     if (dir.equals("filetext/") && value.length > 20) {
                         files.add(Arrays.copyOfRange(value, 20, value.length));
                     }
+                    store.delete(key);
+                }
+            }
+            for (String dir : new String[]{"newer/", "first/", "editing/"}) {
+                for (String key : store.keys(dir + group + "/")) {
                     store.delete(key);
                 }
             }
