@@ -8234,7 +8234,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     private boolean shownAiButton;
     private void showAiButton(boolean show_) {
-        final boolean show = show_ && (baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isSecretChat()) && org.cryptogram.Extras.ai();
+        final boolean show = show_ && (baseFragment instanceof ChatActivity && !org.cryptogram.Groups.isPrivate(currentAccount, ((ChatActivity) baseFragment).getDialogId())) && org.cryptogram.Extras.ai();
 
         if (shownAiButton == show) return;
         if (show) {
