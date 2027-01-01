@@ -100,6 +100,14 @@ final class MineJob {
         return confirmed;
     }
 
+    void choose(List<Item> chosen) {
+        for (Item item : chosen) {
+            if (item.id > 0 && item.mine && item.date <= until) {
+                items.put(item.id, item);
+            }
+        }
+    }
+
     void find() {
         page(0);
     }

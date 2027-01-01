@@ -33,11 +33,11 @@ import java.util.List;
 
 public class Safety extends UniversalFragment {
 
-    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7, CALLS = 8, FIND = 9;
-    private static final int WAITING = 0, GOOD = 1, WARNING = 2, UNKNOWN = 3;
+    private static final int CLOUD = 1, NUMBER = 2, DEVICES = 3, CODE = 4, SCREEN = 5, USB = 6, COPY = 7, CALLS = 8, FIND = 9, KEYS = 10;
+    static final int WAITING = 0, GOOD = 1, WARNING = 2, UNKNOWN = 3;
 
     private TL_account.Password password;
-    private static final int NOBODY = 1, CONTACTS = 2, EVERYBODY = 3;
+    static final int NOBODY = 1, CONTACTS = 2, EVERYBODY = 3;
 
     private int cloud, number, calls, find, devices, others;
 
@@ -96,7 +96,7 @@ public class Safety extends UniversalFragment {
         ask(request, answer -> done.run(answer instanceof TL_account.privacyRules ? who(((TL_account.privacyRules) answer).rules) : -1));
     }
 
-    private static UItem item(int id, String name, int who) {
+    static UItem item(int id, String name, int who) {
         return item(id, name, who == 0 ? WAITING : who < 0 ? UNKNOWN : who == EVERYBODY ? WARNING : GOOD,
                 who == CONTACTS ? t("safety.contacts") : t("safety.nobody"), t("safety.all"));
     }
@@ -140,6 +140,7 @@ public class Safety extends UniversalFragment {
         items.add(item(CODE, t("safety.code"), SharedConfig.passcodeHash.length() > 0 ? GOOD : WARNING, yes, no));
         final KeyguardManager keyguard = (KeyguardManager) ApplicationLoader.applicationContext.getSystemService(Context.KEYGUARD_SERVICE);
         items.add(item(SCREEN, t("safety.screen"), keyguard == null ? UNKNOWN : keyguard.isDeviceSecure() ? GOOD : WARNING, yes, no));
+        items.add(item(KEYS, t("keys.title"), Keys.online(Keys.current()), t("keys.offline"), t("keys.online")));
         items.add(item(USB, t("safety.usb"), usb(), off, on));
         final long last = Backups.lastTime(currentAccount);
         items.add(item(COPY, t("safety.copy"), Backups.secret(currentAccount) != null && last != 0 ? GOOD : WARNING, last == 0 ? "" : LocaleController.formatDateAudio(last / 1000, true), no));
@@ -187,6 +188,9 @@ public class Safety extends UniversalFragment {
                 break;
             case SCREEN:
                 open(Settings.ACTION_SECURITY_SETTINGS);
+                break;
+            case KEYS:
+                presentFragment(new Keys());
                 break;
             case USB:
                 open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);

@@ -93,6 +93,9 @@
             <data android:scheme="ton"/>
         </intent>
         <package android:name="dev.davidv.translator"/>
+        <intent>
+            <action android:name="android.view.InputMethod"/>
+        </intent>
     </queries>
 
     <application
