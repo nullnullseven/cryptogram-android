@@ -8,6 +8,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.Theme;
@@ -50,7 +51,7 @@ public class Memo extends Shown {
         view.setLineSpacing(dp(3), 1f);
         view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         view.setPadding(dp(21), dp(4), dp(21), dp(16));
-        view.setText(text);
+        view.setText(AndroidUtilities.replaceTags(text));
         items.add(UItem.asHeader(title));
         items.add(UItem.asCustom(view));
         items.add(UItem.asShadow(null));
@@ -67,7 +68,7 @@ public class Memo extends Shown {
         section(items, t("memo.public"),
                 t("memo.publicText", t("safety.title"), t("trail.title")));
         section(items, t("memo.can"),
-                t("memo.canText"));
+                t("memo.canText") + "\n\n**" + t("memo.deleted") + "**\n\n" + t("memo.deletedText"));
         if (!botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
@@ -78,8 +79,6 @@ public class Memo extends Shown {
                 t("memo.notText"));
         section(items, t("memo.place"),
                 t("memo.placeText"));
-        section(items, t("memo.deleted"),
-                t("memo.deletedText"));
         section(items, t("memo.protocol"),
                 t("memo.protocolText"));
         section(items, t("memo.quantum"),
