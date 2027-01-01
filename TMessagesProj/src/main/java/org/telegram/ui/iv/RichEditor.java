@@ -1835,7 +1835,16 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     private void openAttach() {
         openAttach(DEFAULT_ATTACH_LAYOUTS, 0);
     }
+    private boolean attachInChat;
     private void openAttach(int allowedLayouts, int initialLayoutType) {
+        if (isPrivateChat() && editingMessageObject == null) {
+            if (!attachInChat) {
+                attachInChat = true;
+                if (listView.isLossy()) listView.convertToSimple();
+                finishFragment();
+            }
+            return;
+        }
         if (listView.refusesFiles()) return;
         listView.pendingInsertRow = listView.findFocusedRow();
         ChatAttachAlert chatAttachAlert = new ChatAttachAlert(getContext(), this, false, false, true, getResourceProvider());
@@ -2646,6 +2655,12 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             final Runnable send = pendingSend;
             pendingSend = null;
             AndroidUtilities.runOnUIThread(send);
+        }
+        if (attachInChat) {
+            attachInChat = false;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (chatActivity.isLastFragment()) chatActivity.openAttachMenu();
+            });
         }
         if (peek != null) {
             peek.close();
