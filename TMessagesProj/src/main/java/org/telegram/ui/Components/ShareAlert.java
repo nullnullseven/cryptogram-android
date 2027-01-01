@@ -2380,6 +2380,13 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 return;
             }
         }
+        ArrayList<Long> cryptogramDialogs = new ArrayList<>();
+        for (int a = 0; a < selectedDialogs.size(); a++) {
+            cryptogramDialogs.add(selectedDialogs.keyAt(a));
+        }
+        if (org.cryptogram.Ask.open(currentAccount, cryptogramDialogs, () -> sendInternal(withSound))) {
+            return;
+        }
 
         CharSequence[] text = new CharSequence[] { commentTextView.getText() };
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true);

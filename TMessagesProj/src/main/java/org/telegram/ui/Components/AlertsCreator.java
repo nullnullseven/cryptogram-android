@@ -2362,6 +2362,7 @@ public class AlertsCreator {
             confirmed.run(new HashMap<>());
             return false;
         }
+        if (org.cryptogram.Ask.open(currentAccount, dialogIds, () -> ensurePaidMessagesMultiConfirmation(currentAccount, dialogIds, messagesCount, confirmed))) return true;
 
         boolean allDontAsk = true;
         long _totalPrice = 0;
@@ -2454,6 +2455,7 @@ public class AlertsCreator {
 
     public static boolean ensurePaidMessageConfirmation(int currentAccount, long dialogId, int count, Utilities.Callback<Long> confirmedPrice, long stars) {
         if (confirmedPrice == null) return false;
+        if (org.cryptogram.Ask.open(currentAccount, java.util.Collections.singletonList(dialogId), () -> ensurePaidMessageConfirmation(currentAccount, dialogId, count, confirmedPrice, stars))) return true;
 
         long _send_paid_messages_stars = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId);
         if (_send_paid_messages_stars <= 0 && dialogId > 0) {

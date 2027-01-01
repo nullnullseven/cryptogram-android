@@ -11401,6 +11401,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     messageEditText.setHintText(getString(R.string.TypeMessage), animated);
                 }
             }
+        } else if (chatActivityMode == 0 && org.cryptogram.Ask.isOpen(currentAccount, dialog_id)) {
+            messageEditText.setHintText(org.cryptogram.Lang.t("public.hint"), animated);
         } else {
             boolean isChannel = false;
             boolean anonymously = false;

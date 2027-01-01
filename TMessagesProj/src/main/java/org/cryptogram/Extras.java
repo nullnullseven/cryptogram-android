@@ -284,6 +284,14 @@ public final class Extras {
         prefs().edit().putBoolean("hide_blocked", value).apply();
     }
 
+    static boolean openTold() {
+        return prefs().getBoolean("open_told", false);
+    }
+
+    static void setOpenTold() {
+        prefs().edit().putBoolean("open_told", true).apply();
+    }
+
     public static boolean askFirst() {
         return prefs().getBoolean("ask_first", true) && !Duress.isActive();
     }
