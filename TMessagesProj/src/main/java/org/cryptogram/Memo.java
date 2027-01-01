@@ -18,7 +18,7 @@ import java.util.ArrayList;
 
 public class Memo extends Shown {
 
-    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8, POLICE = 9;
+    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8, POLICE = 9, BASE = 10, KEYS = 11;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
     private final boolean botsFirst;
@@ -66,6 +66,8 @@ public class Memo extends Shown {
                 t("memo.usualText"));
         section(items, t("memo.public"),
                 t("memo.publicText", t("safety.title"), t("trail.title")));
+        section(items, t("memo.can"),
+                t("memo.canText"));
         if (!botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
@@ -91,6 +93,8 @@ public class Memo extends Shown {
 
         items.add(UItem.asHeader(t("memo.more")));
         items.add(UItem.asButton(POLICY, t("memo.policy"), t("memo.english")));
+        items.add(UItem.asButton(BASE, t("memo.base"), t("memo.english")));
+        items.add(UItem.asButton(KEYS, t("memo.keyDocs"), t("memo.english")));
         items.add(UItem.asButton(SERVER, t("memo.server"), russian() ? t("memo.russian") : t("memo.english")));
         items.add(UItem.asButton(GREEN, t("memo.green"), t("memo.english")));
         items.add(UItem.asButton(POLICE, t("memo.police"), t("memo.english")));
@@ -109,6 +113,8 @@ public class Memo extends Shown {
     private static String link(int id) {
         switch (id) {
             case POLICY: return "https://telegram.org/privacy";
+            case BASE: return "https://core.telegram.org/api/updates";
+            case KEYS: return "https://core.telegram.org/mtproto/description";
             case SERVER: return ANALYSIS + (russian() ? "mtproto-telegram-ru.md" : "mtproto-telegram.md");
             case SYMBOLIC: return "https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/";
             case OLD_BUG: return "https://words.filippo.io/telegram-ecdh/";
