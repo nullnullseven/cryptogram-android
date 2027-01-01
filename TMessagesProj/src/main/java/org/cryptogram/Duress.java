@@ -266,8 +266,27 @@ public final class Duress {
 
     private static final Set<Dialog> windows = Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
+    private static final Set<Dialog> covered = Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     public static void opened(Dialog window) {
         windows.add(window);
+        cover(window);
+    }
+
+    public static void cover(Dialog window) {
+        final org.telegram.ui.LaunchActivity activity = org.telegram.ui.LaunchActivity.instance;
+        if (activity == null || window.getWindow() == null) {
+            return;
+        }
+        final int secure = android.view.WindowManager.LayoutParams.FLAG_SECURE;
+        if ((activity.getWindow().getAttributes().flags & secure) != 0) {
+            if ((window.getWindow().getAttributes().flags & secure) == 0) {
+                window.getWindow().addFlags(secure);
+                covered.add(window);
+            }
+        } else if (covered.remove(window)) {
+            window.getWindow().clearFlags(secure);
+        }
     }
 
     public static void closeWindows() {

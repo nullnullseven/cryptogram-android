@@ -207,6 +207,7 @@ public class ScrimOptions extends Dialog {
     public void show() {
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         super.show();
+        org.cryptogram.Duress.cover(this);
         prepareBlur(null);
         animateOpenTo(true, null);
     }

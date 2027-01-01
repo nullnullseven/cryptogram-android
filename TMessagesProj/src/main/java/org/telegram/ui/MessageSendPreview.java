@@ -1631,6 +1631,7 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         SpoilerEffect2.pause(SpoilerEffect2.TYPE_DEFAULT, true);
         super.show();
+        org.cryptogram.Duress.cover(this);
         prepareBlur(null);
         if (effectsView != null) {
             effectsView.bringToFront();

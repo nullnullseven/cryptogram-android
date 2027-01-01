@@ -939,6 +939,7 @@ public class PollItemMenu extends Dialog {
     public void show() {
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         super.show();
+        org.cryptogram.Duress.cover(this);
 
         prepareBlur(null);
 //        setCellInvisible = true;

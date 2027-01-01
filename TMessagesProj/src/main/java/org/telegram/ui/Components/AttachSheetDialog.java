@@ -1518,6 +1518,7 @@ public abstract class AttachSheetDialog extends Dialog {
             return;
         }
         super.show();
+        org.cryptogram.Duress.cover(this);
         writeSoftInputParams();
         resetKeyboardState();
         dismissed = false;
