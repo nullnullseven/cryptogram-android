@@ -15780,6 +15780,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean visible =
             !MessagesController.getInstance(currentAccount).premiumPurchaseBlocked() &&
             getParentFragment() != null && user != null &&
+            !org.cryptogram.Groups.isLocked(currentAccount, parentFragment.getDialogId()) &&
             !BuildVars.IS_BILLING_UNAVAILABLE &&
             (!UserObject.isUserSelf(user) || myUserInfo != null && myUserInfo.display_gifts_button) &&
             !UserObject.isBot(user) &&
