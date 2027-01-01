@@ -1641,7 +1641,7 @@ public class PhotoPickerActivity extends BaseFragment implements NotificationCen
 
         if (chatActivity != null) {
             long dialogId = chatActivity.getDialogId();
-            if (DialogObject.isEncryptedDialog(dialogId)) {
+            if (org.cryptogram.Groups.isPrivate(currentAccount, dialogId)) {
                 req.peer = new TLRPC.TL_inputPeerEmpty();
             } else {
                 req.peer = getMessagesController().getInputPeer(dialogId);

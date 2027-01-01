@@ -9215,6 +9215,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void prepareImportHistory(long dialogId, Uri uri, ArrayList<Uri> mediaUris, MessagesStorage.LongCallback onStartImport) {
+        if (org.cryptogram.Groups.refuseIfLocked(currentAccount, dialogId)) {
+            onStartImport.run(0);
+            return;
+        }
         if (importingHistoryMap.get(dialogId) != null) {
             onStartImport.run(0);
             return;
