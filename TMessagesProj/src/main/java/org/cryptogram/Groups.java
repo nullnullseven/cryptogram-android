@@ -1590,7 +1590,7 @@ public final class Groups {
         final boolean bot = isBotChat(chat.getCurrentAccount(), chat.getDialogId());
         android.widget.TextView view = new android.widget.TextView(chat.getContext());
         int red = chat.getThemedColor(org.telegram.ui.ActionBar.Theme.key_text_RedRegular);
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  " + (bot ? t("lock.bot") : t("lock.warning")));
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("!  " + (bot ? t("lock.bot") : Ask.isOpen(chat) ? t("lock.public") : t("lock.warning")));
         android.graphics.drawable.Drawable icon = chat.getContext().getResources().getDrawable(R.drawable.msg_warning).mutate();
         icon.setColorFilter(new android.graphics.PorterDuffColorFilter(red, android.graphics.PorterDuff.Mode.SRC_IN));
         icon.setBounds(0, 0, AndroidUtilities.dp(17), AndroidUtilities.dp(17));

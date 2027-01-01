@@ -18,25 +18,13 @@ import java.util.ArrayList;
 
 public class Memo extends Shown {
 
-    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8;
+    private static final int POLICY = 1, SERVER = 2, SYMBOLIC = 3, RYS = 4, OLD_BUG = 5, GREEN = 6, ATTACKS = 7, WHONIX = 8, POLICE = 9;
     private static final String ANALYSIS = "https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/";
 
     private final boolean botsFirst;
-    private boolean openFirst;
 
     public Memo(boolean botsFirst) {
         this.botsFirst = botsFirst;
-    }
-
-    static Memo open() {
-        final Memo memo = new Memo(false);
-        memo.openFirst = true;
-        return memo;
-    }
-
-    private void open(ArrayList<UItem> items) {
-        section(items, t("memo.public"),
-                t("memo.publicText", t("safety.title"), t("trail.title")));
     }
 
     @Override
@@ -70,21 +58,17 @@ public class Memo extends Shown {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        if (openFirst) {
-            open(items);
-        }
         if (botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
         }
         section(items, t("memo.usual"),
                 t("memo.usualText"));
+        section(items, t("memo.public"),
+                t("memo.publicText", t("safety.title"), t("trail.title")));
         if (!botsFirst) {
             section(items, t("memo.bots"),
                     t("memo.botsText"));
-        }
-        if (!openFirst) {
-            open(items);
         }
         section(items, t("memo.lock"),
                 t("memo.lockText"));
@@ -109,6 +93,7 @@ public class Memo extends Shown {
         items.add(UItem.asButton(POLICY, t("memo.policy"), t("memo.english")));
         items.add(UItem.asButton(SERVER, t("memo.server"), russian() ? t("memo.russian") : t("memo.english")));
         items.add(UItem.asButton(GREEN, t("memo.green"), t("memo.english")));
+        items.add(UItem.asButton(POLICE, t("memo.police"), t("memo.english")));
         items.add(UItem.asButton(ATTACKS, t("memo.attacks"), t("memo.english")));
         items.add(UItem.asButton(OLD_BUG, t("memo.oldBug"), t("memo.english")));
         items.add(UItem.asButton(SYMBOLIC, t("memo.traffic", "Symbolic"), t("memo.english")));
@@ -128,6 +113,7 @@ public class Memo extends Shown {
             case SYMBOLIC: return "https://symbolic.software/blog/2026-05-21-telegram-mtproto-review/";
             case OLD_BUG: return "https://words.filippo.io/telegram-ecdh/";
             case GREEN: return "https://blog.cryptographyengineering.com/2024/08/25/telegram-is-not-really-an-encrypted-messaging-app/";
+            case POLICE: return "https://www.scmp.com/news/china/politics/article/3310749/chinas-next-gen-surveillance-tools-get-ai-boost-target-telegram-and-vpn-users";
             case ATTACKS: return "https://mtpsym.github.io/";
             case WHONIX: return "https://www.whonix.org/wiki/Telegram";
             case RYS: return "https://rys.io/en/179.html";
