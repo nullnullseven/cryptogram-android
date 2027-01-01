@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -22,12 +23,14 @@ import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextDetailCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ChatActivityTopPanelLayout;
@@ -36,6 +39,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
+import org.telegram.ui.ProfileActivity;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -132,6 +136,8 @@ public class Notes extends UniversalFragment {
         }
         if (screen instanceof Notes) {
             ((Notes) screen).update();
+        } else if (screen instanceof ProfileActivity) {
+            ((ProfileActivity) screen).updateListAnimated(false);
         }
         BulletinFactory.of(screen).createSimpleBulletin(done ? R.raw.done : R.raw.error, t(!done ? "note.failed" : note == null ? "note.removed" : "note.saved")).show();
     }
@@ -196,67 +202,105 @@ public class Notes extends UniversalFragment {
         }
     }
 
+    public static boolean exists(int account, long userId) {
+        return userId > 0 && available(account, MessagesController.getInstance(account).getUser(userId)) && get(account, userId) != null;
+    }
+
+    public static void bind(ProfileActivity profile, TextDetailCell cell, long userId) {
+        final int account = profile.getCurrentAccount();
+        final TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+        final Note note = available(account, user) ? get(account, userId) : null;
+        final String before = note == null ? null : before(note, user);
+        final SpannableStringBuilder value = new SpannableStringBuilder(t("note.menu"));
+        if (before != null) {
+            final int start = value.append(" · ").length();
+            value.append(t("note.before", before));
+            value.setSpan(new ForegroundColorSpan(profile.getThemedColor(Theme.key_text_RedRegular)), start, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        cell.setTextAndValue(note == null ? "" : note.text, value, false);
+    }
+
     public static void attach(ChatActivity chat, ChatActivityTopPanelLayout panel, TLRPC.User user) {
         if (!available(chat.getCurrentAccount(), user)) {
             return;
         }
         final Line line = new Line(chat, panel, user.id);
-        panel.addView(line, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));
+        panel.addView(line, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46));
         panel.setPriority(line, 0);
         panel.setDebugName(line, "cryptogram: note");
         lines.add(line);
         line.refresh(false);
     }
 
-    private static final class Line extends TextView {
+    private static final class Line extends LinearLayout implements NotificationCenter.NotificationCenterDelegate {
 
         private final ChatActivity chat;
         private final ChatActivityTopPanelLayout panel;
         private final long userId;
+        private final TextView first, second;
 
         Line(ChatActivity chat, ChatActivityTopPanelLayout panel, long userId) {
             super(chat.getContext());
             this.chat = chat;
             this.panel = panel;
             this.userId = userId;
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            setTextColor(chat.getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            setGravity(Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(14), 0, dp(14), 0);
-            setEllipsize(TextUtils.TruncateAt.END);
+            first = row(Theme.key_windowBackgroundWhiteBlackText);
+            second = row(Theme.key_text_RedRegular);
             setOnClickListener(v -> edit(chat, userId));
+        }
+
+        private TextView row(int color) {
+            final TextView row = new TextView(getContext());
+            row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            row.setTextColor(chat.getThemedColor(color));
+            row.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+            row.setSingleLine(true);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            return row;
         }
 
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            NotificationCenter.getInstance(chat.getCurrentAccount()).addObserver(this, NotificationCenter.updateInterfaces);
+            NotificationCenter.getInstance(chat.getCurrentAccount()).addObserver(this, NotificationCenter.userInfoDidLoad);
             refresh(false);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            NotificationCenter.getInstance(chat.getCurrentAccount()).removeObserver(this, NotificationCenter.updateInterfaces);
+            NotificationCenter.getInstance(chat.getCurrentAccount()).removeObserver(this, NotificationCenter.userInfoDidLoad);
+        }
+
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == NotificationCenter.userInfoDidLoad ? (Long) args[0] == userId : ((Integer) args[0] & MessagesController.UPDATE_MASK_NAME) != 0) {
+                refresh(true);
+            }
         }
 
         void refresh(boolean animated) {
             final int account = chat.getCurrentAccount();
             final TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
             final Note note = available(account, user) ? get(account, userId) : null;
-            if (note != null) {
-                final String before = before(note, user), title = t("note.line");
+            final String before = note == null ? null : before(note, user);
+            if (before != null) {
+                final String title = t("note.line");
                 final SpannableStringBuilder text = new SpannableStringBuilder(title + " " + note.text.replace('\n', ' '));
                 text.setSpan(new ForegroundColorSpan(chat.getThemedColor(Theme.key_windowBackgroundWhiteBlueText)), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                if (before != null) {
-                    final int start = text.length() + 1;
-                    text.append('\n').append(t("note.before", before));
-                    text.setSpan(new ForegroundColorSpan(chat.getThemedColor(Theme.key_text_RedRegular)), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-                setMaxLines(before == null ? 1 : 2);
-                setText(text);
-                final int height = dp(before == null ? 30 : 46);
-                if (getLayoutParams().height != height) {
-                    getLayoutParams().height = height;
-                    requestLayout();
-                }
+                first.setText(text);
+                second.setText(t("note.before", before));
             } else {
-                setText("");
+                first.setText("");
+                second.setText("");
             }
-            panel.setViewVisible(this, note != null, animated);
+            panel.setViewVisible(this, before != null, animated);
         }
     }
 
