@@ -1,0 +1,5 @@
+Locked chats: your messages and captions can be edited, search works on the phone, screenshots are closed.
+Encrypted chat database, hidden chats with their own password, chats only in memory.
+Translation on the phone, security check, My traces, temporary card, warnings in public groups and bot chats.
+Many data leaks are closed.
+Feed: search, up to five feeds, full-screen pictures.
