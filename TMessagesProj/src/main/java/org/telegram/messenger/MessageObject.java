@@ -11995,7 +11995,7 @@ public class MessageObject {
     }
 
     public boolean canEditMedia() {
-        if (isSecretMedia() || isEphemeralAndNotWelcome()) {
+        if (isSecretMedia() || isEphemeralAndNotWelcome() || org.cryptogram.Groups.isOurs(messageOwner)) {
             return false;
         } else if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaPhoto) {
             return true;
@@ -12052,7 +12052,7 @@ public class MessageObject {
     }
 
     public static boolean canEditMessage(int currentAccount, TLRPC.Message message, TLRPC.Chat chat, boolean scheduled) {
-        if (org.cryptogram.Groups.isOurs(message)) {
+        if (message != null && (org.cryptogram.Groups.isOurs(message) || org.cryptogram.Groups.isLocked(currentAccount, getDialogId(message))) && !org.cryptogram.Groups.canEdit(currentAccount, message)) {
             return false;
         }
         if (scheduled && message.date < ConnectionsManager.getInstance(currentAccount).getCurrentTime() - 60) {

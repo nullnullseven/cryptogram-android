@@ -520,7 +520,13 @@ public final class Groups {
             }
             return step;
         }
-        GroupCrypto.Result result = crypto.receive(dialogId, from, message.id, forwarded, text, now(account));
+        GroupCrypto.Result result = crypto.receive(dialogId, from, message.id, forwarded, text, now(account), message.edit_hide ? 0 : message.edit_date);
+        if (result.edited) {
+            String same = account + "/" + dialogId + "/" + from + "/" + message.id + "/";
+            synchronized (shown) {
+                shown.keySet().removeIf(k -> k.startsWith(same));
+            }
+        }
         String answer = null;
         FileCrypto.Info file = null;
         boolean ok = false;
@@ -653,7 +659,12 @@ public final class Groups {
             return;
         }
         searched.put(person, System.currentTimeMillis());
-        AndroidUtilities.runOnUIThread(() -> searchHandout(account, dialogId, from, message.id, 9));
+        AndroidUtilities.runOnUIThread(() -> {
+            searchHandout(account, dialogId, from, message.id, 9);
+            if (message.edit_date > 0) {
+                searchHandout(account, dialogId, from, 0, 9);
+            }
+        });
     }
 
     private static void searchHandout(int account, long dialogId, long from, int beforeId, int pages) {
@@ -1072,6 +1083,7 @@ public final class Groups {
     static final class Outgoing {
         final SendMessagesHelper.SendMessageParams p;
         final Media.Ready file;
+        TLRPC.Message edit;
         Outgoing(SendMessagesHelper.SendMessageParams p, Media.Ready file) { this.p = p; this.file = file; }
         String text() { return file == null ? p.message : TextUtils.isEmpty(p.caption) ? t("send.file") : t("send.file") + " " + p.caption; }
     }
@@ -1125,6 +1137,10 @@ public final class Groups {
                         }
                         parts.add(crypto.encryptFile(dialogId, info.encode()));
                     }
+                    if (item.edit != null) {
+                        parts.add(crypto.encryptEdit(dialogId, item.edit.message, text));
+                        text = "";
+                    }
                     for (String part : GroupCrypto.split(text)) {
                         parts.add(crypto.encrypt(dialogId, part));
                     }
@@ -1143,7 +1159,10 @@ public final class Groups {
                     }
                     list.remove(0);
                     if (parts.isEmpty()) {
-                        notSent(account, dialogId, t("send.notEncrypted"), item.text());
+                        notSent(account, dialogId, t("send.notEncrypted"), lastText(account, item));
+                    }
+                    if (item.edit != null && !parts.isEmpty()) {
+                        sendEdit(account, item, parts.remove(0));
                     }
                     for (int i = 0; i < parts.size(); i++) {
                         if (i == 0 && item.file != null) {
@@ -1172,6 +1191,93 @@ public final class Groups {
         });
     }
 
+    private static final Map<String, String> editing = new HashMap<>();
+
+    private static String editKey(int account, Outgoing item) {
+        return item.edit == null ? null : account + "/" + item.p.peer + "/" + item.edit.id;
+    }
+
+    private static String lastText(int account, Outgoing item) {
+        String later = item.edit == null ? null : editing.remove(editKey(account, item));
+        return later == null ? item.text() : later;
+    }
+
+    public static boolean canEdit(int account, TLRPC.Message message) {
+        return editable(account, message) != null;
+    }
+
+    public static String editable(int account, TLRPC.Message message) {
+        if (Duress.isActive() || !isOurs(message) || !GroupCrypto.isMessage(message.message) || message instanceof Media.Shown || message.fwd_from != null || message.id <= 0) {
+            return null;
+        }
+        long dialogId = MessageObject.getDialogId(message);
+        if (!isLocked(account, dialogId) || isSafe(account, dialogId) != GroupCrypto.isSafe(message.message)
+                || senderOf(account, message) != UserConfig.getInstance(account).getClientUserId()) {
+            return null;
+        }
+        Opened opened = process(account, dialogId, message);
+        return opened == null || !opened.ok || opened.file != null ? null : opened.text;
+    }
+
+    public static boolean edit(int account, MessageObject message, String text) {
+        String before = editable(account, message.messageOwner);
+        if (before == null || TextUtils.isEmpty(text)) {
+            refuse();
+            return false;
+        }
+        if (GroupCrypto.split(text).size() != 1) {
+            toast(t("edit.long"));
+            return false;
+        }
+        if (ConnectionsManager.getInstance(account).getConnectionState() == ConnectionsManager.ConnectionStateWaitingForNetwork) {
+            toast(t("edit.offline"));
+            return false;
+        }
+        Outgoing item = new Outgoing(SendMessagesHelper.SendMessageParams.of(text, message.getDialogId()), null);
+        item.edit = message.messageOwner;
+        String key = editKey(account, item);
+        if (editing.containsKey(key)) {
+            editing.put(key, text);
+        } else if (!text.equals(before)) {
+            editing.put(key, null);
+            encryptAndSend(account, item);
+        }
+        return true;
+    }
+
+    private static void sendEdit(int account, Outgoing item, String sealed) {
+        TLRPC.TL_messages_editMessage req = new TLRPC.TL_messages_editMessage();
+        req.peer = MessagesController.getInstance(account).getInputPeer(item.p.peer);
+        req.id = item.edit.id;
+        req.message = sealed;
+        req.flags |= 2048;
+        req.no_webpage = true;
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            boolean same = error != null && "MESSAGE_NOT_MODIFIED".equals(error.text);
+            if (error == null) {
+                MessagesController.getInstance(account).processUpdates((TLRPC.Updates) response, false);
+            } else if (error.code == 400 && !same) {
+                queue.postRunnable(() -> {
+                    GroupCrypto crypto = crypto(account);
+                    if (crypto != null) {
+                        crypto.dropEdit(item.p.peer, sealed);
+                    }
+                });
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                String key = editKey(account, item), next = editing.remove(key);
+                if (next != null) {
+                    Outgoing again = new Outgoing(SendMessagesHelper.SendMessageParams.of(next, item.p.peer), null);
+                    again.edit = item.edit;
+                    editing.put(key, null);
+                    encryptAndSend(account, again);
+                } else if (error != null && !same) {
+                    notSent(account, item.p.peer, t("edit.failed"), item.text());
+                }
+            });
+        });
+    }
+
     private static void dropOutbox(int account, long dialogId, String error) {
         ArrayList<Outgoing> list = outbox.remove(account + "/" + dialogId);
         if (list == null) {
@@ -1179,7 +1285,7 @@ public final class Groups {
         }
         StringBuilder unsent = new StringBuilder();
         for (Outgoing q : list) {
-            unsent.append(unsent.length() == 0 ? "" : "\n").append(q.text());
+            unsent.append(unsent.length() == 0 ? "" : "\n").append(lastText(account, q));
             if (q.file != null) {
                 q.file.sealed.delete();
             }
