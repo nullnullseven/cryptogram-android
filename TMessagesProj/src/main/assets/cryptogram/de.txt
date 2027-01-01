@@ -770,7 +770,6 @@ card.note=Über diesen Link findet Sie eine neue Person, auch wenn Sie keinen @N
 card.over=Dieser Link ist abgelaufen. Holen Sie einen neuen.
 card.sees=Was die Person sieht
 card.seesNote=Name, Foto und @Name, falls vorhanden, sind wie üblich sichtbar. Wer Ihre Nummer sieht, bestimmen Ihre Einstellungen: Tippen Sie auf die Zeile, um sie zu öffnen.
-public.hint=🌐 Für alle sichtbar
 public.title=Das sehen alle
 public.text=Dies ist eine öffentliche Gruppe oder ein Kommentarbereich. Fremde können die Nachricht lesen und Sammelprogramme sie speichern. Wenn Sie sie löschen, bleiben deren Kopien.\n\nMan kann Sie erkennen, auch wenn Nummer und Foto verborgen sind: an der festen ID des Kontos, an alten Datenlecks und daran, was und wie Sie schreiben.\n\nDieses Fenster erscheint nur einmal.
 memo.public=Öffentliche Gruppen und Kommentare

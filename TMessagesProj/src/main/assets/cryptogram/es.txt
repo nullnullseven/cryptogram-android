@@ -770,7 +770,6 @@ card.note=Con este enlace te encontrará una persona nueva aunque no tengas @nom
 card.over=Este enlace ha caducado. Obtén uno nuevo.
 card.sees=Qué verá la persona
 card.seesNote=Tu nombre, foto y @nombre, si lo tienes, se ven como siempre. Quién ve tu número lo deciden tus ajustes: toca la línea para abrirlos.
-public.hint=🌐 Lo verán todos
 public.title=Esto lo verán todos
 public.text=Es un grupo público o comentarios. Los desconocidos pueden leer el mensaje y los programas recolectores guardarlo. Si lo eliminas, sus copias quedarán.\n\nPueden reconocerte aunque tu número y tu foto estén ocultos: por el ID permanente de la cuenta, por filtraciones antiguas y por lo que escribes y cómo lo escribes.\n\nEsta ventana se muestra una sola vez.
 memo.public=Grupos públicos y comentarios
