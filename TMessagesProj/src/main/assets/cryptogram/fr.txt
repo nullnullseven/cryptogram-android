@@ -770,7 +770,6 @@ card.note=Avec ce lien, une nouvelle personne peut vous trouver même si vous n�
 card.over=Ce lien a expiré. Obtenez-en un nouveau.
 card.sees=Ce que la personne verra
 card.seesNote=Votre nom, votre photo et votre @nom, si vous en avez un, sont visibles comme d’habitude. Vos réglages décident qui voit votre numéro : touchez la ligne pour les ouvrir.
-public.hint=🌐 Visible par tous
 public.title=Tout le monde le verra
 public.text=C’est un groupe public ou des commentaires. Des inconnus peuvent lire le message et des programmes de collecte l’enregistrer. Si vous le supprimez, leurs copies resteront.\n\nOn peut vous reconnaître même si votre numéro et votre photo sont masqués : par l’ID permanent du compte, par d’anciennes fuites et par ce que vous écrivez et votre façon d’écrire.\n\nCette fenêtre ne s’affiche qu’une fois.
 memo.public=Groupes publics et commentaires

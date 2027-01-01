@@ -770,7 +770,6 @@ card.note=Dzięki temu linkowi znajdzie Cię nowa osoba, nawet jeśli nie masz @
 card.over=Ten link wygasł. Pobierz nowy.
 card.sees=Co zobaczy ta osoba
 card.seesNote=Imię, zdjęcie i @nazwa, jeśli ją masz, są widoczne jak zwykle. O tym, kto widzi numer, decydują Twoje ustawienia: dotknij wiersza, aby je otworzyć.
-public.hint=🌐 Zobaczą wszyscy
 public.title=To zobaczą wszyscy
 public.text=To grupa publiczna lub komentarze. Wiadomość mogą przeczytać obcy i zapisać programy zbierające dane. Jeśli ją usuniesz, ich kopie zostaną.\n\nMożna Cię rozpoznać, nawet gdy numer i zdjęcie są ukryte: po stałym ID konta, po starych wyciekach oraz po tym, co i jak piszesz.\n\nTo okno pojawia się tylko raz.
 memo.public=Grupy publiczne i komentarze

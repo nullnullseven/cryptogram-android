@@ -770,7 +770,6 @@ card.note=Bu bağlantıyla yeni biri, @adınız olmasa da sizi bulabilir. Sürey
 card.over=Bu bağlantının süresi doldu. Yenisini alın.
 card.sees=Karşıdaki ne görecek
 card.seesNote=Adınız, fotoğrafınız ve varsa @adınız her zamanki gibi görünür. Numaranızı kimin göreceğine ayarlarınız karar verir: açmak için satıra dokunun.
-public.hint=🌐 Herkes görecek
 public.title=Bunu herkes görecek
 public.text=Bu, herkese açık bir grup ya da yorum alanı. Mesajı yabancılar okuyabilir, toplayıcı programlar kaydedebilir. Silseniz de onların kopyaları kalır.\n\nNumaranız ve fotoğrafınız gizli olsa da sizi tanıyabilirler: hesabın değişmeyen ID’sinden, eski sızıntılardan, ne yazdığınızdan ve nasıl yazdığınızdan.\n\nBu pencere bir kez gösterilir.
 memo.public=Herkese açık gruplar ve yorumlar

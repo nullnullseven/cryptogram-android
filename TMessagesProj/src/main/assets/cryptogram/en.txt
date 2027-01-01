@@ -770,7 +770,6 @@ card.note=With this link a new person can find you even if you have no @username
 card.over=This link has expired. Get a new one.
 card.sees=What the person will see
 card.seesNote=Your name, photo and @username, if you have one, are visible as usual. Your settings decide who sees your number: tap the line to open them.
-public.hint=🌐 Everyone will see
 public.title=Everyone will see this
 public.text=This is a public group or comments. Strangers can read the message and collecting programs can save it. If you delete it, their copies stay.\n\nYou can be recognised even if your number and photo are hidden: by the permanent ID of your account, by old leaks, and by what you write and how.\n\nThis window is shown once.
 memo.public=Public groups and comments
