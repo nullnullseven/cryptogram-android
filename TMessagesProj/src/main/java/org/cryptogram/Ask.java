@@ -70,6 +70,14 @@ public final class Ask {
     }
 
     public static boolean isOpen(int account, long dialogId) {
+        return isOpen(account, dialogId, LaunchActivity.getLastFragment());
+    }
+
+    public static boolean isOpen(ChatActivity chat) {
+        return isOpen(chat.getCurrentAccount(), chat.getDialogId(), chat);
+    }
+
+    private static boolean isOpen(int account, long dialogId, BaseFragment screen) {
         if (dialogId >= 0 || Duress.isActive()) {
             return false;
         }
@@ -86,7 +94,6 @@ public final class Ask {
         if (ChatObject.isPublic(chat) || chat.has_geo || full != null && full.linked_chat_id != 0 && ChatObject.isPublic(messages.getChat(full.linked_chat_id))) {
             return true;
         }
-        final BaseFragment screen = LaunchActivity.getLastFragment();
         return screen instanceof ChatActivity && screen.getCurrentAccount() == account && ((ChatActivity) screen).getDialogId() == dialogId
                 && ((ChatActivity) screen).isComments && ChatObject.isPublic(((ChatActivity) screen).replyOriginalChat);
     }
@@ -114,7 +121,7 @@ public final class Ask {
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         final BaseFragment screen = LaunchActivity.getLastFragment();
         if (screen != null && !screen.hasShownSheet() && screen.getVisibleDialog() == null && !PhotoViewer.getInstance().isVisible()) {
-            builder.setNeutralButton(t("memo.more"), (d, which) -> screen.presentFragment(Memo.open()));
+            builder.setNeutralButton(t("memo.more"), (d, which) -> screen.presentFragment(new Memo(false)));
         }
         final AlertDialog dialog = builder.create();
         shown = dialog;
