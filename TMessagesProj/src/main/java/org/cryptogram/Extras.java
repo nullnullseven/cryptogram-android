@@ -210,6 +210,22 @@ public final class Extras {
         prefs().edit().putBoolean("locked_animations", value).apply();
     }
 
+    public static boolean showIds() {
+        return prefs().getBoolean("show_ids", false);
+    }
+
+    public static void setShowIds(boolean value) {
+        prefs().edit().putBoolean("show_ids", value).apply();
+    }
+
+    public static boolean showsIds() {
+        return showIds() && !Duress.isActive();
+    }
+
+    public static String peerId(long user, org.telegram.tgnet.TLRPC.Chat chat) {
+        return Long.toString(user != 0 || chat == null ? user : org.telegram.messenger.ChatObject.isChannel(chat) ? -1000000000000L - chat.id : -chat.id);
+    }
+
     public static boolean notificationText() {
         return prefs().getBoolean("notification_text", false);
     }
