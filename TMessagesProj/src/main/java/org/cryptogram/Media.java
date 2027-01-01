@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class Media {
 
-    private static final String OUT_NAME = "file.bin";
+    static final String OUT_NAME = "file.bin", OUT_TYPE = "application/octet-stream";
     private static final byte TINY = 0x43;
     private static final String SEALED = ".sealed";
     private static final String TGS = "application/x-tgsticker";
@@ -562,17 +562,13 @@ public final class Media {
     }
 
     static TLRPC.TL_document outgoing(int account, File sealed) {
-        return outgoing(account, sealed, OUT_NAME);
-    }
-
-    static TLRPC.TL_document outgoing(int account, File sealed, String fileName) {
         TLRPC.TL_document doc = new TLRPC.TL_document();
         doc.file_reference = new byte[0];
         doc.date = ConnectionsManager.getInstance(account).getCurrentTime();
         doc.size = sealed.length();
-        doc.mime_type = "application/octet-stream";
+        doc.mime_type = OUT_TYPE;
         TLRPC.TL_documentAttributeFilename name = new TLRPC.TL_documentAttributeFilename();
-        name.file_name = fileName;
+        name.file_name = OUT_NAME;
         doc.attributes.add(name);
         return doc;
     }

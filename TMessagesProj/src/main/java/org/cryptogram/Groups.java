@@ -975,6 +975,22 @@ public final class Groups {
         return secretToo ? isPrivate(chat.getCurrentAccount(), dialogId) : isLocked(chat.getCurrentAccount(), dialogId);
     }
 
+    private static boolean isSealed(TLRPC.InputMedia media) {
+        if (media instanceof TLRPC.TL_inputMediaDocument) {
+            final String query = ((TLRPC.TL_inputMediaDocument) media).query;
+            return query == null || query.isEmpty();
+        }
+        if (!(media instanceof TLRPC.TL_inputMediaUploadedDocument) || !Media.OUT_TYPE.equals(media.mime_type) || media.thumb != null || media.video_cover != null) {
+            return false;
+        }
+        for (TLRPC.DocumentAttribute attribute : media.attributes) {
+            if (!(attribute instanceof TLRPC.TL_documentAttributeFilename) || !Media.OUT_NAME.equals(attribute.file_name)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean leaks(int account, org.telegram.tgnet.TLObject request) {
         if (request instanceof TLRPC.TL_messages_sendMessage) {
             final TLRPC.TL_messages_sendMessage r = (TLRPC.TL_messages_sendMessage) request;
@@ -982,7 +998,7 @@ public final class Groups {
         }
         if (request instanceof TLRPC.TL_messages_sendMedia) {
             final TLRPC.TL_messages_sendMedia r = (TLRPC.TL_messages_sendMedia) request;
-            return lockedPeer(account, r.peer) && !(isPlace(r.media) ? blank(r.message) : GroupCrypto.isOurs(r.message));
+            return lockedPeer(account, r.peer) && !(isPlace(r.media) ? blank(r.message) : GroupCrypto.isOurs(r.message) && isSealed(r.media));
         }
         if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
             final TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) request;
@@ -990,7 +1006,7 @@ public final class Groups {
                 return false;
             }
             for (TLRPC.TL_inputSingleMedia one : r.multi_media) {
-                if (!GroupCrypto.isOurs(one.message)) {
+                if (!GroupCrypto.isOurs(one.message) || !isSealed(one.media)) {
                     return true;
                 }
             }
@@ -1003,7 +1019,33 @@ public final class Groups {
         }
         if (request instanceof TLRPC.TL_messages_saveDraft) {
             final TLRPC.TL_messages_saveDraft r = (TLRPC.TL_messages_saveDraft) request;
-            return lockedPeer(account, r.peer) && (r.rich_message != null || !blank(r.message));
+            return lockedPeer(account, r.peer) && (r.rich_message != null || r.media != null || !blank(r.message));
+        }
+        if (request instanceof TLRPC.TL_messages_uploadMedia) {
+            final TLRPC.TL_messages_uploadMedia r = (TLRPC.TL_messages_uploadMedia) request;
+            return DialogObject.getPeerDialogId(r.peer) != UserConfig.getInstance(account).getClientUserId() && !(r.peer instanceof TLRPC.TL_inputPeerSelf)
+                    && lockedPeer(account, r.peer) && !isSealed(r.media);
+        }
+        if (request instanceof org.telegram.tgnet.tl.TL_ephemeral.TL_sendMessage) {
+            final org.telegram.tgnet.tl.TL_ephemeral.TL_sendMessage r = (org.telegram.tgnet.tl.TL_ephemeral.TL_sendMessage) request;
+            return lockedPeer(account, r.peer) && (r.rich_message != null || r.media != null && !isSealed(r.media) || !GroupCrypto.isOurs(r.message));
+        }
+        if (request instanceof TLRPC.TL_messages_initHistoryImport) {
+            return lockedPeer(account, ((TLRPC.TL_messages_initHistoryImport) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_uploadImportedMedia) {
+            return lockedPeer(account, ((TLRPC.TL_messages_uploadImportedMedia) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_startHistoryImport) {
+            return lockedPeer(account, ((TLRPC.TL_messages_startHistoryImport) request).peer);
+        }
+        if (request instanceof TLRPC.TL_messages_getInlineBotResults) {
+            final TLRPC.TL_messages_getInlineBotResults r = (TLRPC.TL_messages_getInlineBotResults) request;
+            return !blank(r.query) && !(r.peer instanceof TLRPC.TL_inputPeerSelf) && DialogObject.getPeerDialogId(r.peer) != UserConfig.getInstance(account).getClientUserId()
+                    && lockedPeer(account, r.peer);
+        }
+        if (request instanceof org.telegram.tgnet.tl.TL_account.getWebPagePreview) {
+            return encryptedChatOpen();
         }
         if (request instanceof TLRPC.TL_messages_forwardMessages) {
             return lockedPeer(account, ((TLRPC.TL_messages_forwardMessages) request).to_peer);
