@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -1618,7 +1619,7 @@ public final class GroupCrypto {
         return name;
     }
 
-    private boolean replace(long group, long from, byte type, byte[] edit, String fresh, int messageId) {
+    private boolean replace(long group, long from, byte type, byte[] body, byte[] edit, String fresh, int messageId) {
         String dir = type == FILE ? "filetext/" : "text/", other = type == FILE ? "text/" : "filetext/";
         String chain = group + "/" + from + "/", before = newest(group, from, hex(Arrays.copyOf(edit, 16)));
         if (before.equals(fresh)) {
@@ -1638,7 +1639,8 @@ public final class GroupCrypto {
             ByteBuffer in = ByteBuffer.wrap(known);
             long knownGroup = in.getLong(), knownFrom = in.getLong();
             int knownId = Math.abs(in.getInt());
-            if (knownGroup != group || knownFrom != from || knownId > 0 && messageId > 0 && knownId != messageId) {
+            if (knownGroup != group || knownFrom != from || knownId > 0 && messageId > 0 && knownId != messageId
+                    || type == FILE && !FileCrypto.sameFile(Arrays.copyOfRange(known, 20, known.length), body)) {
                 return false;
             }
             store.delete(dir + before);
@@ -1682,8 +1684,9 @@ public final class GroupCrypto {
             byte[] edit = forwarded || messageId <= 0 || from != me ? null : store.get("editing/" + group + "/" + name);
             if (edit != null) {
                 final byte type = savedType;
+                final byte[] body = known.file;
                 store.transaction(() -> {
-                    replace(group, from, type, edit, name, messageId);
+                    replace(group, from, type, body, edit, name, messageId);
                     store.delete("editing/" + group + "/" + name);
                 });
                 if (exists("newer/" + group + "/" + from + "/" + name)) {
@@ -1737,7 +1740,7 @@ public final class GroupCrypto {
             } catch (Exception e) {
                 return;
             }
-            if (edit != null && (closed && editedAt <= 0 || !replace(group, from, type, edit, name, messageId)) || exists("newer/" + group + "/" + from + "/" + name)) {
+            if (edit != null && (closed && editedAt <= 0 || !replace(group, from, type, body, edit, name, messageId)) || exists("newer/" + group + "/" + from + "/" + name)) {
                 return;
             }
             store.put((type == FILE ? "file" : "") + path, concat(ByteBuffer.allocate(20).putLong(group).putLong(from).putInt(messageId).array(), body));
@@ -2549,8 +2552,35 @@ public final class GroupCrypto {
         });
     }
 
+    private void addVersions(Set<String> names) {
+        List<String[]> edits = new ArrayList<>();
+        for (String dir : new String[]{"first/", "editing/"}) {
+            for (String key : store.keys(dir)) {
+                byte[] edit = store.get(key);
+                if (edit != null && edit.length == 20) {
+                    edits.add(new String[]{key.substring(key.lastIndexOf('/') + 1), hex(Arrays.copyOf(edit, 16)), key});
+                }
+            }
+        }
+        for (int before = 0; before != names.size(); ) {
+            before = names.size();
+            for (String[] edit : edits) {
+                if (names.contains(edit[0]) || names.contains(edit[1])) {
+                    names.add(edit[0]);
+                    names.add(edit[1]);
+                }
+            }
+        }
+        for (String[] edit : edits) {
+            if (edit[2].startsWith("editing/") && names.contains(edit[0])) {
+                store.delete(edit[2]);
+            }
+        }
+    }
+
     synchronized List<byte[]> forget(Collection<String> messages) {
         List<byte[]> files = new ArrayList<>();
+        Set<String> names = new HashSet<>();
         store.transaction(() -> {
             for (String text : messages) {
                 if (!isMessage(text)) {
@@ -2563,13 +2593,18 @@ public final class GroupCrypto {
                     }
                     continue;
                 }
-                String path = "text/" + name(sha(text.getBytes(StandardCharsets.UTF_8)));
-                byte[] file = store.get("file" + path);
+                names.add(textName(text));
+            }
+            if (!names.isEmpty()) {
+                addVersions(names);
+            }
+            for (String name : names) {
+                byte[] file = store.get("filetext/" + name);
                 if (file != null && file.length > 20) {
                     files.add(Arrays.copyOfRange(file, 20, file.length));
                 }
-                store.delete(path);
-                store.delete("file" + path);
+                store.delete("text/" + name);
+                store.delete("filetext/" + name);
             }
         });
         return files;
