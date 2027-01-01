@@ -135,7 +135,7 @@ public class StickersAdapter extends RecyclerListView.SelectionAdapter implement
         boolean isValidEmoji = searchEmoji && (Emoji.isValidEmoji(originalEmoji) || Emoji.isValidEmoji(lastSearch));
         if (isValidEmoji) {
             TLRPC.Document animatedSticker = MediaDataController.getInstance(currentAccount).getEmojiAnimatedSticker(emoji);
-            if (animatedSticker != null) {
+            if (animatedSticker != null && (org.cryptogram.Extras.lockedAnimations() || !org.cryptogram.Groups.encryptedChatOpen())) {
                 ArrayList<TLRPC.TL_messages_stickerSet> sets = MediaDataController.getInstance(currentAccount).getStickerSets(MediaDataController.TYPE_EMOJI);
                 File f = FileLoader.getInstance(currentAccount).getPathToAttach(animatedSticker, true);
                 if (!f.exists()) {

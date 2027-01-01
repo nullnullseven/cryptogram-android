@@ -2163,7 +2163,7 @@ public class MessageObject {
                 if (!TextUtils.isEmpty(emojiAnimatedStickerColor) && index + 2 < messageText.length()) {
                     emoji = emoji.toString() + messageText.subSequence(index + 2, messageText.length()).toString();
                 }
-                if (TextUtils.isEmpty(emojiAnimatedStickerColor) || EmojiData.emojiColoredMap.contains(emoji.toString())) {
+                if ((TextUtils.isEmpty(emojiAnimatedStickerColor) || EmojiData.emojiColoredMap.contains(emoji.toString())) && !org.cryptogram.Groups.stillEmoji(this)) {
                     emojiAnimatedSticker = MediaDataController.getInstance(currentAccount).getEmojiAnimatedSticker(emoji);
                 }
             } else if (messageOwner.entities.size() == 1 && messageOwner.entities.get(0) instanceof TLRPC.TL_messageEntityCustomEmoji) {
@@ -8251,7 +8251,7 @@ public class MessageObject {
     }
 
     public void replaceEmojiToLottieFrame(CharSequence text, int[] emojiOnly) {
-        if (!(text instanceof Spannable)) {
+        if (!(text instanceof Spannable) || org.cryptogram.Groups.stillEmoji(this)) {
             return;
         }
         Spannable spannable = (Spannable) text;

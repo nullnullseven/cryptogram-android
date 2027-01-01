@@ -1010,6 +1010,10 @@ public class StickerCategoriesListView extends RecyclerListView implements Theme
     private static class EmojiSearch extends CacheFetcher<String, TLRPC.TL_emojiList> {
         @Override
         protected void getRemote(int currentAccount, String query, long hash, Utilities.Callback4<Boolean, TLRPC.TL_emojiList, Long, Boolean> onResult) {
+            if (org.cryptogram.Groups.encryptedChatOpen()) {
+                onResult.run(false, null, 0L, false);
+                return;
+            }
             TLRPC.TL_messages_searchCustomEmoji req = new TLRPC.TL_messages_searchCustomEmoji();
             req.emoticon = query;
             req.hash = hash;

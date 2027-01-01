@@ -8568,7 +8568,7 @@ public class EmojiView extends FrameLayout implements
                                             }
                                         }
 
-                                        final ArrayList<TLRPC.StickerSetCovered> favs = MediaDataController.getInstance(currentAccount).getFeaturedEmojiSets();
+                                        final ArrayList<TLRPC.StickerSetCovered> favs = org.cryptogram.Groups.encryptedChatOpen() ? null : MediaDataController.getInstance(currentAccount).getFeaturedEmojiSets();
                                         if (favs != null) {
                                             for (int i = 0; i < favs.size(); ++i) {
                                                 TLRPC.StickerSetCovered fav = favs.get(i);

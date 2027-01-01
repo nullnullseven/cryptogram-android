@@ -904,7 +904,15 @@ public final class Groups {
     }
 
     public static boolean reactionsOff(MessageObject message) {
-        return message != null && !Extras.lockedReactions() && (isOurs(message.messageOwner) || isLocked(message.currentAccount, message.getDialogId()));
+        return !Extras.lockedReactions() && behindLock(message);
+    }
+
+    public static boolean stillEmoji(MessageObject message) {
+        return !Extras.lockedAnimations() && behindLock(message);
+    }
+
+    private static boolean behindLock(MessageObject message) {
+        return message != null && message.messageOwner != null && (isOurs(message.messageOwner) || isLocked(message.currentAccount, message.getDialogId()));
     }
 
     public static boolean refuseAi(int account, long dialogId) {
@@ -1004,6 +1012,10 @@ public final class Groups {
         if (request instanceof TLRPC.TL_messages_search) {
             final TLRPC.TL_messages_search r = (TLRPC.TL_messages_search) request;
             return !blank(r.q) && !r.q.startsWith(GroupCrypto.PREFIX) && lockedPeer(account, r.peer);
+        }
+        if (request instanceof TLRPC.TL_messages_searchEmojiStickerSets || request instanceof TLRPC.TL_messages_searchCustomEmoji
+                || request instanceof TLRPC.TL_messages_searchStickers && ((TLRPC.TL_messages_searchStickers) request).emojis) {
+            return encryptedChatOpen();
         }
         return (request instanceof TLRPC.TL_messages_composeMessageWithAI || request instanceof TLRPC.TL_messages_composeRichMessageWithAI
                 || request instanceof TLRPC.TL_messages_translateText && !((TLRPC.TL_messages_translateText) request).text.isEmpty()
