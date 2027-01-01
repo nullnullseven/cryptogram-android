@@ -739,6 +739,7 @@ keys.listNote=Schalten Sie die neue Tastatur nach der Installation in den Telefo
 keys.cases=Das ist schon vorgekommen
 keys.aitype=Die Daten von 31 Millionen Menschen waren frei zugänglich: Namen, Telefonnummern, Kontakte.
 keys.swiftkey=Nutzern wurden fremde E-Mail-Adressen und Telefonnummern vorgeschlagen.
+keys.gboard=Den Text selbst sendet sie nicht, aber sie lernt auf dem Telefon daraus und gibt die Ergebnisse an Google weiter. Forscher zeigten, dass sich daraus getippte Sätze wiederherstellen lassen.
 keys.lab=Bei den chinesischen Tastaturen von 8 der 9 geprüften Firmen ließen sich Eingaben im Netz abfangen. Die meisten haben das behoben.
 trail.title=Meine Spuren
 trail.find=Meine Nachrichten finden

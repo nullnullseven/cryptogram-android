@@ -739,6 +739,7 @@ keys.listNote=Kurduktan sonra yeni klavyeyi telefon ayarlarından açın, sonra 
 keys.cases=Bu daha önce oldu
 keys.aitype=31 milyon kişinin verileri herkese açık duruyordu: adlar, telefonlar, kişiler.
 keys.swiftkey=İnsanlara yabancıların e-posta adresleri ve telefon numaraları öneriliyordu.
+keys.gboard=Metnin kendisini göndermez, ama telefonda ondan öğrenir ve sonuçları Google’a iletir. Araştırmacılar, yazılan cümlelerin bunlardan geri elde edilebildiğini gösterdi.
 keys.lab=İncelenen 9 şirketten 8’inin Çince klavyelerinde yazılanlar ağda ele geçirilebiliyordu. Çoğu bunu düzeltti.
 trail.title=İzlerim
 trail.find=Mesajlarımı bul

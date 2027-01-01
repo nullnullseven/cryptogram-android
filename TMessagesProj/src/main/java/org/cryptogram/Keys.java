@@ -26,6 +26,7 @@ public class Keys extends Shown {
     static final String[][] CASES = {
             {"2017, ai.type", "keys.aitype", "https://thenextweb.com/news/personal-info-31-million-people-leaked-popular-virtual-keyboard-ai-type"},
             {"2016, SwiftKey", "keys.swiftkey", "https://thenextweb.com/news/swiftkey-sharing-users-phone-numbers-email-addresses-strangers"},
+            {"2022, Gboard", "keys.gboard", "https://arxiv.org/abs/2210.16947"},
             {"2024, Citizen Lab", "keys.lab", "https://citizenlab.ca/2024/04/vulnerabilities-across-keyboard-apps-reveal-keystrokes-to-network-eavesdroppers/"},
     };
     static final String[][] KEYBOARDS = {

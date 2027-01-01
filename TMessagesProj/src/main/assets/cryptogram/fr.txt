@@ -739,6 +739,7 @@ keys.listNote=Après l’installation, activez le nouveau clavier dans les régl
 keys.cases=C’est déjà arrivé
 keys.aitype=Les données de 31 millions de personnes étaient accessibles à tous : noms, téléphones, contacts.
 keys.swiftkey=Des adresses e-mail et des numéros d’inconnus étaient proposés comme suggestions.
+keys.gboard=Il n’envoie pas le texte lui-même, mais il apprend de ce texte sur le téléphone et transmet les résultats à Google. Des chercheurs ont montré qu’on peut en retrouver les phrases tapées.
 keys.lab=Dans les claviers chinois de 8 des 9 sociétés testées, le texte tapé pouvait être intercepté sur le réseau. La plupart l’ont corrigé.
 trail.title=Mes traces
 trail.find=Trouver mes messages

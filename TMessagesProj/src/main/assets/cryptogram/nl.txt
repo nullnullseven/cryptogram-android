@@ -739,6 +739,7 @@ keys.listNote=Zet het nieuwe toetsenbord na installatie aan in de telefooninstel
 keys.cases=Het is al eerder gebeurd
 keys.aitype=De gegevens van 31 miljoen mensen lagen open voor iedereen: namen, telefoonnummers, contacten.
 keys.swiftkey=Mensen kregen e-mailadressen en telefoonnummers van vreemden als suggestie.
+keys.gboard=Het verstuurt de tekst zelf niet, maar leert er op de telefoon van en geeft de resultaten door aan Google. Onderzoekers toonden aan dat getypte zinnen daaruit te herstellen zijn.
 keys.lab=Bij Chinese toetsenborden van 8 van de 9 onderzochte bedrijven kon getypte tekst op het netwerk worden onderschept. De meeste hebben dit verholpen.
 trail.title=Mijn sporen
 trail.find=Mijn berichten zoeken
