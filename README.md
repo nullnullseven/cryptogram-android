@@ -1,10 +1,32 @@
-<p align="center"><img src="docs/icon.svg" width="128" alt="Cryptogram"></p>
+<p align="center"><img src="docs/banner/en.png" width="100%" alt="Cryptogram: Telegram chats encrypted with the Signal library"></p>
 
-# Cryptogram for Android
+<h1 align="center">Cryptogram for Android</h1>
 
-*A postman can read a telegram. Only the recipient can read a cryptogram.*
+<p align="center"><i>A postman can read a telegram. Only the recipient can read a cryptogram.</i></p>
 
-[Русский](README.ru.md) · [中文](README.zh.md) · [العربية](README.ar.md)
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/badge/Download-GitHub-1b5688?style=for-the-badge&labelColor=07131f&logo=github&logoColor=white" alt="Download: GitHub"></a>
+  <a href="https://zapstore.dev/apps/org.cryptogram.messenger"><img src="https://img.shields.io/badge/Download-Zapstore-2e8b3a?style=for-the-badge&labelColor=07131f" alt="Download: Zapstore"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/github/v/release/nullnullseven/cryptogram-android?label=version&color=2e8b3a&labelColor=07131f" alt="version"></a>
+  <a href="#two-versions"><img src="https://img.shields.io/badge/Android-6.0%2B-1b5688?style=flat&labelColor=07131f" alt="Android 6.0+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1b5688?style=flat&labelColor=07131f" alt="license: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#how-the-lock-works">How the lock works</a> ·
+  <a href="#what-else-is-added">What is added</a> ·
+  <a href="#which-leaks-we-closed">Closed leaks</a> ·
+  <a href="#how-to-use-it">How to use</a> ·
+  <a href="#security-honestly">Security</a> ·
+  <a href="#two-versions">Two versions</a>
+</p>
+
+<p align="center"><a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ar.md">العربية</a></p>
+
+---
 
 Cryptogram is an unofficial fork of Telegram for Android. It adds end-to-end encryption based on the Signal library to ordinary private chats and groups: tap the lock, and Telegram's server sees only ciphertext instead of your messages.
 

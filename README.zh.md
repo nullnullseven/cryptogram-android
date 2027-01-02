@@ -1,10 +1,32 @@
-<p align="center"><img src="docs/icon.svg" width="128" alt="Cryptogram"></p>
+<p align="center"><img src="docs/banner/zh.png" width="100%" alt="Cryptogram：用 Signal 开源库加密的 Telegram 聊天"></p>
 
-# Cryptogram Android 版
+<h1 align="center">Cryptogram Android 版</h1>
 
-*电报，邮差也能读；密报，只有收件人能读。*
+<p align="center"><i>电报，邮差也能读；密报，只有收件人能读。</i></p>
 
-[English](README.md) · [Русский](README.ru.md) · [العربية](README.ar.md)
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-GitHub-1b5688?style=for-the-badge&labelColor=07131f&logo=github&logoColor=white" alt="下载: GitHub"></a>
+  <a href="https://zapstore.dev/apps/org.cryptogram.messenger"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Zapstore-2e8b3a?style=for-the-badge&labelColor=07131f" alt="下载: Zapstore"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/github/v/release/nullnullseven/cryptogram-android?label=%E7%89%88%E6%9C%AC&color=2e8b3a&labelColor=07131f" alt="版本"></a>
+  <a href="#两个版本"><img src="https://img.shields.io/badge/Android-6.0%2B-1b5688?style=flat&labelColor=07131f" alt="Android 6.0+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-AGPL--3.0-1b5688?style=flat&labelColor=07131f" alt="许可证: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#锁的工作原理">锁的工作原理</a> ·
+  <a href="#其他新增功能">新增功能</a> ·
+  <a href="#我们堵住了哪些信息泄露">堵住的泄露</a> ·
+  <a href="#使用指南">使用指南</a> ·
+  <a href="#坦诚谈安全">谈安全</a> ·
+  <a href="#两个版本">两个版本</a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a></p>
+
+---
 
 > 开发者的母语不是中文。如有语言错误，敬请谅解，也欢迎指正。
 

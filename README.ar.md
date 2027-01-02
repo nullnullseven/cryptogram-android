@@ -1,12 +1,34 @@
-<p align="center"><img src="docs/icon.svg" width="128" alt="Cryptogram"></p>
+<p align="center"><img src="docs/banner/ar.png" width="100%" alt="Cryptogram: محادثات Telegram مشفّرة بمكتبة Signal"></p>
 
 <div dir="rtl">
 
-# Cryptogram لنظام Android
+<h1 align="center">Cryptogram لنظام Android</h1>
 
-*البرقية يستطيع ساعي البريد قراءتها، أما الرسالة المشفّرة فلا يقرؤها إلا المرسَل إليه.*
+<p align="center"><i>البرقية يستطيع ساعي البريد قراءتها، أما الرسالة المشفّرة فلا يقرؤها إلا المرسَل إليه.</i></p>
 
-[English](README.md) · [Русский](README.ru.md) · [中文](README.zh.md)
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/badge/Download-GitHub-1b5688?style=for-the-badge&labelColor=07131f&logo=github&logoColor=white" alt="Download: GitHub"></a>
+  <a href="https://zapstore.dev/apps/org.cryptogram.messenger"><img src="https://img.shields.io/badge/Download-Zapstore-2e8b3a?style=for-the-badge&labelColor=07131f" alt="Download: Zapstore"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/github/v/release/nullnullseven/cryptogram-android?label=version&color=2e8b3a&labelColor=07131f" alt="version"></a>
+  <a href="#نسختان"><img src="https://img.shields.io/badge/Android-6.0%2B-1b5688?style=flat&labelColor=07131f" alt="Android 6.0+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1b5688?style=flat&labelColor=07131f" alt="license: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#كيف-يعمل-القفل">كيف يعمل القفل</a> ·
+  <a href="#ما-الذي-أضيف-أيضا">ما الذي أُضيف</a> ·
+  <a href="#ما-التسريبات-التي-أغلقناها">التسريبات المغلقة</a> ·
+  <a href="#كيفية-الاستخدام">كيفية الاستخدام</a> ·
+  <a href="#بصراحة-عن-الأمان">عن الأمان</a> ·
+  <a href="#نسختان">نسختان</a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a></p>
+
+---
 
 > العربية ليست اللغة الأم للمطوّرين. نعتذر عن أي أخطاء لغوية، ونرحّب بتصحيحاتكم.
 

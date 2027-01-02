@@ -1,10 +1,32 @@
-<p align="center"><img src="docs/icon.svg" width="128" alt="Cryptogram"></p>
+<p align="center"><img src="docs/banner/ru.png" width="100%" alt="Cryptogram: чаты Telegram, зашифрованные библиотекой Signal"></p>
 
-# Cryptogram для Android
+<h1 align="center">Cryptogram для Android</h1>
 
-*Телеграмму может прочитать почтальон. Криптограмму – только адресат.*
+<p align="center"><i>Телеграмму может прочитать почтальон. Криптограмму – только адресат.</i></p>
 
-[English](README.md) · [中文](README.zh.md) · [العربية](README.ar.md)
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-GitHub-1b5688?style=for-the-badge&labelColor=07131f&logo=github&logoColor=white" alt="Скачать: GitHub"></a>
+  <a href="https://zapstore.dev/apps/org.cryptogram.messenger"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Zapstore-2e8b3a?style=for-the-badge&labelColor=07131f" alt="Скачать: Zapstore"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nullnullseven/cryptogram-android/releases/latest"><img src="https://img.shields.io/github/v/release/nullnullseven/cryptogram-android?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=2e8b3a&labelColor=07131f" alt="версия"></a>
+  <a href="#две-версии"><img src="https://img.shields.io/badge/Android-6.0%2B-1b5688?style=flat&labelColor=07131f" alt="Android 6.0+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-AGPL--3.0-1b5688?style=flat&labelColor=07131f" alt="лицензия: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#как-работает-замок">Как работает замок</a> ·
+  <a href="#что-ещё-добавлено">Что добавлено</a> ·
+  <a href="#какие-утечки-мы-закрыли">Закрытые утечки</a> ·
+  <a href="#как-пользоваться">Как пользоваться</a> ·
+  <a href="#честно-о-безопасности">Безопасность</a> ·
+  <a href="#две-версии">Версии</a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.zh.md">中文</a> · <a href="README.ar.md">العربية</a></p>
+
+---
 
 Cryptogram – неофициальный форк Telegram для Android. Он добавляет сквозное шифрование на основе библиотеки Signal в обычные личные чаты и группы: нажмите на замок, и сервер Telegram увидит вместо ваших сообщений только шифротекст.
 
