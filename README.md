@@ -10,6 +10,8 @@ Cryptogram is an unofficial fork of Telegram for Android. It adds end-to-end enc
 
 Many people think Telegram chats are encrypted by default, but they are not. Cloud chats (ordinary private messages, public and private groups, channels and chats with bots) have no end-to-end encryption: they are encrypted on the way from the app to the server, but on the server they are decrypted and accessible to Telegram. The Telegram team is therefore technically able to see all messages, likes and your activity in the messenger. The article [What a Telegram server can store](https://github.com/nullnullseven/telegram-mtproto-server-analysis/blob/main/mtproto-telegram.md) describes roughly how this works.
 
+For the same reason, Telegram is technically able to hand over messages on request. Its [privacy policy](https://telegram.org/privacy) speaks only of handing over the IP address and phone number, and Telegram says it has never disclosed messages to anyone. But [it writes itself](https://telegram.org/faq#q-do-you-process-data-requests) that it can be forced to give up data in exceptional cases, and any policy can change. **So what matters is not whether the developers want to hand over your messages, but that it is technically impossible for them to do so.** In Cryptogram, chats with a lock are encrypted without Telegram's involvement: only you and the people you talk to have the keys, and the key exchange has post-quantum protection.
+
 Cryptogram takes into account the recommendations of security experts and human rights defenders, who have criticised the official Telegram for many years for its weak protection of users' privacy and confidentiality.
 
 **Security experts and human rights defenders on Telegram:**
@@ -28,6 +30,7 @@ Cryptogram takes into account the recommendations of security experts and human 
 * [Mashable: Telegram is not end-to-end encrypted by default](https://mashable.com/article/russia-telegram-encryption) (English)
 * [First Department: how to choose a secure messenger](https://dept.one/memo/safe-messenger/) (Russian)
 * [404 Media: how Telegram hands data to the U.S. government](https://www.404media.co/heres-what-telegram-giving-data-to-the-u-s-government-looks-like/) (English)
+* [IStories: Durov admitted that Telegram hands personal data to the authorities of various countries](https://istories.media/news/2027/01/02/durov-priznavalsya-chto-telegram-peredaet-lichnie-dannie-vlastyam-raznikh-stran/) (Russian; based on leaked documents)
 * [Encrypt It Already: Telegram should encrypt private chats by default](https://encryptitalready.org/) (English)
 
 ## How the lock works
@@ -55,6 +58,63 @@ Everyone in the chat needs Cryptogram. The regular Telegram app shows a string o
 
 Calls and Telegram's own secret chats work as in the official app.
 
+## What else is added
+
+* a secret passcode that opens the app without the encrypted chats, the Cryptogram settings and the accounts you choose;
+* hidden chats behind a separate password;
+* “Security check”: what is worth fixing in your account and phone;
+* “My traces”: finds your messages in groups and deletes the ones you choose;
+* “Temporary card”: a link to you that stops working after a time;
+* “Notes to IDs”: a note about a person that stays even if they change their name and photo;
+* editing of encrypted messages and captions, and search in chats with a lock right on the phone;
+* a news feed from channels, websites (RSS), Mastodon, Bluesky, Nostr, YouTube and GitHub, with search, stop words and tags, and up to five separate feeds. Pictures from outside Telegram load only when tapped and are opened by a separate process with no access to the network or your keys. The feed is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
+* a reminder about new releases: once a day the app asks GitHub for the number of the latest one. It can be switched off, and the F-Droid version does not have it;
+* bookmarks for public channels without subscribing (they can be read in the news feed);
+* a prompt before opening links, and removal of tracking parameters;
+* the built-in browser erases its history, cookies, cache and site data every time the app locks (with a passcode set);
+* auto-lock after 5 minutes, notifications without text and a hidden phone number by default;
+* anonymous sending of stars and gifts by default;
+* advice on getting around blocking;
+* a minimalist look (without the bottom bar) and a cyberpunk theme.
+
+## Which leaks we closed
+
+The lock hides the text of your messages, but the app can tell a lot about you without it. Here is what we closed and how it works in regular Telegram.
+
+**We remove the place, the date and the phone model from photos and videos.**<br>
+*In regular Telegram:* if you send a photo as a file, these details go with it. The recipient may see on a map where the picture was taken: your home, for example.
+
+**We do not report what you read and listen to.**<br>
+*In regular Telegram:* the app tells the server which channel posts you looked at and for how many milliseconds each was on the screen. For music, it tells which song you played and for how many seconds.
+
+**We do not send what you have not finished writing.**<br>
+*In regular Telegram:* you typed a message, changed your mind and left the chat. The draft is already on the server.
+
+**We do not give your number to new contacts.**<br>
+*In regular Telegram:* if your number is hidden, a “share my phone number” box appears when you add a person to your contacts, and it is already ticked. Miss it, and the person gets your number.
+
+**We do not take your phone book without your consent.**<br>
+*In regular Telegram:* contact syncing is already on when you log in. If you allow access to contacts, the names and numbers of the people you know go to the server, even if they do not use Telegram.
+
+**We do not name the real phone model, the time zone or where the app was installed from.**<br>
+*In regular Telegram:* all of this is reported to the server when the app connects.
+
+**We do not send reports about the SIM card.**<br>
+*In regular Telegram:* the server can turn on SIM card reports for an account: your mobile operator, the country of the card, how many cards the phone has and when you changed them.
+
+**We do not tell Telegram which sites you open in the built-in browser, or the search engine what you have not finished typing.**<br>
+*In regular Telegram:* the address of the page goes to Telegram to prepare a quick view. The words in the address bar go to the search engine before you press “Search”.
+
+**We encrypt the chats stored on the phone.**<br>
+*In regular Telegram:* the passcode only closes the screen. The chat database has no encryption of its own: whoever copies the phone’s memory can read it without the passcode.
+
+**We can translate right on the phone.**<br>
+*In regular Telegram:* the text goes to the server, which, under Telegram’s rules, may pass it to Google or Microsoft.
+
+Two of these depend on you. Chats on the phone are encrypted from the start on a new installation; after an update from an older version, turn this on in “Chat and file protection”. Translation on the phone is turned on in the settings and needs the free Translator app.
+
+**What the server still sees:** ordinary chats in full. In chats with a lock, whom you talk to and when. It also sees your phone number, IP address and account ID.
+
 ## Why we do not use the built-in secret chats
 
 * Telegram uses MTProto, a home-made protocol in which a flaw has already been found that let the server silently decrypt secret chats; it was fixed long ago (see [The Most Backdoor-Looking Bug I’ve Ever Seen](https://words.filippo.io/telegram-ecdh/));
@@ -74,30 +134,16 @@ We deliberately changed nothing in secret chats and leave that work to Telegram'
 
 This is deliberate: someone glancing at your phone does not need to know that you use encryption. With a different icon and name, Cryptogram users would stand out from the crowd; this disguise helps them avoid unwanted questions and extra checks. That is why we say it plainly here: this is a fork, not the official app.
 
-## What else is added
-
-* a secret passcode that opens the app without the encrypted chats, the Cryptogram settings and the accounts you choose;
-* a news feed from channels, websites (RSS), Mastodon, Bluesky, Nostr, YouTube and GitHub, with stop words and tags. Pictures from outside Telegram load only when tapped and are opened by a separate process with no access to the network or your keys. The feed is deliberately minimalist: less code leaves less room for bugs and vulnerabilities;
-* a reminder about new releases: once a day the app asks GitHub for the number of the latest one. It can be switched off, and the F-Droid version does not have it;
-* bookmarks for public channels without subscribing (they can be read in the news feed);
-* a prompt before opening links, and removal of tracking parameters;
-* the built-in browser erases its history, cookies, cache and site data every time the app locks (with a passcode set);
-* masking of the phone model;
-* auto-lock after 5 minutes, notifications without text and a hidden phone number by default;
-* anonymous sending of stars and gifts by default;
-* advice on getting around blocking;
-* a minimalist look (without the bottom bar) and a cyberpunk theme.
-
 ## How to use it
 
-These are drawings, not screenshots: colours and small details may differ on your phone.
+These are screenshots of the app. The people and messages in them are made up.
 
 ### The lock in a chat
 
 | Lock open | Lock closed |
 |---|---|
-| <img src="docs/guide/en-chat-open.png" width="300" alt="Chat with the lock open"> | <img src="docs/guide/en-chat-locked.png" width="300" alt="Chat with the lock closed"> |
-| **1.** Tap the lock, then “Turn on”. The other person has to do the same on their phone.<br>**2.** More about what Telegram can see. | **1.** Green lock: messages are encrypted. Tap it to compare digits with the other person (“Compare keys”) or to open the lock.<br>**2.** and **3.** The backup is here too. |
+| <img src="docs/guide/en-chat-open.webp" width="300" alt="Chat with the lock open"> | <img src="docs/guide/en-chat-locked.webp" width="300" alt="Chat with the lock closed"> |
+| **1.** Tap the lock, then “Turn on”. The other person has to do the same on their phone.<br>**2.** More about what Telegram can see. | **1.** Green lock: messages are encrypted. Tap it to compare digits with the other person (“Compare keys”) or to open the lock.<br>**2.** Three dots, then “Backup and cleanup”: the backup is there. |
 
 * **Orange lock** – this phone is not yet connected to encryption in this chat. Tap the lock to connect it.
 * **The lock in Saved Messages** turns them into a safe: new notes and files are encrypted.
@@ -106,13 +152,37 @@ These are drawings, not screenshots: colours and small details may differ on you
 
 | Three dots above the chat list | Settings → Privacy & Security |
 |---|---|
-| <img src="docs/guide/en-menu.png" width="300" alt="Menu above the chat list"> | <img src="docs/guide/en-settings.png" width="300" alt="Privacy and Security screen"> |
-| **1.** Cyberpunk-style theme.<br>**2.** Simple look without the bottom bar.<br>**3.** News feed: channels, websites and Nostr.<br>**4.** Bookmarked channels. | **1.** The passcode, with the spare passcode and the list of hidden chats inside.<br>**2.** The backup and your other phones.<br>**3.** A note on what Telegram can see.<br>**4.** A check of how well your account and phone are protected.<br>The other Cryptogram switches are below. |
+| <img src="docs/guide/en-menu.webp" width="300" alt="Menu above the chat list"> | <img src="docs/guide/en-settings.webp" width="300" alt="Privacy and Security screen"> |
+| **1.** Cyberpunk-style theme.<br>**2.** Simple look without the bottom bar.<br>**3.** News feed: channels, websites and Nostr.<br>**4.** Bookmarked channels. | **1.** A note on what Telegram can see.<br>**2.** A check of how well your account and phone are protected.<br>**3.** Finds and deletes your messages in groups.<br>**4.** A link to you that expires.<br>**5.** All your notes about people.<br>**6.** Encryption of the chats stored on the phone.<br>**7.** Chats behind a separate password.<br>The passcode and the backup are higher on the same screen. |
 
 * **Backup.** Tap “Turn on backup” and choose a password. The backup is kept on the phone in the “Backup” folder inside Downloads. Copy it to a computer as well: if the phone is lost, encrypted chats cannot be restored without a backup.
 * **The spare passcode** opens the app without the locked chats and without the chats you chose to hide. Set the ordinary passcode first.
 * **Bookmarking a channel.** Open a public channel, tap the three dots and “Add to bookmarks”. You do not need to subscribe.
 * **Websites, Mastodon, Bluesky and Nostr in the feed.** Open the feed and tap “Websites (RSS)”: the list of what can be added is there. To remove a channel or a website from the feed, press and hold one of its posts.
+
+### Hidden chats
+
+| How to open them | The list of hidden chats |
+|---|---|
+| <img src="docs/guide/en-hidden-ask.webp" width="300" alt="Password window for hidden chats"> | <img src="docs/guide/en-hidden.webp" width="300" alt="Hidden chats screen"> |
+| Press the name of the app above the chat list, hold it for two seconds and enter the password. | Here you choose the chats to hide. They disappear from the chat list, folders, search and forwarding. |
+
+Remember how to open them: the settings do not show whether you have hidden chats.
+
+### Protection of the phone and the account
+
+| Settings → Privacy & Security → Chat and file protection | Settings → Privacy & Security → Security check |
+|---|---|
+| <img src="docs/guide/en-vault.webp" width="300" alt="Chat and file protection screen"> | <img src="docs/guide/en-safety.webp" width="300" alt="Security check screen"> |
+| **Step 1** encrypts the chats stored on the phone.<br>**Step 2** closes them with a password of your own. A forgotten password cannot be recovered, so make a backup first. | A green mark means all is well, a yellow one is worth a look. Tap a line to open its setting. |
+
+### Note to an ID
+
+| The note in a person’s profile |
+|---|
+| <img src="docs/guide/en-note.webp" width="300" alt="Profile with a note to the ID"> |
+
+Open the person’s profile, tap the three dots and “Note to ID”. Only you see the note. If the person changes their name and photo, it stays, with the earlier name next to it.
 
 ## Two versions
 
